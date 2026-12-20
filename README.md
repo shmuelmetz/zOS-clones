@@ -1,0 +1,30 @@
+# zOS-clones
+
+Specifications for new, open-source implementations of three pieces of
+mainframe software on Linux, macOS, Windows and BSD, in that order.
+
+| Project | Directory | What it is |
+|---------|-----------|------------|
+| DCF | [dcf](dcf/document-processor.md) | A document processor for SCRIPT/DCF and the tag languages built on it |
+| ISPF | [ispf](ispf/ispf.md) | A full-screen environment like ISPF: edit, view, dialogs, utilities |
+| Wylbur | [wylbur](wylbur/wylbur.md) | An editor with at least the functions of SuperWylbur |
+
+The three are independent. Each has its own design, code, syntax and
+schedule, and none waits for another. They share only the constraints in
+[framework.md](framework.md): languages, code pages, Unicode, platforms,
+clean-room rules and license.
+
+There is no code yet, apart from two small experiments: `ada-test`
+(speed of Ada and C++) and `c-api-test` (calling ooRexx from C).
+
+Scope, priorities and decisions are by Seymour J. Metz (H: Shmuel
+שמואל בן לייביש ולאה). Claude (Opus 5.5) drafted the specifications,
+starting in part from ChatGPT documents.
+
+Corrections, test documents and manuals are welcome, and so is
+hand-written code. Please do not send vendor source code.
+
+DCF, ISPF and z/OS are IBM products. This work is not connected with IBM
+or with the owners of SuperWylbur.
+
+License: MIT.
