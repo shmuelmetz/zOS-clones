@@ -62,6 +62,38 @@ have beyond them.
 **Documentation is new too.** Merging the capabilities of NIH WYLBUR and
 SuperWylbur will likely need new syntax, so we write our own manual.
 
+**Notes for the manual: NIH and SuperWylbur syntax.** A command-by-command
+chart of NIH WYLBUR (1978 manual) against SuperWylbur 4.3 is in the tools
+repository, [Wylbur-NIH-SuperWylbur](https://github.com/shmuelmetz/tools/tree/main/Wylbur-NIH-SuperWylbur).
+What it means for our syntax and manual:
+
+- Almost all of NIH's commands are the same in SuperWylbur. The rest are
+  absent from it, so they can be added without changing any SuperWylbur
+  command.
+- Four differences can be told apart by the parser, so both forms can be
+  documented as one syntax:
+  - NIH's instance lists (`'C' (2)`);
+  - NIH's `FIND DSNAMES` (data sets), against SuperWylbur's `FIND` (text);
+  - NIH's `SAVE name` and `USE name`, against SuperWylbur's `INTO` and
+    `FROM`;
+  - `KEYWORD=value` beside `KEYWORD value`.
+- Only four short forms mean different things in the two: `SH`, `OUT`,
+  `REM`, `NUM`. The manual needs one table of short forms, with a note on
+  these four and how a user chooses between them.
+- SuperWylbur lets a word be cut anywhere between its minimum
+  abbreviation and its full length; NIH lists fixed short forms. The
+  manual should state SuperWylbur's rule and list the minimums.
+- Procedures: NIH's own (*Wylbur Command Procedures*, December 1980) are
+  not on line, and that manual may describe the original NIH WYLBUR
+  rather than NIH's rewrite. The Stanford/Argonne preprocessor of 1977 is a small
+  add-on: text substitution with an escape character the user picks
+  (`SET ESCAPE`), 30 fixed variables, `SET VALUE`, `READ`, and
+  `IF (...) command`. SuperWylbur's macro language does all of that with
+  `%`, `LET`, named variables and structured statements. The manual can
+  describe SuperWylbur's language as the one language and list the old
+  forms it also accepts; the choice to make is whether to support
+  `SET ESCAPE`, or ask old procedures to be converted to `%`.
+
 **Decided:** all the code is new. The old data structures would not be
 appropriate, and the old implementation language would not be available.
 
