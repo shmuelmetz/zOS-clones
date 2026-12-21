@@ -22,7 +22,7 @@ Scope, priorities and decisions are by Seymour J. Metz (H: Shmuel
 starting in part from ChatGPT documents.
 
 Corrections, test documents and manuals are welcome, and so is
-hand-written code. Please do not send vendor source code.
+clean-room code. Please do not send vendor source code.
 
 DCF, ISPF and z/OS are IBM products. This work is not connected with IBM
 or with the owners of SuperWylbur.
