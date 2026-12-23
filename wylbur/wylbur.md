@@ -71,7 +71,7 @@ SuperWylbur will likely need new syntax, so we write our own manual.
 **NIH manuals.** Eight, December 1980, all for NIH Extended WYLBUR:
 Fundamentals, Fundamentals Reference Handbook, General Editing, Document
 Formatting, Batch Processing, Command Procedures, Reference Handbook and
-Master Index. Andi Tepper supplied scans. The Reference Handbook has a
+Master Index. The Reference Handbook has a
 syntax diagram for every command.
 
 **Notes for the manual: NIH and SuperWylbur syntax.** A command-by-command
