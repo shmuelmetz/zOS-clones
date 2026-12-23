@@ -6,6 +6,9 @@ it shares with ISPF and DCF are the decisions in [framework.md](../framework.md)
 
 **Decided:** at least SuperWylbur. It is the minimum, not the limit.
 
+**Decided:** compatible means complete. A subset is not compatible. This applies
+to both SuperWylbur and NIH Extended WYLBUR, including their procedure languages.
+
 Not yet a proposal, but the manuals needed to write one are now at hand.
 
 | Version | Use here |
@@ -49,7 +52,8 @@ have beyond them.
 - *Macros* have their own language, which the manual calls similar to BASIC, with
   structured control statements, SCAN and MATCH, and tracing. No Rexx is needed.
 - *Full-screen editing* and user-defined 3270 panels are included.
-- *Mainframe-only parts* need a decision each: catalog and volume commands,
+- *Mainframe-only parts* need a decision each on what they do on a PC, not on
+  whether to have them: catalog and volume commands,
   migration (HSM) commands, MAIL, KERMIT, and accounting functions.
 
 **First feature list**, from Shmuel Metz's posts of 2006-2010:
@@ -121,10 +125,11 @@ appropriate, and the old implementation language would not be available.
   `R` have by default, NIH's or SuperWylbur's, and how does a user change it?
   Claude suggests SuperWylbur's, because it is the minimum, with a setting for
   NIH's.
-- Procedures: support SuperWylbur's language only, or NIH's too? If both, Claude
-  suggests that each procedure say which it is in, so that old ones of both
-  kinds can run in one session.
-- Is the 1977 preprocessor (`SET ESCAPE`) wanted at all?
+- Procedures: both languages are supported. How does a procedure show which it
+  is in? Claude suggests that each one say so, so that old ones of both kinds
+  can run in one session.
+- Is the 1977 preprocessor (`SET ESCAPE`) wanted? It is in neither SuperWylbur
+  nor NIH Extended WYLBUR.
 
 [`wylbur.cls` and `wylbur.py`](https://github.com/shmuelmetz/tools/tree/main/src)
 decode and encode WYLBUR edit-format blocks. Claude (Opus 5.5) wrote them from
