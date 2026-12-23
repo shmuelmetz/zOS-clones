@@ -1,6 +1,7 @@
 # Wylbur for the PC
 
-Draft by Claude (Opus 5.5), 13 December 2026. A separate project: the only things
+Draft by Claude (Opus 5.5), 13 December 2026; the notes on NIH's syntax
+revised by Claude (Opus 5.6), 23 December 2026. A separate project: the only things
 it shares with ISPF and DCF are the decisions in [framework.md](../framework.md).
 
 **Decided:** at least SuperWylbur. It is the minimum, not the limit.
@@ -10,7 +11,8 @@ Not yet a proposal, but the manuals needed to write one are now at hand.
 | Version | Use here |
 |---|---|
 | SuperWylbur | The minimum set of functions. Clean room only |
-| NIH WYLBUR | Public domain. Used for its functions; the February 1978 manual is on Bitsavers |
+| NIH Extended WYLBUR (1980) | Public domain. Used for its functions. NIH's own successor to the original; eight manuals of December 1980 are at hand |
+| Original NIH WYLBUR (1978) | From Stanford's, extended by NIH; the February 1978 manual is on Bitsavers |
 | Stanford (1968) and Argonne (1977) | Manuals on line, for reference |
 | OBS WYLBUR | Not relevant |
 
@@ -62,37 +64,50 @@ have beyond them.
 **Documentation is new too.** Merging the capabilities of NIH WYLBUR and
 SuperWylbur will likely need new syntax, so we write our own manual.
 
+**NIH manuals.** Eight, December 1980, all for NIH Extended WYLBUR:
+Fundamentals, Fundamentals Reference Handbook, General Editing, Document
+Formatting, Batch Processing, Command Procedures, Reference Handbook and
+Master Index. Andi Tepper supplied scans. The Reference Handbook has a
+syntax diagram for every command.
+
 **Notes for the manual: NIH and SuperWylbur syntax.** A command-by-command
-chart of NIH WYLBUR (1978 manual) against SuperWylbur 4.3 is in the tools
-repository, [Wylbur-NIH-SuperWylbur](https://github.com/shmuelmetz/tools/tree/main/Wylbur-NIH-SuperWylbur).
+chart of NIH WYLBUR (December 1980, with the differences from 1978) against
+SuperWylbur 4.3 is in the tools repository,
+[Wylbur-NIH-SuperWylbur](https://github.com/shmuelmetz/tools/tree/main/Wylbur-NIH-SuperWylbur).
 What it means for our syntax and manual:
 
-- Almost all of NIH's commands are the same in SuperWylbur. The rest are
-  absent from it, so they can be added without changing any SuperWylbur
-  command.
-- Four differences can be told apart by the parser, so both forms can be
-  documented as one syntax:
-  - NIH's instance lists (`'C' (2)`);
-  - NIH's `FIND DSNAMES` (data sets), against SuperWylbur's `FIND` (text);
-  - NIH's `SAVE name` and `USE name`, against SuperWylbur's `INTO` and
-    `FROM`;
-  - `KEYWORD=value` beside `KEYWORD value`.
-- Only four short forms mean different things in the two: `SH`, `OUT`,
-  `REM`, `NUM`. The manual needs one table of short forms, with a note on
-  these four and how a user chooses between them.
+- Most commands are the same in both, or use different words for the same
+  thing (`SAVE AS` and `SAVE INTO`, `ONE` and `SOME`, `WITHIN` and
+  `BETWEEN`), or exist in only one. One syntax can accept all of these, and
+  the manual can list the second word as a synonym.
+- The associative ranges and the patterns in the first feature list above
+  are in both.
+- `KEYWORD=value` and `KEYWORD value` are the same in both, because both
+  treat `=` and comma as blanks in commands.
+- The parser can recognize NIH's `FIND DSNAMES` (data sets) beside
+  SuperWylbur's `FIND` (text).
+- Four things have different meanings that a parser can't tell apart:
+  - `NOT`, `AND` and `OR` between strings: they combine lines in NIH, and
+    text within a line in SuperWylbur, which has COMPLEMENT, INTERSECTION
+    and UNION for lines. `DELETE NOT 'x' IN ALL` deletes the lines without
+    `x` in NIH, and nearly every line in SuperWylbur;
+  - `BLANK`, `BLANKS` and `PUNCTUATION` match different characters;
+  - `TO HEX n` in CHANGE;
+  - the command `R`: REPLACE in NIH, RETRY in SuperWylbur.
+- Forms that mean one thing under either setting: NIH's `PATTERN ( )`, and
+  SuperWylbur's COMPLEMENT, INTERSECTION and UNION. The manual should use
+  these in its examples.
 - SuperWylbur lets a word be cut anywhere between its minimum
   abbreviation and its full length; NIH lists fixed short forms. The
-  manual should state SuperWylbur's rule and list the minimums.
-- Procedures: NIH's own (*Wylbur Command Procedures*, December 1980) are
-  not on line, and that manual may describe the original NIH WYLBUR
-  rather than NIH's rewrite. The Stanford/Argonne preprocessor of 1977 is a small
-  add-on: text substitution with an escape character the user picks
-  (`SET ESCAPE`), 30 fixed variables, `SET VALUE`, `READ`, and
-  `IF (...) command`. SuperWylbur's macro language does all of that with
-  `%`, `LET`, named variables and structured statements. The manual can
-  describe SuperWylbur's language as the one language and list the old
-  forms it also accepts; the choice to make is whether to support
-  `SET ESCAPE`, or ask old procedures to be converted to `%`.
+  manual should state SuperWylbur's rule, list the minimums, and add NIH's
+  other forms (`BKSP`, `XEQ`) as synonyms.
+- Procedures: the two languages do much the same things but were designed
+  apart. `%` is a comment in NIH and a substitution in SuperWylbur; a
+  leading period marks a variable in NIH and a function in SuperWylbur;
+  `5/2` is 2 in NIH and 2.5 in SuperWylbur. One language can't cover both.
+  The Stanford and Argonne preprocessor of 1977 (`SET ESCAPE`, 30 fixed
+  variables) is a third and much smaller thing, and NIH's 1980 language
+  is not an extension of it.
 
 **Decided:** all the code is new. The old data structures would not be
 appropriate, and the old implementation language would not be available.
@@ -102,6 +117,14 @@ appropriate, and the old implementation language would not be available.
 - Job submission and output retrieval are part of SuperWylbur, so "at least
   SuperWylbur" includes them. On a PC with no JES, what do they act on: local
   background work, z/OS, or both?
+- Which meaning do a bare `NOT`, `AND`, `BLANK`, `PUNCTUATION`, `TO HEX n` and
+  `R` have by default, NIH's or SuperWylbur's, and how does a user change it?
+  Claude suggests SuperWylbur's, because it is the minimum, with a setting for
+  NIH's.
+- Procedures: support SuperWylbur's language only, or NIH's too? If both, Claude
+  suggests that each procedure say which it is in, so that old ones of both
+  kinds can run in one session.
+- Is the 1977 preprocessor (`SET ESCAPE`) wanted at all?
 
 [`wylbur.cls` and `wylbur.py`](https://github.com/shmuelmetz/tools/tree/main/src)
 decode and encode WYLBUR edit-format blocks. Claude (Opus 5.5) wrote them from
