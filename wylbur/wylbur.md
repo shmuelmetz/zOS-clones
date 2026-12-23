@@ -45,7 +45,9 @@ have beyond them.
 
 - *Ranges* select lines by number, by content, by ordinal (`1ST AFTER 'DATE'`,
   `EVERY 2ND START 1ST OF ALL`, `BETWEEN`), by column, and relative to other
-  lines. COMPLEMENT, INTERSECTION and UNION combine sets of lines.
+  lines. COMPLEMENT, INTERSECTION and UNION combine sets of lines. Searches
+  nest: START and BETWEEN each take a search of their own. The full syntax is
+  in the [comparison chart](https://github.com/shmuelmetz/tools/blob/main/Wylbur-NIH-SuperWylbur/README.md#superwylburs-associative-ranges-in-full).
 - *Patterns* are built from words: DIGIT, LETTERS, SOME, BOL, EOL, BLANK, with
   NOT, THRU, AND, OR, concatenation and repetition (`DIGIT*3`, `*1/INFINITY`).
   Repetition doesn't back up: `LETTER*2/6 'ABC'` doesn't match `XYZABC`.
@@ -84,8 +86,12 @@ What it means for our syntax and manual:
   thing (`SAVE AS` and `SAVE INTO`, `ONE` and `SOME`, `WITHIN` and
   `BETWEEN`), or exist in only one. One syntax can accept all of these, and
   the manual can list the second word as a synonym.
-- The associative ranges and the patterns in the first feature list above
-  are in both.
+- Most of the associative ranges and patterns in the first feature list above
+  are in both. A series with BEFORE is written differently: NIH wants
+  `3RD/1ST BEFORE 'X'` and gives lines in ascending order; SuperWylbur takes
+  `1ST/3RD BEFORE 'X'` and gives them in reverse. Both can be accepted.
+- Not settled by the manuals: whether `EVERY 2ND START 1ST OF 'X'` counts all
+  lines in SuperWylbur, or only lines with X, as in NIH.
 - `KEYWORD=value` and `KEYWORD value` are the same in both, because both
   treat `=` and comma as blanks in commands.
 - The parser can recognize NIH's `FIND DSNAMES` (data sets) beside
@@ -116,15 +122,15 @@ What it means for our syntax and manual:
 **Decided:** all the code is new. The old data structures would not be
 appropriate, and the old implementation language would not be available.
 
+**Decided:** where the two give one text different meanings (`NOT`, `AND`, `OR`,
+`BLANK`, `BLANKS`, `PUNCTUATION`, `TO HEX n`, the command `R`), SuperWylbur's
+meaning is the default. One setting switches all of them to NIH's.
+
 **Decide:**
 
 - Job submission and output retrieval are part of SuperWylbur, so "at least
   SuperWylbur" includes them. On a PC with no JES, what do they act on: local
   background work, z/OS, or both?
-- Which meaning do a bare `NOT`, `AND`, `BLANK`, `PUNCTUATION`, `TO HEX n` and
-  `R` have by default, NIH's or SuperWylbur's, and how does a user change it?
-  Claude suggests SuperWylbur's, because it is the minimum, with a setting for
-  NIH's.
 - Procedures: both languages are supported. How does a procedure show which it
   is in? Claude suggests that each one say so, so that old ones of both kinds
   can run in one session.
