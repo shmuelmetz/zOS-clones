@@ -59,14 +59,28 @@ release builds.
 AMD/Intel that supports the full language. None is known now.
 
 **Assume Ada** (Shmuel, 14 December 2026). Its checks catch column and length
-errors early, which matters more when much of the code is AI-written. Shmuel notes
-that the language has evolved since 1983, so the code keeps to a small, stated set
-of features:
+errors early, which matters more when much of the code is AI-written. The language
+has evolved since 1983, and the code exploits the features added since then that
+have become stable (Shmuel, 25 December 2026):
 
 - *Use:* modular types, child packages and Interfaces.C (Ada 95); the standard
-  containers (2005); preconditions, postconditions and subtype predicates (2012).
-- *Avoid unless there is a stated reason:* class hierarchies, controlled types,
-  clever generics, and Ada 2022 features.
+  containers (2005); preconditions, postconditions and subtype predicates (2012);
+  controlled types for resource ownership, so a file handle or a library lock is
+  released on an exception.
+- *Polymorphism and overloading are wanted.* Dispatch where the variation is
+  open-ended -- a member backed by a legacy library or by a Unix file, a code page
+  converter per encoding, a display device -- using Ada 2005 interfaces. Overload,
+  operators included, where it makes the code read as the problem does: a length is
+  not an index, and a sequence number is neither. Distinct types for a code point
+  count, a cluster column and an octet offset let one name per operation serve all
+  three, and the compiler then refuses the confusions section 3 is about.
+- *Two facts, not prohibitions:* a tagged type does not cross to C, so anything
+  passed to or from ooRexx is a plain record whatever the Ada side holds; and
+  dispatching is an indirect call, so in an inner loop that profiling shows to
+  matter, a static call may be needed. Measure before assuming either.
+- *Avoid unless there is a stated reason:* clever generics, which make review and
+  diagnosis harder; and Ada 2022 features, until GNAT support is even across the
+  four platforms.
 
 ### 1.2 Macros
 
@@ -90,10 +104,16 @@ language.
 ## 3. Unicode issues
 
 - **Columns, characters and bytes.** RECFM=FB, column bounds, sequence fields
-  and block operations assume these are the same. In UTF-8 they are three
-  different counts, so each command must say which it uses.
-- **Record length.** Text that fits 72 characters may not fit 72 bytes. Report
-  it; never truncate silently.
+  and block operations assume these are the same. In UTF-8 they are not, so the
+  documentation of each command must say which it uses: commands count code
+  points, column numbers count grapheme clusters, and octets are the storage
+  layer's business, never a command's unit.
+- **Record length.** Where a record length applies, it is a hard limit in code
+  points: report an over-length line, never truncate silently. A Unix file
+  carries no record length. ISPF grafts one on per edit session -- the Edit Entry
+  panel's Record Length field loads a z/OS UNIX file's variable-length records as
+  fixed-length and saves the file that way, and refuses to start the session if
+  any record is longer (z/OS ISPF Edit and Edit Macros, SC19-3621-70).
 - **Combining marks.** Hebrew points and cantillation marks take no column.
 - **Bidirectional text.** Store it in logical order and reorder it only for
   display. Block copy over mixed text needs a defined meaning.
