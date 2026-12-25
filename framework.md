@@ -172,3 +172,59 @@ operating system in one place from the start.
 4. **All code is reviewed (decided),** whether written by hand or by an AI.
    Volunteers are welcome to write code by hand. AI-written code is marked as
    such and checked against more than tests the same AI wrote.
+
+## 7. Areas of exploration
+
+Open questions that affect more than one project. Nothing here is decided.
+
+### 7.1 Units, matching and replacement
+
+**Decided (Shmuel, 25 December 2026): a column is always a cluster.** There is no
+option, no setting and no operand that makes a column number mean anything else.
+Section 3 fixes the record length in code points, and a line count counts lines.
+Between them these settle the numbers a command carries: no command has to be told
+which unit it means.
+
+The options worth exploring, in the manner of `FIND 'foo' GRAPHEME`, control two
+other things (Shmuel, 25 December 2026):
+
+1. **What constitutes a string match.** Whether a base letter matches the same
+   letter carrying points or cantillation marks, whether two spellings that
+   normalize alike match each other, and whether a hit may begin in the middle of
+   a cluster.
+2. **What gets replaced.** When CHANGE acts on such a match, whether it replaces
+   the code points matched or the whole cluster -- whether changing a base letter
+   keeps the marks that sat on it or takes them with it.
+
+The two are separate, and a command may well want them set apart: matching
+loosely to find a word however it is pointed, while replacing exactly, so that
+nothing the user did not search for is lost. FIND needs the first alone; CHANGE
+needs both.
+
+- Naming: ISPF's FIND takes CHARS for "match anywhere", so an option cannot be
+  CHAR or CHARS. GRAPHEME, CODEPOINT and COLUMN are free.
+- The first of the two is the comparison bullet in section 3 under another name,
+  and the answers must agree with SORT's.
+- **Profile settings are doubted** (Shmuel, 25 December 2026). A mode that changes
+  what a command matches or replaces is hidden state: the same command does
+  different things in two sessions, and a macro cannot tell which. Prefer a fixed
+  rule, or an operand that is visible where it is used.
+
+### 7.2 A NORMALIZE command
+
+Section 3 says normalization is never applied without being asked for. A command
+is the obvious way to ask. Open:
+
+- The forms offered. NFC and NFD are the candidates; NFKC and NFKD change
+  characters and may not belong in an editor at all.
+- What it acts on: a line range, a column range, a found string, the whole
+  member.
+- What it reports: lines changed, and clusters whose length in code points
+  changed.
+- Nothing of its own about length. A NORMALIZE that lengthens a record is handled
+  exactly as a CHANGE that lengthens one (Shmuel, 25 December 2026): whatever
+  CHANGE does, NORMALIZE does, and the question belongs to CHANGE.
+- Whether FIND and SORT should be able to compare as if normalized without
+  altering the data, which is the comparison bullet's question, not this one.
+- Whether the reverse is wanted: a report that says what is not in a given form,
+  so a user can see the problem before changing anything.
