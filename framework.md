@@ -103,6 +103,20 @@ language.
 
 ## 3. Unicode issues
 
+**The whole range, not the BMP** (Shmuel, 25 December 2026). UCS-2 is ruled out.
+Its one advantage is fixed-width indexing, and section 3 gives that up anyway by
+counting grapheme clusters for columns and code points for commands; widening it
+to UTF-16 to reach the astral planes buys variable width and surrogate pairs
+together. Section 2's rule that an unchanged file is written back byte for byte
+cannot be kept in a form that cannot represent U+10000 and above. DCF needs plane
+1 for Mathematical Alphanumeric Symbols, and names need plane 2 for the later CJK
+extensions. Hebrew is the one argument the other way -- the letters, the points
+and the cantillation marks are all in the BMP -- and it is not enough. In Ada the
+choice costs nothing: `Wide_Wide_Character` and `Wide_Wide_String`,
+`Ada.Wide_Wide_Characters.Handling` and `Ada.Wide_Wide_Text_IO` have been
+standard since Ada 2005 and 2012, so `Wide_Character`, which is the 16-bit BMP
+type, is simply the wrong one to use.
+
 - **Columns, characters and bytes.** RECFM=FB, column bounds, sequence fields
   and block operations assume these are the same. In UTF-8 they are not, so the
   documentation of each command must say which it uses: commands count code
@@ -121,6 +135,49 @@ language.
   Hebrew presentation forms and can reorder points.
 - **Comparison.** SORT, FIND and case conversion need a stated rule: binary,
   EBCDIC order or Unicode collation.
+
+
+### 3.1 What Ada gives us, and what it does not
+
+Checked 25 December 2026 against the GNAT manuals and the libraries' own pages.
+
+In the language and the standard library:
+
+- `Wide_Wide_Character` and `Wide_Wide_String` (Ada 2005) for the full code-point
+  range; identifiers may hold Unicode letters, and the RM defines program text in
+  ISO/IEC 10646 characters rather than in bytes.
+- `Ada.Strings.UTF_Encoding` and its children `.Strings`, `.Wide_Strings` and
+  `.Wide_Wide_Strings` (Ada 2012): conversion among UTF-8, UTF-16 and the three
+  string types, with BOM handling. Note that `UTF_8_String` is a subtype of
+  `String`: the encoding is a convention the compiler does not check, which is one
+  more reason for the distinct types section 1.1 asks for.
+- `Ada.Wide_Wide_Characters.Handling` (Ada 2012) for Unicode-aware classification
+  and simple case mapping, and `Ada.Wide_Wide_Text_IO` for I/O in code points.
+- GNAT reads source as Latin-1 by default and accepts only Latin-1 in identifiers;
+  UTF-8 source needs `-gnatW8`, UTF-8 files through Text_IO need the form
+  parameter `WCEM=8`, and the tools take `--wide-character-encoding=8`. GNAT also
+  ships `GNAT.UTF_32`.
+
+Not in the standard, and therefore ours to write or to borrow: normalization,
+the Unicode Collation Algorithm, full case folding, grapheme-cluster and word
+segmentation, and code-page conversion. Section 7.1 and section 7.2 are about the
+first and the fourth of these; section 2 is about the last.
+
+The libraries, as of 25 December 2026:
+
+| Library | State |
+|---|---|
+| VSS (AdaCore) | **Archived 6 Oct 2025, read-only.** "This repository is deprecated. VSS has been split into smaller more focused projects." Do not start from it |
+| vss-text (AdaCore) | The successor for text: "A high level Unicode text processing library", Alire crate `vss_text` 27.0.0, Apache-2.0 with LLVM exceptions. Marked work in progress. Has dropped multiple internal encodings "in favor of a single internal encoding (likely UTF-8)". Its pages claim no normalization, collation, case folding or segmentation -- grapheme clusters appear only as a goal for iteration. Needs **GNAT >= 16** and uses Ada 2022 features, which section 1.1 avoids until GNAT support is even across the four platforms |
+| vss-extra (AdaCore) | JSON, Regexp and XML on top of vss-text; Alire crate `vss_extra` 27.0.0. To be split further and "might ultimately disappear" |
+| UXStrings (Pascal Pignard) | Independent. Stores text as `Wide_Wide_Character` internally; converts ASCII_7, Latin-1, UTF-8, UTF-16BE and UTF-16LE |
+| Matreshka | The fullest Unicode database and collation of the three, and the least maintained |
+
+Neither successor's pages show a tag, a release or a last-commit date, so how
+active they are is not established. **Not decided:** whether to depend on
+vss-text at all. Its GNAT 16 floor conflicts with section 1.1, and what we most
+need from a library -- normalization and collation -- is what it does not claim
+to provide.
 
 ## 4. Candidates
 
