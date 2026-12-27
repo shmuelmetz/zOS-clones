@@ -257,6 +257,49 @@ ArcaOS is deferred unless and until it has ooRexx 5.3 or an equivalent.
 The ooRexx 5.3 beta already has packages for all four. Keep calls to the
 operating system in one place from the start.
 
+#### Ports: rules for contributors
+
+A port to a platform outside that list is welcome, and these are the terms
+(Shmuel, 27 December 2026).
+
+1. **The order does not change for a port.** Linux, macOS, Windows and BSD
+   are what the projects are built and tested on. A port rides along; it
+   never becomes a reason to hold up those four, and no release waits for
+   one.
+2. **A port goes in the operating-system layer, not through the code.** The
+   rule above -- keep calls to the operating system in one place -- is what
+   makes a port possible. Add an implementation of that layer for the
+   platform. A patch that scatters conditional compilation through the
+   editor, the formatter or the dialog manager is refused, however small;
+   if the layer is the wrong shape for your platform, say so and we fix the
+   layer.
+3. **Same behavior, or documented difference.** A port changes no command,
+   no syntax, no message and no file format. Where the platform truly
+   cannot do what the specification says, document the difference in the
+   inventory (section 6, rule 2) rather than quietly doing something else.
+   A file written on one platform must read identically on another: code
+   pages, line ends, record length and the byte-for-byte write-back of
+   section 2 hold everywhere.
+4. **The test suite must pass.** A port that does not run the tests is not
+   a port. A test that cannot apply is skipped by name, with the reason
+   written down; a test that fails is a bug, not a platform quirk.
+5. **A port needs a maintainer.** Name who keeps it building and who runs
+   the tests on it. A port whose platform has no one to test on it is
+   carried as unmaintained, and may be dropped from the tree rather than
+   left to rot; nothing is removed from the four for it.
+6. **Toolchain is the porter's problem.** The projects are built with GNAT
+   and ooRexx. Where a platform lacks them, or lacks a current enough
+   ooRexx, the port waits for them -- which is why ArcaOS is deferred, not
+   refused. Do not propose a second implementation language to get around a
+   missing compiler.
+7. **The license and the clean room apply to porters too.** MIT, no GPL 3
+   (section 6, rule 1), and no vendor source, macros, panels, messages or
+   help text in a port any more than in the first implementation. Record
+   what you had seen, as section 5.2 asks of everyone.
+8. **Send a port as its own commits.** A port is not mixed with a feature,
+   a fix or a reorganization, so that it can be reviewed, and reverted, on
+   its own.
+
 ### 5.2 Clean-room implementation
 
 - *Specification:* written from published manuals and observed behavior, in
