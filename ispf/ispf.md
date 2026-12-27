@@ -26,7 +26,16 @@ with Unicode support.
 2. **Platforms.** Decided: Linux, macOS, Windows, BSD, in that order; ArcaOS only
    once it has ooRexx 5.3 or an equivalent.
 3. **Display.** Drawn by the program itself, or a real 3270 data stream?
-4. **Compatibility.** Existing panels, skeletons and tables should work unchanged
+   The dialog manager settles this, not EDIT: see the dependency below.
+4. **The dialog manager comes first.** "ISPF/PDF EDIT is dependent on the
+   dialog manager" (Shmuel, 27 December 2026). EDIT is a dialog: it uses
+   panels, the variable pool, messages and the service calls, and its macros
+   reach ISPEXEC services. So the dialog architecture and its interfaces are
+   established before EDIT is written, and the phases below are in that order
+   for that reason. Dialog Test, in phase 3, is a development tool rather
+   than a prerequisite, but it is what makes panels and variables debuggable,
+   so it is not deferred past the first applications.
+5. **Compatibility.** Existing panels, skeletons and tables should work unchanged
    once converted from EBCDIC. TSO/E functions (ALLOC, OUTTRAP, LISTDSI, SYSDSN)
    are outside the scope, so execs that use them need changes. Command output
    is captured with ooRexx's `ADDRESS ... WITH`, which is better than OUTTRAP
@@ -420,6 +429,23 @@ formats.
 **Option 6** keeps a list of previous commands. Session Manager functions are
 built in: keep, search, scroll and redisplay input and output; edit and reuse
 earlier input; interrupt a running command. **START** is required.
+
+Option 6 and the TSO command are generalized to the host environment, with
+capture of output (Shmuel, 27 December 2026). What the user types there is a
+command of the system the program runs on -- a shell command on Linux, macOS
+and BSD, a cmd or PowerShell command on Windows -- and its output is captured
+and shown in the same Session Manager log, scrollable, searchable and
+available to a macro. The capture is ooRexx's `ADDRESS ... WITH` (section 2),
+so a Rexx macro can issue a host command and read its lines without OUTTRAP.
+The point is a usable working environment rather than an ISPF look-alike: the
+user stays in the ISPF command line and still reaches grep, make and git.
+
+Settled with it: how the host environment is named (the TSO and TSOCMD
+commands keep their names for compatibility, and a neutral name is wanted for
+the same service), what the return code is, where standard error goes, and
+what happens to a command that reads from the terminal. A submitted job is a
+different service -- see framework.md section 4.3, which generalizes SUBMIT to
+Hercules in another process and to a spawned Linux process.
 
 **Foreground (4) and background (5)** panels for Ada, assembler, C, C++, COBOL,
 Fortran, NetRexx, Pascal and PL/I, as well as binding, DTL conversion and

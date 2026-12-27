@@ -95,6 +95,12 @@ language.
 - EBCDIC 037 and 1047 differ in the brackets and a few other characters. The
   wrong choice damages source code without any error message.
 - Hebrew: EBCDIC 424 and 803; PC 862, ISO 8859-8 and Windows 1255.
+- PC: code pages 437 and 850, and at least ISO 8859-1 (Latin-1) and ISO
+  8859-15 (Latin-9) (Shmuel, 27 December 2026). These are baseline, not
+  special cases: the conversion service supports them for every project,
+  and the test corpus carries a file in each.  Latin-9 differs from
+  Latin-1 in eight positions, the euro sign among them, so a file in one
+  read as the other is damaged without an error, as 037 and 1047 are.
 - Double-byte text: shift-out and shift-in take up columns.
 - Line ends: LF, CR LF and EBCDIC NEL, and record files with no line-end
   character at all.
@@ -189,6 +195,57 @@ documentation and schedule, and none waits for another.
 | DCF and extensions | [document-processor.md](dcf/document-processor.md) |
 | ISPF | [ispf.md](ispf/ispf.md) |
 | Wylbur | [wylbur.md](wylbur/wylbur.md) |
+
+### 4.1 Shared packages
+
+The projects stay independent -- none waits for another -- but independence
+does not forbid a shared library (Shmuel, 27 December 2026: "There is utility
+in share packages for, e.g., workspace, PDS simulation"). Each candidate below
+is a candidate, not a decision: a package is written when two projects need the
+same thing, not to give three applications one abstraction.
+
+| Candidate | Who might use it | State |
+|---|---|---|
+| PDS simulation | DCF, ISPF, Wylbur | Strongest candidate; see below |
+| Code page conversion | all three | Section 2 already makes it one service |
+| Unicode services | all three | Section 3; the comparison question is shared |
+| Record I/O (RECFM, LRECL, line ends) | all three | Follows from section 2 |
+| Execution services (submit, host commands) | ISPF, Wylbur, perhaps DCF | See 4.3 |
+| Workspace | unclear | See 4.2 |
+
+**PDS simulation** is more than a directory of files. It carries the directory
+entry itself: ISPF keeps member statistics there (Shmuel, 27 December 2026),
+and there is the separate question of member generations. Both belong to the
+data model, which is settled before the interface, not after: a project that
+has already assumed a plain file per member cannot be given generations later
+without changing its own code. Open: whether generations are kept as the
+original does, what a statistics-less member reports, and what happens to
+statistics a PC editor cannot maintain.
+
+### 4.2 Workspace is not one requirement
+
+DCF needs an internal workspace, "but it is not clear that there is much
+overlap with what the editors require" (Shmuel, 27 December 2026). A document
+processor's workspace holds what it is formatting: symbols, macro text, pending
+output, the state of a page. An editor's workspace holds the data being edited,
+its undo history and its pending prefix commands. The order of work is
+therefore: write each requirement down separately, then look for primitives
+they share. No common workspace abstraction is adopted before that comparison.
+
+### 4.3 Execution services
+
+Two requirements, both from Shmuel, 27 December 2026.
+
+1. **Generalize "submit".** The known targets are a job submitted to Hercules
+   running in another process, and a Linux process running bash. The interface
+   is designed for those two and kept open, not for a list of targets nobody
+   has yet needed. What it must settle: how the target is named, how work is
+   dispatched, how completion is known, how the running job is controlled, and
+   where its output goes.
+2. **Generalize option 6 and the TSO command to the host environment, with
+   capture of output.** This is ISPF's, and is specified in ispf.md; it is
+   listed here because Wylbur needs the same service and the capture mechanism
+   (ooRexx `ADDRESS ... WITH`) is already the framework's answer for both.
 
 ## 5. Decided since the outline
 

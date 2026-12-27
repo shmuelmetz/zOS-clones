@@ -87,6 +87,13 @@ documents need fewer of them:
   (marked as such) and source positions. It is not DocBook.
 - Choices that depend on the output format stay in that format's module.
 - What a format can't express is reported, not dropped.
+- **Workspace.** The processor needs an internal workspace -- symbols, macro
+  text, pending output, the state of a page. It is not assumed to be the
+  editors' workspace: "it is not clear that there is much overlap with what
+  the editors require" (Shmuel, 27 December 2026). The requirement is written
+  here, on its own, and framework.md section 4.2 compares it with theirs
+  afterwards. Libraries this reads come from the shared PDS simulation
+  (framework.md section 4.1) if it is written, since a macro library is a PDS.
 
 **The main problem (added).** Control words describe layout; tags describe
 meaning. Once a heading tag's macro has run, only spacing and fonts are left. So

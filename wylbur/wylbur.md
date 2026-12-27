@@ -131,6 +131,12 @@ meaning is the default. One setting switches all of them to NIH's.
 - Job submission and output retrieval are part of SuperWylbur, so "at least
   SuperWylbur" includes them. On a PC with no JES, what do they act on: local
   background work, z/OS, or both?
+  Whatever the answer, the submission itself is the shared execution service
+  of framework.md section 4.3, which generalizes SUBMIT to a job sent to
+  Hercules in another process and to a spawned Linux process (Shmuel,
+  27 December 2026): Wylbur settles what a job *is* here, not how it is
+  dispatched. The host-command side is ISPF's option 6 service, generalized
+  the same day with capture of output.
 - Procedures: both languages are supported. How does a procedure show which it
   is in? Claude suggests that each one say so, so that old ones of both kinds
   can run in one session.

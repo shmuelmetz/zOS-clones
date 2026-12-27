@@ -10,9 +10,11 @@ mainframe software on Linux, macOS, Windows and BSD, in that order.
 | Wylbur | [wylbur](wylbur/wylbur.md) | An editor with at least the functions of SuperWylbur |
 
 The three are independent. Each has its own design, code, syntax and
-schedule, and none waits for another. They share only the constraints in
-[framework.md](framework.md): languages, code pages, Unicode, platforms,
-clean-room rules and license.
+schedule, and none waits for another. They share the constraints in
+[framework.md](framework.md) -- languages, code pages, Unicode, platforms,
+clean-room rules and license -- and may share libraries: PDS simulation,
+code page conversion, record I/O and the execution services are candidates
+in section 4.1, written only where two projects need the same thing.
 
 There is no code yet, apart from two small experiments: `ada-test`
 (speed of Ada and C++) and `c-api-test` (calling ooRexx from C).
