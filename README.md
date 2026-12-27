@@ -26,6 +26,11 @@ starting in part from ChatGPT documents.
 Corrections, test documents and manuals are welcome, and so is
 clean-room code. Please do not send vendor source code.
 
+How the work is done -- specification first, one change at a time, each
+with its test, its documentation and its inventory entry -- is section 8
+of [framework.md](framework.md), "The development process: rules for
+contributors".
+
 Ports to other platforms are welcome on the terms in
 [framework.md](framework.md), "Ports: rules for contributors": the
 operating-system layer, not conditionals through the code; the same

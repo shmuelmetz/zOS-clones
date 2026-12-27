@@ -388,3 +388,54 @@ is the obvious way to ask. Open:
   altering the data, which is the comparison bullet's question, not this one.
 - Whether the reverse is wanted: a report that says what is not in a given form,
   so a user can see the problem before changing anything.
+
+## 8. The development process: rules for contributors
+
+How work is done here, for anyone writing code, specification or
+documentation (Shmuel, 27 December 2026). The terms for a port to another
+platform are separate, in section 5.1.
+
+1. **The specification comes first, and stays true.** Code is written from a
+   written specification, never from a memory of how the original behaved.
+   A change in behavior changes the specification in the same series of
+   commits as the code; a specification that no longer describes the program
+   is a defect of the same weight as a wrong result.
+2. **Questions go back in writing, and are kept.** Where the specification
+   is silent or contradicts itself, write the question down and answer it
+   there, as section 5.2 asks. Do not settle it in code and leave the next
+   reader to infer the decision.
+3. **One change at a time.** A fix, a feature and a reorganization are three
+   contributions, not one. Each is reviewable and revertable on its own.
+   Generated files are not committed.
+4. **A change arrives with its test.** A contribution that cannot be tested
+   says why, in the contribution itself. The suite passes before it is sent,
+   and a test that fails is a bug until shown otherwise.
+5. **A change arrives with its documentation and its inventory entry.** The
+   inventory of section 6, rule 2 -- behavior, interface, the manual and
+   page, and whether ours is the same, different or omitted -- is part of
+   the work, not a later pass. Every difference from the original is
+   documented where a user will meet it.
+6. **Everything is reviewed.** By hand or by an AI, as section 6, rule 4
+   says; AI-written code is marked as such and is checked against more than
+   tests the same AI wrote. An AI session that writes code is given the
+   specification and not the original's source.
+7. **The clean room binds the process, not just the result.** Record who
+   worked on which side of each part and what they had seen, as the work is
+   done. A record written afterwards from memory is worth little.
+8. **Errors name the particulars.** An exception or message says what is
+   wrong and in which file, member, line or option value -- "BLKSIZE=7000 is
+   not a multiple of LRECL=80" -- and describes the error rather than the
+   requirement. Nothing is truncated or dropped silently; an over-length
+   line is reported.
+9. **Interfaces stay where they were put.** Calls to the operating system
+   stay in the one place section 5.1 names; a shared package is written when
+   a second project needs the same thing (section 4.1), not in anticipation.
+   A new dependency comes with its license and its platform coverage stated,
+   and nothing under GPL 3 is used.
+10. **Reusable by default.** Routines and methods are written so that
+    another part can call them; a program is a thin wrapper over them. Carve
+    the bird at its joints rather than generalizing at the third caller.
+11. **The data rules are not negotiable in a hurry.** Code pages (section
+    2), Unicode (section 3) and the byte-for-byte write-back of an unchanged
+    file hold in every contribution, including a quick fix. A contribution
+    that cannot keep them is a specification question, not a shortcut.
