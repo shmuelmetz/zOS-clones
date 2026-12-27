@@ -14,7 +14,8 @@ schedule, and none waits for another. They share the constraints in
 [framework.md](framework.md) -- languages, code pages, Unicode, platforms,
 clean-room rules and license -- and may share libraries: PDS simulation,
 code page conversion, record I/O and the execution services are candidates
-in section 4.1, written only where two projects need the same thing.
+in section 4.1.  A shared package may be written with one caller ready:
+the mantra is "plan ahead".
 
 There is no code yet, apart from two small experiments: `ada-test`
 (speed of Ada and C++) and `c-api-test` (calling ooRexx from C).

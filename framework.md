@@ -201,8 +201,17 @@ documentation and schedule, and none waits for another.
 The projects stay independent -- none waits for another -- but independence
 does not forbid a shared library (Shmuel, 27 December 2026: "There is utility
 in share packages for, e.g., workspace, PDS simulation"). Each candidate below
-is a candidate, not a decision: a package is written when two projects need the
-same thing, not to give three applications one abstraction.
+is a candidate, not a decision.
+
+**A shared package may be written with only one caller ready** (Shmuel,
+27 December 2026); the mantra is "plan ahead". Waiting for a second caller
+means the first one has already been built around a private interface, and
+the package then has to be cut out of it. So where it is clear how the
+function divides -- PDS simulation, code page conversion, record I/O -- it is
+a package from the start, written for the callers it will have, and the rule
+of three serves only where that division is not yet clear. What is still not
+wanted is an abstraction over three applications that do different things,
+invented before anyone needs it.
 
 | Candidate | Who might use it | State |
 |---|---|---|
@@ -427,9 +436,11 @@ platform are separate, in section 5.1.
    not a multiple of LRECL=80" -- and describes the error rather than the
    requirement. Nothing is truncated or dropped silently; an over-length
    line is reported.
-9. **Interfaces stay where they were put.** Calls to the operating system
-   stay in the one place section 5.1 names; a shared package is written when
-   a second project needs the same thing (section 4.1), not in anticipation.
+9. **Interfaces stay where they were put, and are planned ahead.** Calls to
+   the operating system stay in the one place section 5.1 names. A function
+   that more than one project will want is a shared package from the start,
+   with one caller ready, not a private routine to be extracted later
+   (section 4.1): plan ahead, and carve the bird at its joints.
    A new dependency comes with its license and its platform coverage stated,
    and nothing under GPL 3 is used.
 10. **Reusable by default.** Routines and methods are written so that
