@@ -283,10 +283,13 @@ A port to a platform outside that list is welcome, and these are the terms
 4. **The test suite must pass.** A port that does not run the tests is not
    a port. A test that cannot apply is skipped by name, with the reason
    written down; a test that fails is a bug, not a platform quirk.
-5. **A port needs a maintainer.** Name who keeps it building and who runs
-   the tests on it. A port whose platform has no one to test on it is
-   carried as unmaintained, and may be dropped from the tree rather than
-   left to rot; nothing is removed from the four for it.
+5. **Say who tests it.** A port is worth more with someone who builds it
+   and runs the tests on the platform, so name that person if there is
+   one. A port with nobody testing it is still kept: it is marked as
+   untested on the platform, with the last release known to work, and it
+   waits there for whoever next wants that platform. What is not done is
+   claiming it works. Nothing is taken out of the four for a port, and
+   nothing is taken out for lack of a tester.
 6. **Toolchain is the porter's problem.** The projects are built with GNAT
    and ooRexx. Where a platform lacks them, or lacks a current enough
    ooRexx, the port waits for them -- which is why ArcaOS is deferred, not

@@ -29,8 +29,8 @@ clean-room code. Please do not send vendor source code.
 Ports to other platforms are welcome on the terms in
 [framework.md](framework.md), "Ports: rules for contributors": the
 operating-system layer, not conditionals through the code; the same
-behavior or a documented difference; the test suite passing; and a
-maintainer who runs it.
+behavior or a documented difference; the test suite passing; and, where
+there is one, the name of whoever tests it on the platform.
 
 DCF, ISPF and z/OS are IBM products. This work is not connected with IBM
 or with the owners of SuperWylbur.
