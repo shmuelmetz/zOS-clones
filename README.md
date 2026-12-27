@@ -29,7 +29,8 @@ clean-room code. Please do not send vendor source code.
 How the work is done -- specification first, one change at a time, each
 with its test, its documentation and its inventory entry -- is section 8
 of [framework.md](framework.md), "The development process: rules for
-contributors".
+contributors", with coordination among volunteers in 8.1 and the
+documentation conventions in 8.2.
 
 Ports to other platforms are welcome on the terms in
 [framework.md](framework.md), "Ports: rules for contributors": the

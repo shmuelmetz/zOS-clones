@@ -439,3 +439,57 @@ platform are separate, in section 5.1.
     2), Unicode (section 3) and the byte-for-byte write-back of an unchanged
     file hold in every contribution, including a quick fix. A contribution
     that cannot keep them is a specification question, not a shortcut.
+
+### 8.1 Coordination among volunteers
+
+The clean room makes coordination part of the work: two people on one part,
+or one person on both sides of it, undoes the separation that section 5.2
+exists for.
+
+- **Say what you are taking, before you start.** Name the part and which side
+  of it you are on -- specification or implementation -- in the open, where
+  the others can read it. One part has one writer per side at a time.
+- **If you have seen the original's source for a part, say so.** That is not
+  a disqualification; it decides which side you may take. The record of who
+  had seen what is kept as the work is done.
+- **Scope, priorities and decisions are Shmuel's** (the README says so). A
+  volunteer proposes; a decision that changes behavior, syntax or scope is
+  his, and is written down with its date, as the decisions in this file are.
+- **A question does not block other work.** Write it where the part is
+  specified, answer what you can, and carry on with what does not depend on
+  the answer.
+- **A part that stalls returns to the pool.** Whoever took it says so, or
+  after a long silence anyone may ask and then take it, starting from
+  whatever exists. Partial work is handed over rather than discarded: a
+  claim does not become a lock on the part.
+- **Volunteers may write code by hand** (section 6, rule 4), and are welcome
+  to send corrections, test documents and manuals instead of code. Nobody has
+  to take a whole project to be useful.
+- **Credit is recorded, and an AI is not an author.** Who worked on which
+  side of each part is written down. Work done with an AI says so -- "with
+  LLM assistance from <release>" -- and the AI is never listed as an author.
+
+### 8.2 Documentation conventions
+
+- **Our own words, always.** No vendor text, panels, messages or help text in
+  the specification or the documentation, and nothing of SSI's in the Wylbur
+  manual. Command and service names are kept for compatibility; what is said
+  about them is written here.
+- **Cite the manual and the page** for each item of behavior, and for an IBM
+  manual give its FORM code. A document that has not been read is named, not
+  quoted.
+- **Markdown in the repository, numbered sections.** Sections carry numbers
+  so that one document can cite another by section ("framework.md section
+  4.1"), and so a decision can be found again. A decision is written with the
+  name and date of whoever made it.
+- **Every difference from the original is documented twice:** in the
+  inventory, and where a user will meet it.
+- **UTF-8 in the repository**, and an 8-bit code page wherever UTF-8 is not
+  supported, such as a file bound for EBCDIC. Hebrew stays in Hebrew script.
+- **Names as their owners write them.** REXX for the IBM dialects and IBM
+  documentation, Rexx for the standard and the language family, ooRexx and
+  NetRexx for those; product names as the vendor spells them.
+- **Examples and test data are invented.** No customer data, no private
+  person's data, nothing taken from a real shop's libraries.
+- **An error message is documentation too:** rule 8 above governs its
+  wording, in the manual as in the code.
