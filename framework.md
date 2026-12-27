@@ -451,6 +451,15 @@ platform are separate, in section 5.1.
     file hold in every contribution, including a quick fix. A contribution
     that cannot keep them is a specification question, not a shortcut.
 
+12. **Design clean; do not wait for the bardak and then clean it up**
+    (Shmuel, 27 December 2026). A mess is not a stage of the work that a
+    later pass removes: a reorganization costs more than the design did, it
+    arrives after other code depends on the wrong shape, and in a clean room
+    it may have to be done by someone who cannot see the original. Decide how
+    the function divides before writing it, name things once, and put each
+    piece where it belongs the first time. Rule 9 is the same rule applied to
+    shared packages, and "plan ahead" in section 4.1 is its short form.
+
 ### 8.1 Coordination among volunteers
 
 The clean room makes coordination part of the work: two people on one part,
