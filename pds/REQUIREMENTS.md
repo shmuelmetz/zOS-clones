@@ -92,11 +92,17 @@ exist -- the original has a sequential form and an unloaded form beside the
 partitioned one -- but they are two formats, and only one of them is the
 library this section defines.
 
-**Not yet decided, and not decided here:** whether the byte-stream format
-replaces the directory form, is added beside it as the stored form with the
-directory form kept as the working form, or is specified now and written
-later. The question is Shmuel's; this section records the structure so that
-nothing is built against a different one in the meantime.
+The format itself is specified in [FORMAT.md](FORMAT.md), written from this
+structure: the three regions, what the metadata holds, what a directory entry
+holds, how a member occupies clusters, and how deleted clusters return to the
+library's free space. Everything that document decides beyond what Shmuel
+stated is marked **[proposed]**, to be overruled before code is written
+against it.
+
+**Still open:** whether this format replaces the directory form or stands
+beside it as the stored form, with the directory form kept as the working
+form -- the original has a sequential and an unloaded form beside the
+partitioned one. Nothing in the code has changed meanwhile.
 
 ## Where each one stands
 
