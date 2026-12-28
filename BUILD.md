@@ -16,9 +16,10 @@ Platform order is Linux, macOS, Windows and BSD, in that order
 | gprbuild | 26.0.1 | every `make` target that builds Ada |
 | a C compiler | the GNAT build's gcc | `pds/src/posix/c_*.c` -- POSIX only |
 | ooRexx | 5.2 on Windows, 5.x at /usr/local/bin/rexx on Linux | the whole test suite, and `make test` itself |
+| XeLaTeX or LuaLaTeX, with `makeindex` and `biblatex` | any current TeX distribution (TeX Live, MiKTeX) | the manuals only (framework.md 8.2); nothing in `make all` or `make test` needs it |
 
-Nothing else. The suite needs no interpreter beyond ooRexx and no utility
-beyond the compiler: where a test needs something the platform keeps (an
+Nothing else, and nothing but TeX for a manual. The suite needs no interpreter
+beyond ooRexx and no utility beyond the compiler: where a test needs something the platform keeps (an
 extended attribute), the repository builds the program that does it
 (`pds/src/attrset.adb`).
 
@@ -33,6 +34,11 @@ extended attribute), the repository builds the program that does it
 `--force` is needed only because Alire warns about mixing an external GNAT
 with a binary gprbuild; the mixture works. Alire 2.1 keeps toolchains in
 `~/.local/share/alire/toolchains/`, and the Makefile looks there.
+
+**The manuals** are built by their own targets, not by `make all`, so a
+contributor who installs no TeX can still build and test every program here.
+pdfLaTeX is not enough: the repository is UTF-8 and a byline carries Hebrew,
+so a manual is built with XeLaTeX or LuaLaTeX.
 
 **Windows:** the Alire cache under `%LOCALAPPDATA%\alire`, which the Makefile
 also looks in. `gprbuild` finds the compiler through PATH, not through its own

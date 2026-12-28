@@ -1165,10 +1165,42 @@ exists for.
 - **Cite the manual and the page** for each item of behavior, and for an IBM
   manual give its FORM code. A document that has not been read is named, not
   quoted.
-- **Markdown in the repository, numbered sections.** Sections carry numbers
-  so that one document can cite another by section ("framework.md section
-  4.1"), and so a decision can be found again. A decision is written with the
-  name and date of whoever made it.
+- **Markdown for the engineering documents, LaTeX for the manuals**
+  (Shmuel, 28 December 2026: "I can see using md for small documents, but
+  isn't latex more suitable for manuals?").
+
+  The specifications, the requirements, the inventory, the build notes and
+  the format descriptions stay in Markdown. They are read in the repository,
+  diffed line by line and edited in nearly every commit, and nothing has to
+  be built to read them.
+
+  A manual is a different document. DCF's, ISPF's and Wylbur's, and the
+  library and API reference, are written in LaTeX, because they need what
+  Markdown has no answer for: an index with page numbers, cross-references
+  the build checks rather than links that rot, numbered and captioned
+  figures, tables and examples, command syntax diagrams, a bibliography from
+  the project's `.bib`, and a printable document with running heads. They are
+  built with **XeLaTeX or LuaLaTeX**, not pdfLaTeX, because the repository is
+  UTF-8 and a byline carries Hebrew. HTML comes from `lwarp` or `tex4ht`,
+  which is LaTeX's weakest side and the price of the rest.
+
+  Considered and not chosen: DocBook and DITA, built for manuals and good at
+  many outputs, but an XML toolchain few volunteers will touch; Sphinx, which
+  gives HTML, PDF, man pages and an index from reStructuredText, at the cost
+  of a Python toolchain beside the Ada and the ooRexx; and Markdown through
+  pandoc, which produces a PDF but still has no index and no checked
+  cross-references.
+
+  **DCF's manual is to be written in SCRIPT/GML and formatted by the DCF
+  clone itself**, once the clone can do it: that is the processor's own
+  acceptance test and the best demonstration it can have. Until then it is
+  LaTeX like the others, and it is migrated rather than duplicated -- two
+  sources for one manual is worse than either.
+
+- **Numbered sections.** Sections carry numbers so that one document can cite
+  another by section ("framework.md section 4.1"), and so a decision can be
+  found again. A decision is written with the name and date of whoever made
+  it.
 - **Every difference from the original is documented twice:** in the
   inventory, and where a user will meet it.
 - **UTF-8 in the repository**, and an 8-bit code page wherever UTF-8 is not
