@@ -168,8 +168,15 @@ procedure that declared the other language is an error or a local override.
 
 - Is the 1977 preprocessor (`SET ESCAPE`) wanted? It is in neither SuperWylbur
   nor NIH Extended WYLBUR, so it is scope, not design.
-- What a submitted job acts on with no JES: local background work, z/OS, or
-  both. Off the critical path (above), but still his to answer.
+- *Answered, 27 December 2026.* **Both**, and neither dispatch needs
+  research: Shmuel's note that "there was an email addressing submitting a job
+  to MVS under Hercules" and that "the mechanism for running a bash script
+  asynchronously is well documented" settles it. A job goes either to MVS
+  under Hercules, through a `sockdev` card reader on a TCP port, or to a local
+  bash script run asynchronously. Both are written up in framework.md section
+  4.3, with the configuration statement and who described it. What is left is
+  our design: how the target is named, where output is put, how a job is
+  cancelled.
 
 ### Open design decisions (ours)
 

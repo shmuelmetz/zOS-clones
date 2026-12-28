@@ -210,21 +210,44 @@ Kept apart by kind, as framework.md section 8 asks.
 ### Requirement questions (his)
 
 1. How close must the output be: the same structure, line breaks or page breaks?
-2. Is AFP output needed, or is PDF enough?
-3. The original says there is no need for "7-bit ASCII or ISCII". ISCII is the
-   Indian script standard: is that what was meant?
+
+**Answered, 27 December 2026.**
+
+- *ISCII is the ISO ASCII* (Shmuel) -- ISO 646 and its national variants, not
+  the Indian script standard I had guessed at. So "no need for 7-bit ASCII or
+  ISCII" means the processor need not support 7-bit character sets at all,
+  neither US-ASCII nor the ISO national variants that replace `#`, `$`, `@`,
+  `[`, `]`, `{`, `}`, `\` and `` ` `` with letters of another language. Input
+  and output are 8-bit code pages and Unicode, as section 2 of framework.md
+  says. The variants matter only as a reason not to write those positions into
+  anything: a control word delimiter or a GML tag character must not be a byte
+  whose meaning moves between 7-bit sets.
+- *AFP* -- it is relevant in one way only, and it is not the output format.
+  **Advanced Function Presentation** is IBM's printing architecture, and
+  SCRIPT/VS produced its page-printer output for the 3800 and 3820 through
+  PSF; the four manuals on disk describe that path, and the same public server
+  they came from holds the PSF material. For a program running on Linux,
+  macOS, Windows and BSD, where no AFP printer is attached, PDF is the output
+  that a user can read, print and send, and AFP output would serve only
+  someone sending pages to a z/OS print stream or an AFP viewer. The relevance
+  is in the *model*: AFP is where the original's page geometry, fonts and
+  logical page structure were expressed, so the AFP documentation is worth
+  reading for what a formatted page consists of, even if nothing ever writes
+  an AFP file. Recommendation, unless he says otherwise: PDF and text output;
+  the renderer interface of section 4 keeps AFP possible, and nobody writes it
+  until an AFP printer is in the room.
 
 ### Not a question but a need
 
-4. BookMaster and BookManager BUILD manuals, and documents to test with. The
+- BookMaster and BookManager BUILD manuals, and documents to test with. The
    four DCF manuals of section 8 are now on disk; these are not.
 
 ### Design decisions (ours)
 
-5. How the tag record of section 4 is carried: a stack per unit, or an index
+1. How the tag record of section 4 is carried: a stack per unit, or an index
    into one tree.
-6. Which Markdown (section 5 asks the question; the answer follows from what
+2. Which Markdown (section 5 asks the question; the answer follows from what
    the renderer can hold, not from scope).
-7. Whether the formatter's workspace and the editors' share primitives
+3. Whether the formatter's workspace and the editors' share primitives
    (framework.md section 4.2 says the comparison comes after both are written
    down).

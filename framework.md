@@ -312,14 +312,34 @@ What is not promised is the original's physical organization -- GDGs, a
 maximum, and the rules for rolling off are inventory entries to write, not
 behavior to guess at here.
 
-**Still to decide** (issue 1):
+**Still open, and of which kind** (issue 1). He asked on 27 December 2026 what
+these two were, which was fair: neither was stated plainly enough to act on.
+Restated, one is his and one is ours.
 
-1. **Whether a library may be a container file after all**, for carrying a
-   library about as one object -- an export format rather than the working
-   form.
-2. **What a concatenation is** when the parts are directories on different
-   volumes with different code pages: whether that is allowed, and which part's
-   attributes a member inherits.
+1. **Carrying a library about as one object** -- a requirement question. The
+   working form is settled above: a directory. What is not settled is whether
+   the package must also read and write a whole library as a single file, and
+   if so, in whose format. Two different things wear that name. A plain
+   archive, `tar` or `zip` of the directory, needs no decision and no code of
+   ours: the platform already has it. An **IEBCOPY unload data set** is
+   another matter -- a z/OS-format sequential file produced by `IEBCOPY ...
+   UNLOAD`, which is how a PDS actually travels between mainframe sites. To
+   read or write one is to implement its record format, and it is worth doing
+   only if libraries must be interchanged with a real z/OS system. That is
+   scope, which is why it is his: **must a library move to and from z/OS, or
+   only between our own installations?**
+2. **A concatenation whose parts are in different code pages** -- a design
+   decision, and here it is. Mixing is allowed: a concatenation is a search
+   order over libraries, and nothing about it requires the parts to agree.
+   Each member is read through the code page service of 4.1 and delivered in
+   the caller's code page, so a member found in an 8859-1 library and one
+   found in a 1047 library reach the caller alike; a byte with no mapping is
+   reported by the service, naming the member, its library and the offset, and
+   is not silently replaced. A member's record attributes come from the
+   library it was found in, not from the first part of the concatenation,
+   because the attributes describe the file that was opened. The case where
+   two parts hold the same member name is unchanged: the first part wins, as
+   on z/OS.
 
 ### 4.2 Workspace is not one requirement
 
@@ -344,6 +364,37 @@ Two requirements, both from Shmuel, 27 December 2026.
    has yet needed. What it must settle: how the target is named, how work is
    dispatched, how completion is known, how the running job is controlled, and
    where its output goes.
+
+   **Neither dispatch is an open question** (Shmuel, 27 December 2026): both
+   mechanisms are documented, so this section designs an interface over two
+   known ones rather than researching either.
+
+   *Hercules.* A card reader defined with `sockdev` listens on a TCP port, and
+   a job is submitted by connecting to it and writing the JCL as lines of
+   text; Hercules pads or truncates to 80 columns, translates from ASCII and
+   signals end of file. The configuration statement, from the hercules-390
+   list:
+
+   ```
+   000C    3505    localhost:3505 sockdev autopad trunc ascii eof
+   ```
+
+   Stephen Dennis (19 August 2026) describes the practice in one line -- MVS
+   3.8j under TK5, "IPL'd unattended; jobs submitted through the sockdev card
+   reader" -- and David Trout (Fish, 31 March 2023) confirms that socket
+   printers are the same facility, his HercPrt being the client for the
+   printer side, with the punch the one device that had no socket support.
+   So: output comes back through the socket-attached printer, and the punch
+   is read as a file, as Vince Coen does (1 April 2023) when he wants the
+   punch output on Linux.
+
+   *A bash script.* Running one asynchronously is ordinary documented shell
+   and POSIX practice -- the shell's own job control and `$!` for the child's
+   id, `wait` for completion and its status, or `fork`/`exec` and `waitpid`
+   from a program -- and ooRexx reaches it through `ADDRESS ... WITH`.
+
+   What is left is our design: one naming scheme covering both, where the
+   output of each is put, and how a job is cancelled.
 2. **Generalize option 6 and the TSO command to the host environment, with
    capture of output.** This is ISPF's, and is specified in ispf.md; it is
    listed here because Wylbur needs the same service and the capture mechanism
