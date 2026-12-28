@@ -1,0 +1,28 @@
+--  Sources.Unsequenced -- body. See sources-unsequenced.ads.
+
+package body Sources.Unsequenced is
+
+   function Open (Path : String) return Handle is
+   begin
+      return S : Handle do
+         Streamed.Read_File (S, Path);
+      end return;
+   end Open;
+
+   overriding function Kind (S : Handle) return String is
+     ("unsequenced stream");
+
+   overriding function Cannot_Represent (S : Handle) return String is
+     ("line numbers, statistics, record format and length" &
+      (if Code_Page_Unknown (S) then ", code pages" else ""));
+
+   overriding function Numbered (S : Handle) return Boolean is (False);
+
+   overriding procedure Parse (S : in out Handle) is
+   begin
+      --  Nothing to take out and nothing to number: the lines are the
+      --  records as they stand.
+      Streamed.Split_Lines (S, Streamed.Bytes (S));
+   end Parse;
+
+end Sources.Unsequenced;

@@ -35,3 +35,16 @@ source of one member, and a concatenation of all three. It holds them to:
 It is skipped with a message where `tar` cannot be reached. GNU tar reads
 `C:\...` as a remote host, so the archive is built from relative names with
 the current directory moved.
+
+`t-kinds.rex` drives the four kinds of source and what they differ in,
+numbering: an unsequenced stream with no numbers; a sequenced stream whose
+number comes out of columns 73 to 80, and out of the text, with a short
+record left unnumbered rather than numbered zero; the same file read
+unsequenced, where the field is data; a COBOL-style field in columns 1 to 6;
+and a WYLBUR stream in both of the format's number forms, whole numbers and
+fractional, with the blank runs restored and the text left in EBCDIC.
+
+The WYLBUR blocks are built by the tools repository's own encoder
+(`repos\tools\src\wylbur.py`), so the Ada decoder and that encoder are held
+to each other. Those cases are skipped with a message where Python or that
+file is not there.

@@ -1,86 +1,93 @@
---  Sources -- body. See sources.ads.
+--  Sources -- body. See sources.ads. Only what the class settles for every
+--  kind lives here: the number form, and the code page questions.
 
 with Ada.Exceptions;
+with Ada.Strings.Fixed;
+with Ada.Characters.Handling;
 
 package body Sources is
 
-   function Sort_Of (S : Source) return Source_Sort is (S.Sort);
-
-   function Open
-     (From : not null Concatenations.Chain_Access; Member : String)
-      return Source
-   is
-      Part : constant Natural :=
-        Concatenations.Part_Holding (From.all, Member);
+   function Image (N : Line_Number) return String is
+      Whole : constant Line_Number := N / 1000;
+      Part  : constant Line_Number := N mod 1000;
+      Frac  : String (1 .. 3);
    begin
-      if Part = 0 then
-         Ada.Exceptions.Raise_Exception
-           (Libraries.Not_Found'Identity,
-            "no part of this concatenation has a member named """ &
-            Member & """");
-      end if;
-      declare
-         --  The library the chain resolves to, descending through any nested
-         --  concatenation: a member always lives in a library.
-         Holder : constant Libraries.Library_Access :=
-           Concatenations.Holding_Library (From.all, Member);
-         Held   : constant String := Holder.Canonical_Name (Member);
+      --  Thousandths are three digits, zeroes and all: 1.000, not 1.0.
+      Frac := Ada.Strings.Fixed.Tail
+                (Ada.Strings.Fixed.Trim
+                   (Line_Number'Image (Part), Ada.Strings.Both), 3, '0');
+      return Ada.Strings.Fixed.Trim
+               (Line_Number'Image (Whole), Ada.Strings.Both) & "." & Frac;
+   end Image;
+
+   function Value (S : String) return Line_Number is
+      Dot   : constant Natural := Ada.Strings.Fixed.Index (S, ".");
+      Text  : constant String :=
+        Ada.Strings.Fixed.Trim (S, Ada.Strings.Both);
+      Whole : Line_Number := 0;
+      Part  : Line_Number := 0;
+
+      function Digits_Only (T : String) return Boolean is
       begin
-         return S : Source (Member_Of_Concatenation, Held'Length) do
-            S.Member := Held;
-            S.Attr   := Holder.Attributes (Held);
-            S.Held   := Holder;
-            S.Part   := Part;
-         end return;
-      end;
-   end Open;
+         if T'Length = 0 then
+            return False;
+         end if;
+         for C of T loop
+            if not Ada.Characters.Handling.Is_Digit (C) then
+               return False;
+            end if;
+         end loop;
+         return True;
+      end Digits_Only;
 
-   function Open (From : not null Streams.Stream_Access) return Source is
-      Held : constant String := Streams.Name (From.all);
+      procedure Reject is
+      begin
+         Ada.Exceptions.Raise_Exception
+           (Not_A_Number'Identity,
+            """" & S & """ is not a line number (iiii.fff or iiii)");
+      end Reject;
+
    begin
-      return S : Source (A_Stream, Held'Length) do
-         S.Member      := Held;
-         S.Attr        := Streams.Attributes (From.all);
-         S.Held_Stream := From;
-      end return;
-   end Open;
+      if Dot = 0 then
+         if not Digits_Only (Text) then
+            Reject;
+         end if;
+         Whole := Line_Number'Value (Text);
+      else
+         declare
+            Left  : constant String := Text (Text'First .. Dot - 1);
+            Right : constant String := Text (Dot + 1 .. Text'Last);
+         begin
+            if not Digits_Only (Left) or else Right'Length > 3 then
+               Reject;
+            end if;
+            Whole := Line_Number'Value (Left);
+            if Right'Length > 0 then
+               if not Digits_Only (Right) then
+                  Reject;
+               end if;
+               --  "5" means .500, not .005: thousandths are padded right.
+               Part := Line_Number'Value
+                         (Ada.Strings.Fixed.Head (Right, 3, '0'));
+            end if;
+         end;
+      end if;
 
-   function Name (S : Source) return String is (S.Member);
+      if Whole > 99_999 then
+         Ada.Exceptions.Raise_Exception
+           (Not_A_Number'Identity,
+            """" & S & """ is over 99999.999, the largest line number");
+      end if;
+      return Whole * 1000 + Part;
+   end Value;
 
-   function Held_In (S : Source) return String is
-     (case S.Sort is
-         when Member_Of_Concatenation => S.Held.Kind,
-         when A_Stream                => Streams.Kind (S.Held_Stream.all));
+   function Code_Page (S : Source'Class) return String is
+      A : constant Members.Member_Attributes := S.Attributes;
+   begin
+      return (if A.Page_Length = 0 then "" else A.Page (1 .. A.Page_Length));
+   end Code_Page;
 
-   function Part_Number (S : Source) return Natural is
-     (case S.Sort is
-         when Member_Of_Concatenation => S.Part,
-         when A_Stream                => 0);
-
-   function Held_By (S : Source) return Libraries.Library_Access is
-     (case S.Sort is
-         when Member_Of_Concatenation => S.Held,
-         when A_Stream                => null);
-
-   function Cannot_Represent (S : Source) return String is
-     (case S.Sort is
-         when Member_Of_Concatenation => S.Held.Cannot_Represent,
-         when A_Stream =>
-           Streams.Cannot_Represent (S.Held_Stream.all));
-
-   function Attributes (S : Source) return Members.Member_Attributes is
-     (S.Attr);
-
-   function Content (S : Source) return String is
-     (case S.Sort is
-         when Member_Of_Concatenation => S.Held.Content (S.Member),
-         when A_Stream               => Streams.Content (S.Held_Stream.all));
-
-   function Code_Page_Unknown (S : Source) return Boolean is
-     (S.Attr.Page_Length = 0);
-
-   function Code_Page (S : Source) return String is
-     (if S.Attr.Page_Length = 0 then ""
-      else S.Attr.Page (1 .. S.Attr.Page_Length));
+   function Code_Page_Unknown (S : Source'Class) return Boolean is
+     (S.Attributes.Page_Length = 0);
 
 end Sources;

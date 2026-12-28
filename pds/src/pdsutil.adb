@@ -4,6 +4,8 @@
 --    pdsutil --list <library>
 --    pdsutil --show <library> <member>     (a member of a concatenation)
 --    pdsutil --show <stream>               (a stream: its own datum)
+--    pdsutil --lines <stream> [--seq[=f:l] | --wylbur]
+--    pdsutil --lines <library> <member>
 --    pdsutil --set  <library> <member> <field>=<value> ...
 --    pdsutil --concat <library> <library> ...
 --
@@ -23,9 +25,12 @@ with Ada.Directories;
 with Libraries;
 with Libraries.PDS;
 with Libraries.Tar;
-with Streams;
 with Concatenations;
 with Sources;
+with Sources.Member;
+with Sources.Unsequenced;
+with Sources.Sequenced;
+with Sources.Wylbur;
 with Members;
 
 procedure Pdsutil is
@@ -34,6 +39,7 @@ procedure Pdsutil is
    use type Members.Count;
    use type Members.Code_Page_Origin;
    use type Ada.Directories.File_Kind;
+   use type Sources.Line_Number;
    use type Libraries.Library_Access;
 
    Absent : constant String := ".";
@@ -72,6 +78,25 @@ procedure Pdsutil is
       end if;
    end Open_Library;
 
+   --  Every line, with its number where the source carries one. A number
+   --  is shown as WYLBUR shows it, iiii.fff, whatever the kind.
+   procedure List_Lines (Datum : Sources.Source'Class) is
+   begin
+      for I in 1 .. Datum.Line_Count loop
+         if not Datum.Numbered then
+            Put_Line (Datum.Line_Text (I));
+         elsif Datum.Line_Number_Of (I) = Sources.No_Number then
+            --  A numbered source may still hold a line with no number of
+            --  its own -- a record too short for the sequence field. Saying
+            --  0.000 would claim a number it has not got.
+            Put_Line ("........ " & Datum.Line_Text (I));
+         else
+            Put_Line (Sources.Image (Datum.Line_Number_Of (I)) & " " &
+                      Datum.Line_Text (I));
+         end if;
+      end loop;
+   end List_Lines;
+
    procedure Usage is
    begin
       Put_Line (Standard_Error, "usage:");
@@ -83,6 +108,10 @@ procedure Pdsutil is
       Put_Line (Standard_Error,
                 "  pdsutil --concat <library> <library> ...");
       Put_Line (Standard_Error,
+                "  pdsutil --lines <stream> [--seq[=first:last] | --wylbur]");
+      Put_Line (Standard_Error,
+                "  pdsutil --lines <library> <member>");
+      Put_Line (Standard_Error,
                 "A source is a directory, a .tar archive, or a plain file.");
       Ada.Command_Line.Set_Exit_Status (2);
    end Usage;
@@ -92,22 +121,35 @@ procedure Pdsutil is
       else Ada.Strings.Fixed.Trim
              (Members.Count'Image (C), Ada.Strings.Both));
 
-   procedure Show (Datum : Sources.Source) is
-      A : constant Members.Member_Attributes := Sources.Attributes (Datum);
+   procedure Show (Datum : Sources.Source'Class) is
+      A : constant Members.Member_Attributes := Datum.Attributes;
    begin
-      Put_Line ("kind            " & Sources.Held_In (Datum));
+      --  The kind of library a member was found in, or the kind of stream:
+      --  "kind" answers what was read, as it always did.
+      Put_Line ("kind            " &
+                (if Datum in Sources.Member.Handle'Class
+                 then Sources.Member.Held_By
+                        (Sources.Member.Handle (Datum)).Kind
+                 else Datum.Kind));
+      Put_Line ("source-kind     " & Datum.Kind);
       Put_Line ("cannot-hold     " &
-                (if Sources.Cannot_Represent (Datum) = "" then "nothing"
-                 else Sources.Cannot_Represent (Datum)));
-      if Sources.Part_Number (Datum) /= 0 then
+                (if Datum.Cannot_Represent = "" then "nothing"
+                 else Datum.Cannot_Represent));
+      Put_Line ("lines           " &
+                Ada.Strings.Fixed.Trim
+                  (Natural'Image (Datum.Line_Count), Ada.Strings.Both));
+      Put_Line ("numbered        " &
+                (if Datum.Numbered then "yes" else "no"));
+      if Datum in Sources.Member.Handle'Class then
          Put_Line ("part            " &
                    Ada.Strings.Fixed.Trim
-                     (Natural'Image (Sources.Part_Number (Datum)),
+                     (Positive'Image (Sources.Member.Part_Number
+                                        (Sources.Member.Handle (Datum))),
                       Ada.Strings.Both));
       end if;
       --  The spelling the container keeps, not the one typed on the command
       --  line: a caseless match must not hide which case is recorded.
-      Put_Line ("member          " & Sources.Name (Datum));
+      Put_Line ("member          " & Datum.Name);
       Put_Line ("statistics      " & (if A.Has_Stats then "yes" else "none"));
       Put_Line ("version         " & Image (A.Stats.Version));
       Put_Line ("modification    " & Image (A.Stats.Modification));
@@ -153,13 +195,17 @@ procedure Pdsutil is
                 (if A.Byte_Length = 0 then "unknown"
                  else Ada.Strings.Fixed.Trim
                         (Natural'Image (A.Byte_Length), Ada.Strings.Both)));
-      if Sources.Held_By (Datum) /= null
-        and then Sources.Held_By (Datum).all in Libraries.PDS.Handle'Class
+      if Datum in Sources.Member.Handle'Class
+        and then Sources.Member.Held_By
+                   (Sources.Member.Handle (Datum)).all in
+                 Libraries.PDS.Handle'Class
       then
          Put_Line ("path            " &
                    Libraries.PDS.Member_Path
-                     (Libraries.PDS.Handle (Sources.Held_By (Datum).all),
-                      Sources.Name (Datum)));
+                     (Libraries.PDS.Handle
+                        (Sources.Member.Held_By
+                           (Sources.Member.Handle (Datum)).all),
+                      Datum.Name));
       end if;
    end Show;
 
@@ -281,8 +327,7 @@ begin
                then Ada.Command_Line.Argument (3) else "");
          begin
             if Is_Stream (Path) then
-               Show (Sources.Open
-                       (new Streams.Stream'(Streams.Open (Path))));
+               Show (Sources.Unsequenced.Open (Path));
             else
                --  A member is read through a concatenation: one library is a
                --  concatenation of one part, as a DD naming one data set is.
@@ -292,7 +337,61 @@ begin
                     new Concatenations.Chain;
                begin
                   Concatenations.Append (Chain.all, Open_Library (Path));
-                  Show (Sources.Open (Chain, Member));
+                  Show (Sources.Member.Open (Chain, Member));
+               end;
+            end if;
+         end;
+
+      elsif Command = "--lines" then
+         if Ada.Command_Line.Argument_Count < 2 then
+            Usage;
+            return;
+         end if;
+         declare
+            --  An option says which stream kind to read the file as: nothing
+            --  in the bytes can say whether columns 73 to 80 are a sequence
+            --  number or data, so the caller says (sources-sequenced.ads).
+            Second : constant String :=
+              (if Ada.Command_Line.Argument_Count >= 3
+               then Ada.Command_Line.Argument (3) else "");
+         begin
+            if Second = "--wylbur" then
+               List_Lines (Sources.Wylbur.Open (Path));
+            elsif Second'Length >= 5
+              and then Second (Second'First .. Second'First + 4) = "--seq"
+            then
+               declare
+                  Colon : constant Natural :=
+                    Ada.Strings.Fixed.Index (Second, ":");
+                  Equal : constant Natural :=
+                    Ada.Strings.Fixed.Index (Second, "=");
+               begin
+                  if Equal = 0 then
+                     List_Lines (Sources.Sequenced.Open (Path));
+                  elsif Colon = 0 then
+                     Put_Line (Standard_Error,
+                               "--seq takes first:last, as --seq=73:80");
+                     Ada.Command_Line.Set_Exit_Status (2);
+                  else
+                     List_Lines
+                       (Sources.Sequenced.Open
+                          (Path,
+                           Sources.Sequenced.Column'Value
+                             (Second (Equal + 1 .. Colon - 1)),
+                           Sources.Sequenced.Column'Value
+                             (Second (Colon + 1 .. Second'Last))));
+                  end if;
+               end;
+            elsif Is_Stream (Path) then
+               List_Lines (Sources.Unsequenced.Open (Path));
+            else
+               declare
+                  Chain : constant Concatenations.Chain_Access :=
+                    new Concatenations.Chain;
+               begin
+                  Concatenations.Append (Chain.all, Open_Library (Path));
+                  List_Lines
+                    (Sources.Member.Open (Chain, Second));
                end;
             end if;
          end;

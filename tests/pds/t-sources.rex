@@ -44,7 +44,10 @@ call writeFile work || sep || 'tarsrc' || sep || 'GAMMA', 'gamma in the tar'
 /* A stream is a source in its own right, and needs no member name: the
    stream is the datum. */
 show = run(exe, '--show' quoted(work || sep || 'NOTES.TXT'))
-call check 'a plain file is a stream', field(show, 'kind'), 'stream'
+/* Since 27 December 2026 a stream has three kinds, so a plain file read
+   with no option is the unsequenced one; t-kinds.rex holds all four. */
+call check 'a plain file is an unsequenced stream', field(show, 'kind'), ,
+    'unsequenced stream'
 call check 'named by the file itself', field(show, 'member'), 'NOTES.TXT'
 call check 'a stream knows its length', field(show, 'bytes') \== 'unknown', .true
 call check 'and it is in no concatenation', show~caselessPos('part ') = 0, .true

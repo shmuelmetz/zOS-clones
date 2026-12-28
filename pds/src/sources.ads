@@ -1,108 +1,110 @@
---  Sources -- what a program reads: a member of a concatenation, or a stream.
+--  Sources -- the abstract class: what a program reads, in its four kinds.
 --
---  Shmuel's taxonomy, 27 December 2026, and his words with it: "how does
---  sources make sense? a library has multiple members with non picked out. a
---  source would be a specific member", "either a member of a concatenation or
---  a stream", "don't conflate container with concatenation".
+--  Shmuel, 27 December 2026:
 --
 --    source
---        member of concatenation
---        stream
---    concatenation
---    library
---        iebcopy / pds / gz / tar / zip
+--        concatenation member
+--        unsequenced stream
+--        sequenced stream
+--        wylbur stream
 --
---  So a source is one of exactly two things, and this package offers exactly
---  those two ways in:
+--  A source is read; a library (libraries.ads) is searched and has nothing
+--  picked out; a concatenation (concatenations.ads) is an ordered list of
+--  libraries and is not a library. This package is the class over the four
+--  kinds, and each kind is a child package:
 --
---    Open (Chain, "MEMBER")   a member of a concatenation. The chain says
---                             which part answers; the source is then held by
---                             that library, so reading and writing go where
---                             the member actually lives.
---    Open (Stream)            a stream: the sequential data set, which has no
---                             member to pick.
+--    Sources.Member        a member of a concatenation
+--    Sources.Unsequenced   a stream whose records carry no numbers
+--    Sources.Sequenced     a stream whose records carry a sequence number in
+--                          a fixed column range -- the number is part of the
+--                          record image, and is taken out of the text
+--    Sources.Wylbur        a stream in WYLBUR edit format, where the numbers
+--                          are stored out of the text, in thousandths, and
+--                          the text is compressed
 --
---  A library (libraries.ads) is searched and has nothing picked out; a
---  concatenation (concatenations.ads) is an ordered list of libraries and is
---  not a library itself. Reading one library means a concatenation of one
---  part, which is what a DD naming one data set is -- the two remain distinct
---  types, so nothing is conflated.
+--  What the three stream kinds differ in is numbering, so numbering belongs
+--  to the class: every source answers Line_Count, Line_Text and Numbered, and
+--  a numbered one answers Line_Number as well. A caller that does not care
+--  reads the text and ignores the numbers; one that renumbers, or must write
+--  the numbers back where they were, asks.
+--
+--  Line numbers are kept in THOUSANDTHS throughout, because WYLBUR's are
+--  fractional (1.000, 12.345) and a sequence number in columns is a whole
+--  number: 12 345 stands for 12.345, and 12 000 for sequence number 12. One
+--  type for both means a renumber, a range and a comparison are written once.
 --
 --  Written by Claude (Opus 5) for the zOS-clones project, 27 December 2026.
 
 with Members;
-with Libraries;
-with Concatenations;
-with Streams;
 
 package Sources is
 
-   type Source (<>) is tagged limited private;
+   type Source is limited interface;
+   type Source_Access is access all Source'Class;
 
-   --  Which of the two a source is.
-   type Source_Sort is (Member_Of_Concatenation, A_Stream);
-   function Sort_Of (S : Source) return Source_Sort;
+   --  Line numbers in thousandths: 1.000 is 1_000, 99999.999 is 99_999_999,
+   --  which is WYLBUR's largest (@SERVICE's fullword form).
+   type Line_Number is range 0 .. 99_999_999;
+   No_Number : constant Line_Number := 0;
 
-   --  A member of a concatenation. Raises Libraries.Not_Found, naming the
-   --  member, when no part of the chain holds it. The chain must outlive the
-   --  source: a concatenation is built once and read many times.
-   function Open
-     (From : not null Concatenations.Chain_Access; Member : String)
-      return Source;
+   --  "iiii.fff", as WYLBUR shows a line number.
+   function Image (N : Line_Number) return String;
 
-   --  A stream. The stream must outlive the source, for the same reason.
-   function Open (From : not null Streams.Stream_Access) return Source;
+   --  "iiii.fff" or "iiii" -> thousandths. Raises Not_A_Number, naming the
+   --  text, for anything else.
+   function Value (S : String) return Line_Number;
 
-   --  What was picked, as its holder spells it, not as the caller typed it: a
-   --  caseless match must not hide which case is recorded. For a stream, the
-   --  file's simple name.
-   function Name (S : Source) return String;
+   --  Which kind this is: "concatenation member", "unsequenced stream",
+   --  "sequenced stream", "wylbur stream".
+   function Kind (S : Source) return String is abstract;
 
-   --  What holds it -- a library's own kind ("pds", "tar", "zip", "iebcopy",
-   --  "gz") or "stream" -- and, for a member, which part of the concatenation
-   --  it was found in; 0 for a stream, which is in none.
-   function Held_In (S : Source) return String;
-   function Part_Number (S : Source) return Natural;
+   --  What it is called: the member name, or the stream's file name.
+   function Name (S : Source) return String is abstract;
 
-   --  The library it was found in, for the callers that need what only one
-   --  kind offers, such as a PDS member's path. Null for a stream.
-   function Held_By (S : Source) return Libraries.Library_Access;
+   --  What its storage cannot represent, so that a caller about to write
+   --  can say what will be lost rather than guess. "" when nothing is lost.
+   function Cannot_Represent (S : Source) return String is abstract;
 
-   --  What its holder cannot represent, so that a caller about to write
-   --  through this source can say what will be lost rather than guess.
-   function Cannot_Represent (S : Source) return String;
+   --  What is known about it: statistics, record format and length, code
+   --  page and where that came from.
+   function Attributes (S : Source) return Members.Member_Attributes
+     is abstract;
 
-   --  What its holder knows about it: statistics, record format and length,
-   --  code page and where that came from. Read when the source was opened,
-   --  so a caller need not ask again.
-   function Attributes (S : Source) return Members.Member_Attributes;
+   --  The bytes as its storage has them, undivided and unconverted: no code
+   --  page conversion here, that being the record I/O service's work.
+   function Content (S : Source) return String is abstract;
 
-   --  The bytes, as its holder has them. No code page conversion here: that
-   --  is the record I/O service's work, and it is given the source so that it
-   --  knows which page to convert from.
-   function Content (S : Source) return String;
+   --  The lines. A line never carries its own number in the text: a
+   --  sequenced stream's number is taken out of the record image, and a
+   --  WYLBUR stream's was never in it.
+   function Line_Count (S : Source) return Natural is abstract;
+   function Line_Text (S : Source; Index : Positive) return String
+     is abstract;
 
-   --  The code page it is in, "" where none is known, and the question a
-   --  caller asks before applying the installation default and saying that it
-   --  did (framework.md 4.1).
-   function Code_Page (S : Source) return String;
-   function Code_Page_Unknown (S : Source) return Boolean;
+   --  Does this source carry numbers of its own? False for an unsequenced
+   --  stream, and for a member until the record I/O service reads a
+   --  sequenced member as such.
+   function Numbered (S : Source) return Boolean is abstract;
 
-private
+   --  The number of a line, No_Number where the source carries none.
+   function Line_Number_Of (S : Source; Index : Positive) return Line_Number
+     is abstract;
 
-   type Source (Sort : Source_Sort; Name_Length : Natural) is
-     tagged limited record
-      Member : String (1 .. Name_Length);
-      Attr   : Members.Member_Attributes;
-      case Sort is
-         when Member_Of_Concatenation =>
-            --  The library the chain resolved to, not the chain: that is
-            --  where the member lives.
-            Held : Libraries.Library_Access;
-            Part : Positive := 1;
-         when A_Stream =>
-            Held_Stream : Streams.Stream_Access;
-      end case;
-   end record;
+   --  The code page the source is in, "" where none is known, and the
+   --  question a caller asks before applying the installation default and
+   --  saying that it did (framework.md 4.1).
+   function Code_Page (S : Source'Class) return String;
+   function Code_Page_Unknown (S : Source'Class) return Boolean;
+
+   --  Raised when a line is asked for past the end. Text: how many lines
+   --  there are and which was asked for.
+   No_Such_Line : exception;
+
+   --  Raised by Value for text that is not a line number. Text: the text.
+   Not_A_Number : exception;
+
+   --  Raised when a stream's stored form does not parse: a WYLBUR block that
+   --  is not one, a sequence field that is not digits. Text says where.
+   Malformed : exception;
 
 end Sources;

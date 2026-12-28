@@ -210,8 +210,10 @@ the types and the operations:
 
 ```
 source
-    member of concatenation
-    stream
+    concatenation member
+    unsequenced stream
+    sequenced stream
+    wylbur stream
 concatenation
 library
     iebcopy
@@ -239,10 +241,39 @@ day):
 * a **stream** is a sequential byte stream -- the sequential data set,
   the file on its own. It has no members, so it is not a library and
   never a part of a concatenation.
-* a **source** is what a program actually reads: a member of a
-  concatenation, or a stream. Nothing else is a source. Reading one
-  library means a concatenation of one part, which is what a DD naming
-  one data set is -- distinct types, so nothing is conflated.
+* a **source** is what a program actually reads, and it comes in four
+  kinds. Nothing else is a source. Reading one library means a
+  concatenation of one part, which is what a DD naming one data set is
+  -- distinct types, so nothing is conflated.
+
+What the four kinds of source differ in is **numbering**, so numbering
+belongs to the class: every source answers how many lines it has and what
+each line's text is, and says whether it carries numbers of its own.
+
+| Kind | Where its lines come from | Numbers |
+|---|---|---|
+| concatenation member | the library the chain resolves to | none yet: a member stored with a record format of its own is the record I/O service's business |
+| unsequenced stream | the file, divided on line ends | none at all |
+| sequenced stream | the same, with the sequence field taken **out** of the text | a whole number from a fixed column range, 73 to 80 by default |
+| wylbur stream | WYLBUR edit format blocks, decompressed | fractional, stored beside the text and never in it |
+
+Line numbers are kept in **thousandths** throughout, because WYLBUR's are
+fractional and a sequence number in columns is whole: 12 345 stands for
+12.345, and 12 000 for sequence number 12. One type for both means a
+renumber, a range and a comparison are written once. A numbered source may
+still hold a line with no number -- a record too short for the field --
+and that is reported as no number, not as zero.
+
+Which columns hold a sequence number is the caller's to say, because
+nothing in the bytes can tell: the same file read unsequenced has the
+field as data, and that is not an error but a different reading.
+
+The WYLBUR format is as `wylbur.py` and `wylbur.cls` in the tools
+repository describe it, after G. Postpischil's (z"l) WDCOM and
+compression routines in @SERVICE (CBT tape file 860). The test suite
+checks the implementation against that encoder in both of the format's
+number forms, so the two are held to each other rather than to one
+reading of the format.
 
 Each library format says what it **cannot represent** -- a tar carries no
 statistics, record format or code page -- so that a caller about to write
