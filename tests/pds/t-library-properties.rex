@@ -84,6 +84,20 @@ call check 'and its members are still all there', ,
 
 /* A property the version does not know is a complaint, not something to
    pass over: a reader that ignored it would drop what a writer meant. */
+/* A header word this version does not know, with the words it does know, so
+   a reader of the message has somewhere to go. The words it names are tried
+   in t-space.rex, which holds the message to the program's behaviour; the
+   check here is that the message carries them at all, since a bare refusal
+   leaves a user of a library written by another version stuck. */
+old = work || sep || 'OLDHDR'
+call SysMkDir old
+call writeFile old || sep || 'PDSDIR', 'PDSDIR 1 blocksize=512 allocated=10' || '0D0A'x
+refused = run(exe, '--space' quoted(old))
+call check 'an unknown header word is named', ,
+    refused~caselessPos('blocksize') > 0, .true
+call check 'and the words it knows are given', ,
+    refused~caselessPos('sectorsize') > 0, .true
+
 out = run(exe, '--set-library' quoted(lib) 'trackspercyl=15')
 call check 'a library property this version does not know is refused', ,
     out~caselessPos('dirblocks and reuse, not') > 0, .true

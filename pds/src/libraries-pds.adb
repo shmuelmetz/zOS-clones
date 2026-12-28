@@ -302,7 +302,9 @@ package body Libraries.PDS is
                   Complain (Path, Line_No,
                             "the header names """ &
                             Item (Item'First .. Eq - 1) &
-                            """, which this version does not know");
+                            """, which this version does not know; it knows" &
+                            " lrecl, maxgens, sectorsize, allocated," &
+                            " dirblocks, wasted and reuse");
                end if;
             exception
                when Malformed =>
