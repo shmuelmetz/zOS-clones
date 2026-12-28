@@ -130,3 +130,14 @@ emulation, since nothing has to be moved to make room.
   volume, which is what the original's data set on DASD actually is.
 - Whether the directory region may grow, and if so whether region 3 is moved
   or a continuation region is chained.
+
+---
+
+The requirement ("design a library format", with space reuse and a structure
+for deleting, inserting and replacing) and the structure of the three regions
+are Seymour J. Metz's (H: Shmuel שמואל בן לייביש ולאה), given on 24 December
+2026 and spelled out on 28 December. Everything else here -- the regions'
+layout, the pointer as first cluster and count, the fixed-length entries in
+name order, the extent list and its first-fit allocation, and every item
+marked [proposed] -- was drafted by Claude (Opus 5) on 28 December 2026 and
+is not his until he approves it.
