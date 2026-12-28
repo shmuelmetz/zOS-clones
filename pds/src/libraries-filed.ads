@@ -1,12 +1,25 @@
---  Libraries.Filed -- a library held in one file, with a concrete subclass
---  per format.
+--  Libraries.Filed -- a partitioned data set that arrives as one file: a
+--  tar, a zip, an IEBCOPY unload, an XMIT, a tape image.
 --
---  WHAT THIS IS. The half of a library that is the same whatever the format
---  is: the file is opened and read once, the members found in it are kept,
---  and a subclass supplies only what its own format needs -- how to find
---  the members in the octets, and what the format cannot represent. A filed
---  library allocates nothing of its own: the room it takes is the file
---  system's business. Libraries.Tar is the first subclass.
+--  WHAT THIS IS, CONCRETELY. Give a subclass of this the path of one file
+--  and it presents what is inside that file as members. MYLIB.tar holding
+--  PARSER and SCANNER answers two member names, and a caller reads PARSER's
+--  octets without unpacking anything to disk. The members are not files of
+--  the file system here, as they are in Libraries.PDS: they are stretches
+--  of octets inside the one file, found by reading its own table of
+--  contents.
+--
+--  WHAT THIS PACKAGE DOES AND WHAT A SUBCLASS DOES. This package does what
+--  every format needs alike: open the file, read it once, keep what was
+--  found, answer the member names and hand back a member's octets and
+--  attributes. A subclass supplies only what is particular to its format --
+--  where the members are in the octets, and what the format cannot
+--  represent, such as tar's silence about record format. Libraries.Tar is
+--  the first.
+--
+--  No space is modelled: the room the one file takes is the file system's
+--  business, not a data set's allocation, so a filed library answers "not
+--  modelled" when asked what space it accounts for.
 --
 --  WHY THE FORMATS SHARE THIS (Shmuel, 27 December 2026): "archives are
 --  archives; who creates them is

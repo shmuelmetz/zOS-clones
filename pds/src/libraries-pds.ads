@@ -1,14 +1,36 @@
---  Libraries.PDS -- a library held as a directory: the working form of a
---  partitioned data set (framework.md 4.1), one member to a file, with the
---  statistics in an entry file beside them. It is one concrete kind of
---  Libraries.Library, the abstract holder of members.
+--  Libraries.PDS -- the working form of a partitioned data set: a directory
+--  of the file system, with one file in it for each member.
 --
---  A library is a directory; a member is a file in it (framework.md 4.1).
---  What the file system does not keep -- the ISPF statistics, the record
---  format and length, the code page -- is kept in one text file in the
---  library, which this package reads and rewrites whole. A member's own
---  extended attribute is read as well, for the member carried in on its own;
---  the entry file wins where the two disagree.
+--  WHAT THIS IS, CONCRETELY. Give this package the path of a directory and
+--  it presents that directory as a partitioned data set. The directory is
+--  the data set: C:\work\MYLIB or /home/me/mylib is what a caller names. A
+--  file in it is a member, and the file's name is the member's name, so
+--  MYLIB\PARSER is the member PARSER and a caller can read, edit or copy it
+--  with any tool on the machine. Nothing is packed, encoded or hidden: the
+--  members are ordinary files, which is the point of this form and the
+--  reason it is the one the editor and the utilities work in
+--  (framework.md 4.1).
+--
+--  WHAT THE FILE SYSTEM HAS NO PLACE FOR. A partitioned data set keeps more
+--  about a member than a file system does: the ISPF statistics (created,
+--  changed, version, lines), the record format and length, the code page,
+--  the numbering, and how much space the data set was given. None of that
+--  fits in a directory entry, so it is kept in one text file in the library
+--  itself, named PDSDIR -- upper case and without an extension, so that it
+--  is found alike on a caseless file system. This package reads that file
+--  whole and rewrites it whole; it is the directory of the data set in the
+--  mainframe sense, and the only thing in the library that is not a member.
+--
+--  A member may also carry its record format, length and code page in its
+--  own extended attribute, which is how a member arrives on its own, copied
+--  in from elsewhere. Both are read; the entry file wins where the two
+--  disagree, because it is the data set's own record and the attribute may
+--  have come from anywhere.
+--
+--  WHERE IT SITS. One concrete kind of Libraries.Library, the abstract
+--  holder of members (libraries.ads); the other kinds so far hold their
+--  members inside a single file (libraries-filed.ads) and allocate nothing
+--  of their own.
 --
 --  Written by Claude (Opus 5) for the zOS-clones project, 27 December 2026,
 --  from the specification in framework.md section 4.1. Specification by
