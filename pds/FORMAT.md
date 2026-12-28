@@ -1,8 +1,10 @@
 # The library format: one byte stream
 
-WHAT THIS IS. The on-disk format of a simulated partitioned data set, as
-Shmuel specified it on 28 December 2026 (pds/REQUIREMENTS.md, "What a library
-is: its structure"). A library is one byte stream in a file system. The file
+WHAT THIS IS. The on-disk format of a simulated partitioned data set. It is
+what Shmuel's original requirement of 24 December 2026 asked for -- "design a
+library format", with space reuse and a structure for deleting, inserting and
+replacing -- in the structure he spelled out on 28 December when the code had
+gone another way (pds/REQUIREMENTS.md, "What a library is: its structure"). A library is one byte stream in a file system. The file
 system holds an entry for the library and for nothing in it: no member has an
 entry of its own, and the library's own directory, inside the stream, is what
 names the members.

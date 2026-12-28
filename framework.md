@@ -995,6 +995,22 @@ How work is done here, for anyone writing code, specification or
 documentation (Shmuel, 27 December 2026). The terms for a port to another
 platform are separate, in section 5.1.
 
+0. **The requirement is stored verbatim, with its date, before anything is
+   designed from it.** Whoever owns the scope states a requirement once; it
+   goes into the project's own requirements file as given -- the words, the
+   order, the list -- with the date and time it was given, before a line of
+   specification is written from it. A design decision then cites the
+   requirement line it serves, and a requirement that nothing serves is
+   listed as unbuilt, not quietly dropped.
+
+   This rule was added on 28 December 2026, after the opposite: the
+   simulated PDS was designed as a directory of files, which leaves two
+   lines of the requirement of 24 December -- "space reuse" and "data
+   structure for deleting/inserting/replacing" -- with nothing underneath
+   them, and the requirements file then recorded that requirement under the
+   wrong date, from memory rather than from the text. The requirement said
+   "design a library format"; a directory of files is not a format.
+
 1. **The specification comes first, and stays true.** Code is written from a
    written specification, never from a memory of how the original behaved.
    A change in behavior changes the specification in the same series of

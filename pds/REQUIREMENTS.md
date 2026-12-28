@@ -1,7 +1,8 @@
 # The simulated PDS: the requirements
 
-These are Shmuel's, written on 25 December 2026 and repeated to Claude on
-28 December. His words, verbatim:
+These are Shmuel's. He gave them on **24 December 2026, 14:53 EST**
+(19:53 UTC), as a "Todo:" list, and repeated them on 28 December with two
+corrections. His words, verbatim, as pasted:
 
 > Design a library format and API for mainframe-derived projects
 >
@@ -13,7 +14,7 @@ These are Shmuel's, written on 25 December 2026 and repeated to Claude on
 > - space reuse
 > - use cases ISPF, Wylbur
 
-with, on 28 December, two corrections to what had been built:
+with, on 28 December, two corrections to what had been built by then:
 
 > sequnce #: do you believe in magic?
 >
@@ -31,7 +32,12 @@ beside the default record length.
 
 ## What a library is: its structure
 
-Shmuel, 28 December 2026, his words, verbatim:
+The structure below is what the list of 24 December asks for. Its two
+unbuilt items -- "space reuse" and "data structure for
+deleting/inserting/replacing" -- are operations on a pool of clusters inside
+one stream, and the directory form has no such pool. Shmuel spelled the
+structure out on 28 December 2026 only because the code had gone another way.
+His words, verbatim:
 
 > the file system has no entry for a member
 >
@@ -60,12 +66,9 @@ a pointer to where the member is, the user data ISPF keeps, and the member's
 attributes; and the remaining clusters, which hold the members themselves
 and the free space among them.
 
-That is also what the other requirements ask for. "Space reuse" and "a data
-structure for deleting, inserting and replacing" are operations on a pool of
-clusters inside one stream: a deleted member's clusters go back to the free
-space of this library, where the next member can have them. The cluster is
-the unit of that pool, which is why the allocation unit is the library's own
-and travels with it.
+A deleted member's clusters go back to the free space of this library, where
+the next member can have them. The cluster is the unit of that pool, which is
+why the allocation unit is the library's own and travels with it.
 
 ## The gap between this structure and what is built
 
@@ -115,8 +118,9 @@ partitioned one. Nothing in the code has changed meanwhile.
 | Member carries record length | done | `Members.Member_Attributes.Length` |
 | Member may have 8-character sequence number | done, with nothing assumed | `Numbering`, `Members.Numbering_Kind` |
 | Data structure for deleting, inserting, replacing **lines** | not here: the editors' shared workspace holds it (framework.md 4.2) | -- |
+| Data structure for deleting, inserting, replacing **members' space** | **not done**, for the same reason: the directory form leaves it to the file system, so there is no structure here to delete from, insert into or replace within. [FORMAT.md](FORMAT.md) sections 3 to 5 specify it | -- |
 | Deleting, inserting, replacing **members** | done | `Libraries.PDS.Add_Member`, `Replace_Member`, `Delete_Member` |
-| Space management and reuse | done: a free list, reused at once; the original's compress kept only as an emulation | `Libraries.PDS`; framework.md 4.1 |
+| Space management and reuse | **not done**: the figures are modelled, not allocated. The directory form has no pool of clusters to reuse: a deleted member's room returns to an arithmetic result, not to space this code owns. Answered only by the byte-stream format ([FORMAT.md](FORMAT.md) section 5) | -- |
 | Use case: ISPF | numbering, statistics, record format and length done | `Numbering`, `Libraries.PDS` |
 | Use case: Wylbur | the edit format is read, numbers and all | `Sources.Wylbur` |
 
