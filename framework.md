@@ -567,6 +567,17 @@ code, so this is settled first, and these are the parts that follow from what
 is already decided. The questions it cannot settle are listed at the end, and
 are marked in the issue as needing a decision.
 
+**Note, 28 December 2026: the library format Shmuel specified is one byte
+stream** -- the file system holds an entry for the library and none for any
+member; inside the stream are the library's metadata, the library's own
+directory (name, pointer, user data, attributes per entry) and the remaining
+clusters, holding the members and the free space. That structure is written
+down in [pds/REQUIREMENTS.md](pds/REQUIREMENTS.md), "What a library is: its
+structure", with the gap between it and the code below it. What follows in
+this section is the decision that produced the form now built, which is a
+working form and not that structure; which of the two is the library, and
+whether both exist, is not settled here.
+
 **The members are files of the file system, and a directory names them.**
 Part for part: a partitioned data set is a directory and its members, and a
 file system is built the same way, so each member becomes a file and the

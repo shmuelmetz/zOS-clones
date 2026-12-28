@@ -29,6 +29,75 @@ rather than guess.
 The second adds generations and statistics to what the **library** carries,
 beside the default record length.
 
+## What a library is: its structure
+
+Shmuel, 28 December 2026, his words, verbatim:
+
+> the file system has no entry for a member
+>
+> directory entry points to library
+>
+> library is a byte stream in a file system
+>
+> library contains
+>
+> 1. metadata, e.g., code page
+> 2. library directory. each entry contains
+>    1. name
+>    2. pointer
+>    3. user data
+>    4. attributes
+> 3. remaining clusters
+>    1. members
+>    2. free pace
+
+So a library is **one byte stream**. The file system knows the library and
+nothing else: its directory entry points to the library, and no member of
+the library has an entry of its own. Inside the byte stream there are three
+regions: the metadata that belongs to the library as a whole, such as its
+code page; the library's own directory, whose entries carry a member's name,
+a pointer to where the member is, the user data ISPF keeps, and the member's
+attributes; and the remaining clusters, which hold the members themselves
+and the free space among them.
+
+That is also what the other requirements ask for. "Space reuse" and "a data
+structure for deleting, inserting and replacing" are operations on a pool of
+clusters inside one stream: a deleted member's clusters go back to the free
+space of this library, where the next member can have them. The cluster is
+the unit of that pool, which is why the allocation unit is the library's own
+and travels with it.
+
+## The gap between this structure and what is built
+
+The code does not do this. `Libraries.PDS` makes a library a **directory of
+the file system** and each member a **file in it**, so:
+
+- every member does have a file system entry of its own, which is exactly
+  what the structure above says a member has not;
+- the library's directory is a text file among the members, `PDSDIR`, rather
+  than a region of one stream, and a member's attributes may also sit in that
+  member's own extended attribute;
+- there is no pointer, because the file system supplies the name-to-data
+  mapping that a pointer exists to give;
+- the clusters, the free space and the space reuse are **modelled, not
+  allocated**: `--space` reports allocated, used, wasted and free clusters
+  from the entry file's `allocated=` and the members' sizes, and a deleted
+  member's room returns to a figure, not to a pool this code owns.
+
+framework.md 4.1 records the choice of the directory form as a decision, for
+the reason that a member in one container file "could not be opened by
+anything but us". That reason stands on its own, but it is a decision about
+a *working* form, and it does not describe the structure above. Both can
+exist -- the original has a sequential form and an unloaded form beside the
+partitioned one -- but they are two formats, and only one of them is the
+library this section defines.
+
+**Not yet decided, and not decided here:** whether the byte-stream format
+replaces the directory form, is added beside it as the stored form with the
+directory form kept as the working form, or is specified now and written
+later. The question is Shmuel's; this section records the structure so that
+nothing is built against a different one in the meantime.
+
 ## Where each one stands
 
 | Requirement | State | Where |
