@@ -108,6 +108,30 @@ else do form over .array~of('F', 'H')
         text~pos('C9D5C4'x) > 0, .true        /* "IND" in code page 037 */
 end
 
+/* The four kinds stand side by side, so a member stored in WYLBUR edit
+   format or with a sequence field is read as that stream kind over the
+   member's bytes: the numbering is the stream kind's, the member is where
+   the bytes came from, and the library's attributes come with it. */
+if made \== 0 then do
+    lib = work || sep || 'WYLLIB'
+    call SysMkDir lib
+    call copyFile work || sep || 'WYLF.wyl', lib || sep || 'REPORT'
+    call writeFile lib || sep || 'SEQMEM', ,
+        left('STATEMENT ONE', 72) || '00000100' || '0D0A'x
+    lines = run(exe, '--lines' quoted(lib) 'REPORT --wylbur')
+    call check 'a WYLBUR member is read as a wylbur stream', ,
+        numberOf(lines, 1), '1.000'
+    call check 'with its fractional numbers', numberOf(lines, 3), '12.345'
+    lines = run(exe, '--lines' quoted(lib) 'SEQMEM --seq')
+    call check 'a sequenced member is read as a sequenced stream', ,
+        numberOf(lines, 1), '100.000'
+    call check 'and its number comes out of the text', ,
+        textOf(lines, 1)~strip, 'STATEMENT ONE'
+    lines = run(exe, '--lines' quoted(lib) 'REPORT')
+    call check 'read as the member itself, the bytes are undivided', ,
+        lines~pos('C6C9D9'x) > 0, .true      /* "FIR" inside the blocks */
+end
+
 call cleanUp work
 return 0
 
@@ -138,6 +162,14 @@ makeWylbur: procedure
     if rc \== 0 then return 0
     if \ .File~new(work || .File~separator || 'WYLF.wyl')~exists then return 0
     return 1
+
+copyFile: procedure
+    use strict arg from, to
+    i = .Stream~new(from); i~open('read')
+    o = .Stream~new(to); o~open('write replace')
+    o~charout(i~charin(1, i~chars))
+    i~close; o~close
+    return
 
 quoted: procedure
     return '"' || arg(1) || '"'

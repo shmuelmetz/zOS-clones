@@ -9,6 +9,18 @@ package body Sources.Unsequenced is
       end return;
    end Open;
 
+   function Open_Member
+     (Name  : String;
+      Bytes : String;
+      Attr  : Members.Member_Attributes;
+      From  : String) return Handle
+   is
+   begin
+      return S : Handle do
+         Streamed.Read_Member (S, Name, Bytes, Attr, From);
+      end return;
+   end Open_Member;
+
    overriding function Kind (S : Handle) return String is
      ("unsequenced stream");
 

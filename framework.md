@@ -252,7 +252,7 @@ each line's text is, and says whether it carries numbers of its own.
 
 | Kind | Where its lines come from | Numbers |
 |---|---|---|
-| concatenation member | the library the chain resolves to | none yet: a member stored with a record format of its own is the record I/O service's business |
+| concatenation member | the library the chain resolves to | none of its own |
 | unsequenced stream | the file, divided on line ends | none at all |
 | sequenced stream | the same, with the sequence field taken **out** of the text | a whole number from a fixed column range, 73 to 80 by default |
 | wylbur stream | WYLBUR edit format blocks, decompressed | fractional, stored beside the text and never in it |
@@ -263,6 +263,14 @@ fractional and a sequence number in columns is whole: 12 345 stands for
 renumber, a range and a comparison are written once. A numbered source may
 still hold a line with no number -- a record too short for the field --
 and that is reported as no number, not as zero.
+
+The four kinds stand side by side, not crossed: a member stored in WYLBUR
+edit format, or with a sequence field, is not a fifth kind but that stream
+kind read over the member's bytes. The numbering is the stream kind's, the
+member is where the bytes came from, and the library's attributes come with
+them, so a member's code page is not lost by reading it that way. WYLBUR's
+own members are stored exactly so, which is why this is the ordinary case
+and not a corner of it.
 
 Which columns hold a sequence number is the caller's to say, because
 nothing in the bytes can tell: the same file read unsequenced has the

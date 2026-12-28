@@ -25,6 +25,8 @@
 
 with Sources.Streamed;
 
+with Members;
+
 package Sources.Sequenced is
 
    type Handle (<>) is limited new Streamed.Base with private;
@@ -41,6 +43,16 @@ package Sources.Sequenced is
    --  Sources.Malformed when a sequence field is neither digits nor blank.
    function Open
      (Path  : String;
+      First : Column := Default_First;
+      Last  : Column := Default_Last) return Handle;
+
+   --  The same over a member's bytes: a member whose records carry a
+   --  sequence field. From names the library, for the diagnostics.
+   function Open_Member
+     (Name  : String;
+      Bytes : String;
+      Attr  : Members.Member_Attributes;
+      From  : String;
       First : Column := Default_First;
       Last  : Column := Default_Last) return Handle;
 

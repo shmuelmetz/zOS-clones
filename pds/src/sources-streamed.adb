@@ -82,6 +82,25 @@ package body Sources.Streamed is
       Parse (S);
    end Read_File;
 
+   procedure Read_Member
+     (S     : in out Base'Class;
+      Name  : String;
+      Bytes : String;
+      Attr  : Members.Member_Attributes;
+      From  : String)
+   is
+   begin
+      S.File_Path := new String'("member " & Name & " of " & From);
+      S.Base_Name := new String'(Name);
+      S.Data      := new String'(Bytes);
+      S.Attr      := Attr;
+      --  The library knows the length; where it does not, the bytes do.
+      if S.Attr.Byte_Length = 0 then
+         S.Attr.Byte_Length := Bytes'Length;
+      end if;
+      Parse (S);
+   end Read_Member;
+
    overriding function Name (S : Base) return String is (S.Base_Name.all);
 
    overriding function Attributes (S : Base)

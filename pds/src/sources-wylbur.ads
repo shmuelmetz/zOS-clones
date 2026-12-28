@@ -34,6 +34,8 @@
 
 with Sources.Streamed;
 
+with Members;
+
 package Sources.Wylbur is
 
    type Handle (<>) is limited new Streamed.Base with private;
@@ -44,6 +46,15 @@ package Sources.Wylbur is
    --  parse: a used count that does not fit the file, a line that runs past
    --  the end of its block, or a compression group that does not close.
    function Open (Path : String) return Handle;
+
+   --  The same over a member's bytes: a PDS member in WYLBUR edit format,
+   --  which is how WYLBUR's own members are stored. From names the library,
+   --  for the diagnostics.
+   function Open_Member
+     (Name  : String;
+      Bytes : String;
+      Attr  : Members.Member_Attributes;
+      From  : String) return Handle;
 
    overriding function Kind (S : Handle) return String;
    overriding function Cannot_Represent (S : Handle) return String;

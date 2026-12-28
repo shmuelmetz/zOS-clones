@@ -5,7 +5,7 @@
 --    pdsutil --show <library> <member>     (a member of a concatenation)
 --    pdsutil --show <stream>               (a stream: its own datum)
 --    pdsutil --lines <stream> [--seq[=f:l] | --wylbur]
---    pdsutil --lines <library> <member>
+--    pdsutil --lines <library> <member> [--seq[=f:l] | --wylbur]
 --    pdsutil --set  <library> <member> <field>=<value> ...
 --    pdsutil --concat <library> <library> ...
 --
@@ -110,7 +110,7 @@ procedure Pdsutil is
       Put_Line (Standard_Error,
                 "  pdsutil --lines <stream> [--seq[=first:last] | --wylbur]");
       Put_Line (Standard_Error,
-                "  pdsutil --lines <library> <member>");
+                "  pdsutil --lines <library> <member> [--seq | --wylbur]");
       Put_Line (Standard_Error,
                 "A source is a directory, a .tar archive, or a plain file.");
       Ada.Command_Line.Set_Exit_Status (2);
@@ -385,13 +385,59 @@ begin
             elsif Is_Stream (Path) then
                List_Lines (Sources.Unsequenced.Open (Path));
             else
+               --  A library and a member. The four kinds stand side by side,
+               --  so a member stored in WYLBUR edit format or with a
+               --  sequence field is read as that stream kind over the
+               --  member's bytes; with no option it is the member itself.
                declare
                   Chain : constant Concatenations.Chain_Access :=
                     new Concatenations.Chain;
+                  Lib   : constant Libraries.Library_Access :=
+                    Open_Library (Path);
+                  Third : constant String :=
+                    (if Ada.Command_Line.Argument_Count >= 4
+                     then Ada.Command_Line.Argument (4) else "");
                begin
-                  Concatenations.Append (Chain.all, Open_Library (Path));
-                  List_Lines
-                    (Sources.Member.Open (Chain, Second));
+                  Concatenations.Append (Chain.all, Lib);
+                  if Third = "--wylbur" then
+                     List_Lines
+                       (Sources.Wylbur.Open_Member
+                          (Lib.Canonical_Name (Second),
+                           Lib.Content (Second),
+                           Lib.Attributes (Second),
+                           Lib.Kind));
+                  elsif Third'Length >= 5
+                    and then Third (Third'First .. Third'First + 4) = "--seq"
+                  then
+                     declare
+                        Colon : constant Natural :=
+                          Ada.Strings.Fixed.Index (Third, ":");
+                        Equal : constant Natural :=
+                          Ada.Strings.Fixed.Index (Third, "=");
+                     begin
+                        if Equal = 0 or else Colon = 0 then
+                           List_Lines
+                             (Sources.Sequenced.Open_Member
+                                (Lib.Canonical_Name (Second),
+                                 Lib.Content (Second),
+                                 Lib.Attributes (Second),
+                                 Lib.Kind));
+                        else
+                           List_Lines
+                             (Sources.Sequenced.Open_Member
+                                (Lib.Canonical_Name (Second),
+                                 Lib.Content (Second),
+                                 Lib.Attributes (Second),
+                                 Lib.Kind,
+                                 Sources.Sequenced.Column'Value
+                                   (Third (Equal + 1 .. Colon - 1)),
+                                 Sources.Sequenced.Column'Value
+                                   (Third (Colon + 1 .. Third'Last))));
+                        end if;
+                     end;
+                  else
+                     List_Lines (Sources.Member.Open (Chain, Second));
+                  end if;
                end;
             end if;
          end;

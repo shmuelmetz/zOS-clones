@@ -24,6 +24,27 @@ package body Sources.Sequenced is
       end return;
    end Open;
 
+   function Open_Member
+     (Name  : String;
+      Bytes : String;
+      Attr  : Members.Member_Attributes;
+      From  : String;
+      First : Column := Default_First;
+      Last  : Column := Default_Last) return Handle
+   is
+   begin
+      if Last < First then
+         raise Constraint_Error with
+           "the sequence field ends at column" & Column'Image (Last) &
+           ", before it begins at column" & Column'Image (First);
+      end if;
+      return S : Handle do
+         S.From := First;
+         S.To   := Last;
+         Streamed.Read_Member (S, Name, Bytes, Attr, From);
+      end return;
+   end Open_Member;
+
    overriding function Kind (S : Handle) return String is
      ("sequenced stream");
 

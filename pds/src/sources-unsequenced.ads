@@ -10,6 +10,8 @@
 
 with Sources.Streamed;
 
+with Members;
+
 package Sources.Unsequenced is
 
    type Handle (<>) is limited new Streamed.Base with private;
@@ -17,6 +19,14 @@ package Sources.Unsequenced is
    --  Open a file as an unsequenced stream. Raises
    --  Sources.Streamed.Not_A_Stream when the path is not an ordinary file.
    function Open (Path : String) return Handle;
+
+   --  The same over a member's bytes: a member read as records with no
+   --  numbers. From names the library, for the diagnostics.
+   function Open_Member
+     (Name  : String;
+      Bytes : String;
+      Attr  : Members.Member_Attributes;
+      From  : String) return Handle;
 
    overriding function Kind (S : Handle) return String;
    overriding function Cannot_Represent (S : Handle) return String;

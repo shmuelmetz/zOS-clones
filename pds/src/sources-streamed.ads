@@ -35,13 +35,29 @@ package Sources.Streamed is
    overriding function Line_Number_Of (S : Base; Index : Positive)
       return Line_Number;
 
-   --  The file it was read from.
+   --  Where it was read from: the file's path, or "member X of a pds" for a
+   --  stream read over a member's bytes. It appears in the diagnostics, so
+   --  it says which of the two it was.
    function Path (S : Base) return String;
 
    --  For the kinds: read the file and its attribute, then parse. Raises
    --  Not_A_Stream, naming the path and what it is instead, when the path is
    --  not an ordinary file.
    procedure Read_File (S : in out Base'Class; Path : String);
+
+   --  For the kinds: the same over a member's bytes instead of a file.
+   --  Shmuel's taxonomy puts the four kinds of source side by side, so a
+   --  member stored in WYLBUR edit format, or with a sequence field, reaches
+   --  a program as that stream kind read over the member's bytes -- the
+   --  numbering is the stream kind's, and the member is where the bytes came
+   --  from. The attributes are the library's, so a member's code page is not
+   --  lost by reading it this way.
+   procedure Read_Member
+     (S     : in out Base'Class;
+      Name  : String;
+      Bytes : String;
+      Attr  : Members.Member_Attributes;
+      From  : String);
 
    --  For the kinds, while parsing: the bytes as read, and the two ways to
    --  put lines in -- one at a time, with its number, or by splitting text
