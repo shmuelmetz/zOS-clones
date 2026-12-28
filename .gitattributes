@@ -1,0 +1,13 @@
+# Keep line endings stable across Windows, Linux, macOS, BSD and ArcaOS.
+# A Makefile or a Rexx program checked out with CRLF carries the return into
+# the command it runs, so these stay LF everywhere.
+* text=auto
+Makefile text eol=lf
+*.mk text eol=lf
+*.rex text eol=lf
+*.cls text eol=lf
+*.adb text eol=lf
+*.ads text eol=lf
+*.gpr text eol=lf
+*.c text eol=lf
+*.h text eol=lf
