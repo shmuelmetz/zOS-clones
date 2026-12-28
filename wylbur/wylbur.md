@@ -139,9 +139,18 @@ meaning is the default. One setting switches all of them to NIH's.
   27 December 2026): Wylbur settles what a job *is* here, not how it is
   dispatched. The host-command side is ISPF's option 6 service, generalized
   the same day with capture of output.
-- Procedures: both languages are supported. How does a procedure show which it
-  is in? Claude suggests that each one say so, so that old ones of both kinds
-  can run in one session.
+**Decided: a procedure declares its language with an OPTION command**
+(Shmuel, 27 December 2026, "option command", repeated the same evening). Both
+languages are supported, and a procedure says which it is in, so procedures of
+both kinds run in one session. The command is part of the procedure text, not
+an outside setting: a setting would be hidden state, which section 7.1 of
+framework.md rules against, and would not travel with a procedure carried from
+another system.
+
+What this settles and what it leaves: the declaration's place -- a procedure
+with no OPTION command -- is the remaining detail, and it is a default to pick
+when the parser is written, not a question of scope. Everything else about
+procedures follows the two languages as the manuals describe them.
 - Is the 1977 preprocessor (`SET ESCAPE`) wanted? It is in neither SuperWylbur
   nor NIH Extended WYLBUR.
 

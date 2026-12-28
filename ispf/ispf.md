@@ -465,10 +465,15 @@ ooRexx is interpreted, so it needs no compile panel. An optional one could run
 **Added: a job facility.** Background work needs a queue, status display, output
 viewer, cancel and purge. The original had the panels but nothing behind them.
 
-**Not on the critical path** (Shmuel, 27 December 2026): job submission. The
-command option is the live service -- option 6 and the TSO and TSOCMD commands,
-running the host environment's own commands with their output captured -- and it
-is what a working environment needs first. Submission, the queue and the output
+**Not on the critical path** (Shmuel, 27 December 2026): job submission.
+
+*Claude's reading, not his words, and open to correction:* his line "option
+command" in that message was his answer to the Wylbur procedures question --
+a procedure declares its language with an OPTION command -- and was filed
+here in error. What stands on his authority is that job submission is off the
+critical path; that the command option, option 6 with the TSO and TSOCMD
+commands, is therefore the live service of this section follows from it, and
+so does its place in phase 2, but he did not say either in so many words. Submission, the queue and the output
 viewer follow when they follow; nothing in the editor, the dialog manager or the
 utilities waits on them. A spool display of the SDSF kind is out of scope
 altogether: see section 10.
@@ -532,8 +537,9 @@ older compilers.
 5. SuperC, Search-For, BROWSE for very large files, DTL and the workplace
 6. Job submission, the queue and the output viewer
 
-The command option moved up and job submission moved down by his ruling of
-27 December 2026: see section 7.
+Job submission moved down by his ruling of 27 December 2026 that it is off the
+critical path. Moving the command option up to phase 2 is Claude's inference
+from that, not a ruling of his: see section 7.
 
 Before starting, look at SPFLite, SPF/SE, uni-SPF and ISPF for MVS 3.8 as prior
 art. Their current state has not been checked.
