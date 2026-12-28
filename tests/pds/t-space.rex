@@ -9,10 +9,16 @@
 
    And his ruling of the same day on the structure: "compress is a sign that
    you designed the wrong data structure". So the default here is a free list
-   -- a freed block goes back at once and is handed to the next member that
+   -- a freed sector goes back at once and is handed to the next member that
    needs it -- and the original's behavior, where only a compress reclaims
    what a deletion freed, is a mode asked for by name (reuse=compress) for
    fidelity. Both are tested: the structure, and the emulation.
+
+   The unit is the sector, not the block (Shmuel, 28 December 2026: "BLKSIZE
+   has no relevance on PC, and the natural unit for DASD I/O on a PC is a
+   sector"). The last case here holds the refusal message to that: a message
+   that names a field the program will not take sends a user round in a
+   circle, so every field it names is tried.
 
    Written with LLM assistance from Claude (Opus 5), 28 December 2026.
 
@@ -137,6 +143,30 @@ call run exe, '--set-library' quoted(lib) 'dirblocks=1'
 out = run(exe, '--space' quoted(lib))
 call check 'the directory is counted in octets', ,
     field(out, 'dir-octets')~word(3), '256'
+
+/* Every field the refusal names must be a field the program takes. The
+   message said "blocksize" while the field was sectorsize, which would have
+   sent a user who read it straight back to another refusal; it is checked
+   here rather than read, because the same slip is free to happen again on the
+   next field added. */
+refusal = run(exe, '--set-library' quoted(lib) 'nosuchfield=1')
+call check 'a field it does not know is refused', ,
+    refusal~caselessPos('nosuchfield') > 0, .true
+named = .array~new
+do w = 1 to refusal~words
+    word = refusal~word(w)~strip('B', ',')~strip('B', '.')
+    if word~caselessPos('=') > 0 then iterate
+    if 'lrecl maxgens sectorsize blocksize allocated dirblocks reuse',
+       ~caselessWordPos(word) > 0 then named~append(word)
+end
+call check 'the refusal names the fields', named~items > 0, .true
+do field over named
+    if field~caselessEquals('reuse') then value = 'atonce'
+    else value = '1'
+    out = run(exe, '--set-library' quoted(lib) field'='value)
+    call check 'the field' field 'the refusal names is taken', ,
+        out~caselessPos('a library carries') = 0, .true
+end
 
 /* Space is simulated only where the library states both numbers. */
 plain = work || sep || 'PLAIN'

@@ -786,7 +786,7 @@ begin
               or else Libraries.PDS.Allocated_Sectors (L) = 0
             then
                Put_Line ("space           not modelled: the library states" &
-                         " no block size and allocation");
+                         " no sector size and allocation");
             else
                Put_Line ("sectorsize      " &
                          Count (Libraries.PDS.Sector_Octets (L)));
@@ -912,7 +912,7 @@ begin
                         end if;
                      else
                         raise Constraint_Error
-                          with "a library carries lrecl, maxgens, blocksize," &
+                          with "a library carries lrecl, maxgens, sectorsize," &
                                " allocated, dirblocks and reuse, not " & Field;
                      end if;
                   end;

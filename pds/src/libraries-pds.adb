@@ -701,7 +701,7 @@ package body Libraries.PDS is
    --  A directory block, and what an entry costs in it, as a partitioned
    --  data set counts them: twelve octets of name and pointer, and thirty
    --  more where the member carries ISPF statistics.
-   Directory_Sector_Octets : constant := 256;
+   Directory_Block_Octets : constant := 256;
    Entry_Octets           : constant := 12;
    Statistics_Octets      : constant := 30;
 
@@ -724,9 +724,9 @@ package body Libraries.PDS is
 
    function Allocated_Sectors (L : Handle) return Natural is (L.Allocation);
 
-   procedure Set_Allocated_Sectors (L : in out Handle; Blocks : Natural) is
+   procedure Set_Allocated_Sectors (L : in out Handle; Sectors : Natural) is
    begin
-      L.Allocation := Blocks;
+      L.Allocation := Sectors;
       L.Dirty := True;
    end Set_Allocated_Sectors;
 
@@ -746,7 +746,7 @@ package body Libraries.PDS is
       L.Dirty := True;
    end Set_Reuse;
 
-   --  Simulated only when the library states both: a block size alone says
+   --  Simulated only when the library states both: a sector size alone says
    --  nothing about how much room there is.
    function Space_Modelled (L : Handle) return Boolean is
      (L.Sector_Size /= 0 and then L.Allocation /= 0);
@@ -756,7 +756,7 @@ package body Libraries.PDS is
       if L.Sector_Size = 0 then
          return 0;
       end if;
-      --  A part-used block is a used block, as on the real thing.
+      --  A part-used sector is a used sector, as on the real thing.
       return (Octets + L.Sector_Size - 1) / L.Sector_Size;
    end Sectors_For;
 
@@ -788,7 +788,7 @@ package body Libraries.PDS is
       return Total;
    end Used_Sectors;
 
-   --  Under the structure this is always 0: a freed block goes straight
+   --  Under the structure this is always 0: a freed sector goes straight
    --  back to the free list. It is not 0 only while the original's behavior
    --  is being emulated.
    function Wasted_Sectors (L : Handle) return Natural is
@@ -805,7 +805,7 @@ package body Libraries.PDS is
    end Free_Sectors;
 
    function Directory_Octets (L : Handle) return Natural is
-     (L.Dir_Blocks * Directory_Sector_Octets);
+     (L.Dir_Blocks * Directory_Block_Octets);
 
    function Directory_Octets_Used (L : Handle) return Natural is
       Total : Natural := 0;
@@ -826,7 +826,7 @@ package body Libraries.PDS is
          return;
       end if;
       --  Only a library emulating the original can be short of room while
-      --  holding blocks it has already freed, so only there can a compress
+      --  holding sectors it has already freed, so only there can a compress
       --  be the answer; under the free list there is nothing to compact.
       Ada.Exceptions.Raise_Exception
         (Out_Of_Space'Identity,
@@ -1077,7 +1077,7 @@ package body Libraries.PDS is
 
       --  The old copy's space goes first, because that is what the real
       --  thing does: the new copy is written elsewhere in the allocation
-      --  and the old blocks are left behind.
+      --  and the old sectors are left behind.
       Freed := Sectors_For (L, L.Entries (At_Index).Attr.Octet_Length);
       Attr.Octet_Length := Content'Length;
 

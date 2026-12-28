@@ -77,7 +77,7 @@ package Libraries.PDS is
    --
    --  DESIGN (Claude, 28 December 2026, framework.md 4.1): the space is
    --  simulated, not merely the directory. A partitioned data set is written
-   --  in blocks into an allocation that does not grow when a member is
+   --  in sectors into an allocation that does not grow when a member is
    --  deleted: the entry goes, the data space does not come back, and only a
    --  compress reclaims it. ISPF and Wylbur users meet that behavior as
    --  "out of space" in the middle of a save and as the compress that cures
@@ -85,7 +85,7 @@ package Libraries.PDS is
    --  same code the real one does. A library may also be told to reclaim at
    --  once, as a PDSE does.
    --
-   --  Space is simulated only when the library states a block size and an
+   --  Space is simulated only when the library states a sector size and an
    --  allocation; a library that states neither is unlimited here, and the
    --  counts below answer 0, meaning "not modelled" rather than "none".
    --
@@ -97,7 +97,7 @@ package Libraries.PDS is
    --
    --  Shmuel, 28 December 2026: "compress is a sign that you designed the
    --  wrong data structure". He is right, and the default has changed: this
-   --  library's own structure keeps the freed blocks in a free list and
+   --  library's own structure keeps the freed sectors in a free list and
    --  hands them to the next member that needs them, so nothing has to be
    --  compacted and no user has to be told to run a utility to get back
    --  space that was never anybody else's.
@@ -130,7 +130,7 @@ package Libraries.PDS is
    --  caller that cares about those converts: this package will not pretend
    --  to a geometry no file system has.
    function Allocated_Sectors (L : Handle) return Natural;
-   procedure Set_Allocated_Sectors (L : in out Handle; Blocks : Natural);
+   procedure Set_Allocated_Sectors (L : in out Handle; Sectors : Natural);
 
    --  Directory blocks, as a partitioned data set is allocated them, 0 where
    --  the library states none. A directory block holds 256 octets, and an
@@ -154,7 +154,7 @@ package Libraries.PDS is
    function Directory_Octets_Used (L : Handle) return Natural;
    function Directory_Octets (L : Handle) return Natural;
 
-   --  Blocks a member of this many octets would take.
+   --  Sectors a member of this many octets would take.
    function Sectors_For (L : Handle; Octets : Natural) return Natural;
 
    --  Add a member. The name must be a member name (member_names.ads) and
@@ -198,7 +198,7 @@ package Libraries.PDS is
    No_Such_Generation : exception;
 
    --  Reclaim the waste, as IEBCOPY's COPY to itself does. Answers the
-   --  blocks reclaimed. On a library that reclaims at once there is never
+   --  sectors reclaimed. On a library that reclaims at once there is never
    --  anything to do, and this answers 0 rather than complaining.
    function Compress (L : in out Handle) return Natural;
 
