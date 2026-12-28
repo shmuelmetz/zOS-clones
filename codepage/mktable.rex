@@ -63,8 +63,20 @@ do while src~lines > 0
 
     if format == 'consortium' then do
         /* "0x41<tab>0x0041<tab>#LATIN CAPITAL LETTER A", and a position the
-           vendor leaves undefined carries no code point. */
+           vendor leaves undefined carries no code point.
+
+           A Microsoft best-fit file has the same line shape, with two
+           differences this honours. Its WCTABLE section maps the other way,
+           Unicode to octet, so reading past it would fill the table with
+           nonsense: the walk stops there. And it gives a round-trip code
+           point even for a position it calls undefined, annotating the line
+           "Undefined -> Control" or "Undefined -> EUDC"; those are fallbacks
+           for round-tripping, the vendor's own word for the position is
+           undefined, and that is what the table says. */
+        if stripped~caselessPos('WCTABLE') == 1 then leave
         if stripped == '' | left(stripped, 1) == '#' then iterate
+        if stripped~caselessPos(';Undefined') > 0 then iterate
+        if stripped~left(2)~caselessEquals('0x') = .false then iterate
         parse var stripped '0x' octetHex rest
         octetHex = right(translate(strip(octetHex)), 2, '0')
         parse var rest '0x' uniHex ignored

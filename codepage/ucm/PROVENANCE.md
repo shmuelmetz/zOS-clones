@@ -22,7 +22,8 @@ taking its opinion about somebody else's page.
 |---|---|---|
 | 037, 1047 | IBM, through ICU's charset data, built by IBM's own `rptp2ucm` from the registration source files | `ibm-37_P100-1999.ucm`, `ibm-1047_P100-1995.ucm` |
 | 8859-1, 8859-8, 8859-15 | ISO/IEC, through the Unicode Consortium's mapping of the standard | `iso-8859_1-1998.ucm`, `iso-8859_8-1999.ucm`, `iso-8859_15-1999.ucm` |
-| 437, 850, 862, 1255 | Microsoft, through the Consortium's copy of Microsoft's own published table | `microsoft-CP437.txt`, `microsoft-CP850.txt`, `microsoft-CP862.txt`, `microsoft-CP1255.txt` |
+| 437, 850, 862 | Microsoft, through the Consortium's copy of Microsoft's own published table | `microsoft-CP437.txt`, `microsoft-CP850.txt`, `microsoft-CP862.txt` |
+| 1255 | Microsoft, through its own best-fit file, which is current where `CP1255.TXT` is not | `microsoft-CP1255-bestfit.txt` (`microsoft-CP1255.txt` kept for the comparison below) |
 
 ## The files
 
@@ -37,6 +38,7 @@ taking its opinion about somebody else's page.
 | `microsoft-CP850.txt` | `ffdcc3c1c72f1aef600a63547100ef3dc452a09ad84923d382085519751c7479` | <https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP850.TXT> |
 | `microsoft-CP862.txt` | `054c7d796da8c57a437955948e156077f3cc1b85c8f240fc375150fea89b438a` | <https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP862.TXT> |
 | `microsoft-CP1255.txt` | `67ab4e3e7c088be41e0f230fa9c2c5b9a803395bec8027a5ee77df74432290c7` | <https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1255.TXT> |
+| `microsoft-CP1255-bestfit.txt` | `fdd4bdda74f6571d89171b0070ac052cd3714c395dc3d1799bcd5e4a4da6f83a` | <https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/bestfit1255.txt> |
 
 The 1047 file replaces a copy that had come through a text fetch and said so
 in its own header; this one is the served file, hash and all.
@@ -71,12 +73,26 @@ round-tripping convenience, and taking them would put a character on an octet
 that has none -- exactly the substitution this service exists to avoid. They
 are rejected, and those positions stay undefined.
 
-**One open question for Shmuel.** ICU's `windows-1255-2000.ucm` maps X'CA' to
-U+05BA, HEBREW POINT HOLAM HASER FOR VAV, which Microsoft's table (dated
-earlier than that code point's assignment) leaves undefined. Unlike the
-private-use mappings, this one is a real character at a real position, and
-Microsoft's current documentation of the page agrees with ICU. The table here
-leaves X'CA' undefined, following the fetched vendor file; mapping it to
-U+05BA would make that Hebrew point convertible, at the cost of departing
-from the file this directory records. Changing it is a data decision with a
-user-visible effect, so it is his.
+**X'CA' in 1255, settled by Microsoft's own file.** `CP1255.TXT` leaves X'CA'
+undefined, and ICU maps it to U+05BA, HEBREW POINT HOLAM HASER FOR VAV. That
+looked like a question of whose authority to take, until Microsoft's own
+best-fit file for the page answered it: `bestfit1255.txt` gives
+
+    0xca	0x05ba	;Hebrew Point ????
+
+so the vendor does define the position -- `CP1255.TXT` is simply the older
+copy, from before that code point was assigned. Taking the mapping is
+following the page's own authority, not amending it by hand, and the table is
+generated from the best-fit file for that reason. The one difference it makes
+to the table is X'CA', and the Hebrew point is now convertible.
+
+The same file settles the private-use question in Microsoft's own words,
+which is why they are rejected rather than merely disbelieved. It annotates
+the twelve C1 positions `;Undefined -> Control` and the ten others
+`;Undefined -> EUDC`: the vendor's word for all twenty-two is *undefined*, and
+the code point beside it is a fallback for round-tripping. `mktable.rex` skips
+any line the file calls undefined, so those positions stay undefined here, and
+nothing is put on an octet that carries nothing. It also stops at the
+`WCTABLE` section, which maps the other way, and ignores any line that does
+not begin `0x`, since `CPINFO` names the page's substitution character and is
+not a mapping.

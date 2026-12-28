@@ -1,4 +1,4 @@
-# Code page 1255 -- from microsoft-CP1255.txt
+# Code page 1255 -- from microsoft-CP1255-bestfit.txt
 # One line per octet: octet in hex, then the Unicode code point in
 # hex, or "undefined". An undefined octet is never altered: it is
 # carried through unchanged, as framework.md section 2 requires of
@@ -208,7 +208,7 @@ C6 05B6
 C7 05B7
 C8 05B8
 C9 05B9
-CA undefined
+CA 05BA
 CB 05BB
 CC 05BC
 CD 05BD
