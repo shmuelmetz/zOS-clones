@@ -39,14 +39,34 @@ beside the default record length.
 | Library carries statistics | done | the entry file, per member (`Members.Statistics`) |
 | Member carries record length | done | `Members.Member_Attributes.Length` |
 | Member may have 8-character sequence number | done, with nothing assumed | `Numbering`, `Members.Numbering_Kind` |
-| Data structure for deleting, inserting, replacing | not yet | -- |
+| Data structure for deleting, inserting, replacing **lines** | not here: a workspace holds it | -- |
+| Deleting, inserting, replacing **members** | not yet | -- |
 | Space reuse | not yet | -- |
 | Use case: ISPF | numbering, statistics, record format and length done | `Numbering`, `Libraries.PDS` |
 | Use case: Wylbur | the edit format is read, numbers and all | `Sources.Wylbur` |
 
-"Not yet" means not written, not undecided: the next slice is the editing
-structure (delete, insert, replace) and the space reuse that follows from it,
-because a library that is only read never frees anything.
+## Lines are the workspace's, not the library's
+
+Shmuel, 28 December 2026: "Operations on lines [are] needed for workspaces but
+they need not be [in the] simulated pds".
+
+So the structure for deleting, inserting and replacing **lines** does not
+belong here. A workspace is what an editing session works in -- ISPF's edit
+work data set, WYLBUR's active file -- and it is the thing that holds lines in
+an order, renumbers them, remembers which were changed, and can be abandoned
+without touching what it was read from. The library's part is to hand over a
+member's bytes and to take new bytes back.
+
+What the library does keep is the member-level form of those operations:
+deleting, inserting and replacing a **member**, and the space reuse that
+follows, because a library that is only ever read never frees anything.
+
+That division also decides where the two numbers live. A physical line number
+is the workspace's, since it is position in the workspace as it stands; a
+sequence number is the member's, read from what was stored and written back
+when the workspace is saved.
+
+"Not yet" above means not written, not undecided.
 
 ## What is not magic
 

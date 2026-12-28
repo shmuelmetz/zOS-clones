@@ -305,9 +305,10 @@ member's bytes for the ISPF kinds, the WYLBUR kind for WYLBUR's. In every
 case the number comes **out** of the text, so renumbering cannot change
 what a line says.
 
-Which columns hold a sequence number is the caller's to say, because
-nothing in the bytes can tell: the same file read unsequenced has the
-field as data, and that is not an error but a different reading.
+Where a sequence number sits is recorded, never inferred, because nothing
+in the bytes can tell: the same file read unsequenced has the field as
+data, and that is not an error but a different reading. A member records
+it; a stream is told it; neither is guessed from the usual columns.
 
 The WYLBUR format is as `wylbur.py` and `wylbur.cls` in the tools
 repository describe it, after G. Postpischil's (z"l) WDCOM and
@@ -338,7 +339,7 @@ invented before anyone needs it.
 | Unicode services | all three | Section 3; the comparison question is shared |
 | Record I/O (RECFM, LRECL, line ends) | all three | Follows from section 2 |
 | Execution services (submit, host commands) | ISPF, Wylbur, perhaps DCF | See 4.3 |
-| Workspace | unclear | See 4.2 |
+| Workspace (lines: insert, delete, replace) | ISPF, Wylbur; DCF unclear | Where line operations belong, not the PDS; see 4.2 |
 
 **PDS simulation** is more than a directory of files. It carries the directory
 entry itself: ISPF keeps member statistics there (Shmuel, 27 December 2026),
@@ -541,6 +542,21 @@ output, the state of a page. An editor's workspace holds the data being edited,
 its undo history and its pending prefix commands. The order of work is
 therefore: write each requirement down separately, then look for primitives
 they share. No common workspace abstraction is adopted before that comparison.
+
+**Line operations are a workspace's, not the library's** (Shmuel, 28 December
+2026: "Operations on lines [are] needed for workspaces but they need not be
+[in the] simulated pds"). Inserting, deleting and replacing lines, and
+renumbering after them, are what an editing session does to the data it holds;
+the simulated PDS hands over a member's bytes and takes new bytes back, and
+its own operations are at the member level -- add, delete, replace a member,
+and reuse the space. This settles where that structure goes without settling
+4.2's question: the editors need it, and whether DCF's workspace shares any of
+it is still to be compared.
+
+It also places the two kinds of number (pds/REQUIREMENTS.md). A physical line
+number is the workspace's, being position in the workspace as it stands; a
+sequence number is the member's, read from what was stored and written back
+when the workspace is saved. Neither is ever worked out from the other.
 
 ### 4.3 Execution services
 
