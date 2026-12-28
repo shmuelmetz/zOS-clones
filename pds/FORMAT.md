@@ -132,6 +132,14 @@ this will see; a listing walks the entry clusters in order, no sorting
 anywhere; a statistics rewrite touches the single cluster holding the entry;
 and growth and shrinkage are a cluster at a time, from and to the free list.
 
+**The same evolution happened on the mainframe** (Shmuel, 28 December 2026):
+"there was a parallel evolution in mvs, when pdse replaced pds and its linear
+directory". So the choice here is not a departure from the original but the
+one the original itself made, and for the same reason -- a directory searched
+from one end does not survive the number of members people keep in it. What
+this project calls a simulated partitioned data set is, in its directory, the
+later of the two.
+
 The alternatives, with what each costs here:
 
 | Arrangement | A lookup | Add a member | Names in order |

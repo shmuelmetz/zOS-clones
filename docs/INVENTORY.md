@@ -152,6 +152,26 @@ Six differences a user may meet:
 Met in `pdsutil --space`, in `--add` and `--replace` when they run out of
 room, and in the refusals above.
 
+### The directory is indexed, not searched from one end
+
+The original has two forms, and this project follows the later one in its
+directory. The PDS keeps a directory that is searched linearly; the PDSE
+replaced it, because a directory searched from one end does not survive the
+number of members people keep in a library (Shmuel, 28 December 2026: "there
+was a parallel evolution in mvs, when pdse replaced pds and its linear
+directory").
+
+Ours, as specified in [pds/FORMAT.md](../pds/FORMAT.md) section 3: entries in
+name order within a cluster, clusters that split when they overflow and merge
+when they empty, taking clusters from and returning them to the library's own
+free list, with an index of separating names above them. A lookup reads a
+cluster per level, a listing is a walk of the entry clusters in order, and
+adding a member writes one cluster rather than the whole directory.
+
+Met wherever a library is opened, searched or listed. Not built yet: what is
+in the code keeps each member as a file of the file system
+([pds/REQUIREMENTS.md](../pds/REQUIREMENTS.md)).
+
 ### Diagnostics: the whole text of a message
 
 An Ada exception message holds 200 characters on this compiler and drops the
