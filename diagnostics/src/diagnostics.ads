@@ -12,10 +12,11 @@
 --  a message to carry. A shorter sentence would have hidden the fault, not
 --  fixed it: the next message to grow past 200 would have been cut too.
 --
---  So a diagnostic is raised through Fail, which keeps the whole text here
---  and puts as much of it as will fit in the exception message. A caller that
---  knows nothing of this package still gets the beginning from
---  Ada.Exceptions.Exception_Message; one that calls Whole_Text_Of_Last_Diagnostic gets all of it.
+--  So a diagnostic is raised through Fail, which keeps the diagnostic's whole
+--  text in this package and puts as much of that text as will fit into the
+--  exception message. A caller that knows nothing of this package still gets
+--  the beginning of the text from Ada.Exceptions.Exception_Message; one that
+--  calls Text_Of, or Whole_Text_Of_Last_Diagnostic, gets all of it.
 --
 --  This is shared by every project in the repository, like the code page and
 --  record I/O services: diagnostics/src is a source directory of pds.gpr and
@@ -31,32 +32,47 @@ package Diagnostics is
    --  dropped by the run-time, which is the reason for this package.
    Message_Limit : constant := 200;
 
-   --  Raise Id with Text. The whole of Text is kept for Whole_Text_Of_Last_Diagnostic; the
-   --  exception message carries its first Message_Limit characters, so a
-   --  handler that reads only Exception_Message loses the tail but not the
-   --  beginning.
+   --  Raise the exception Id, with Text as its diagnostic. Text says what is
+   --  wrong and carries the identifying details -- the file, the member, the
+   --  line, the value -- as PERSONAL-RULES.md requires of a message.
+   --
+   --  The whole of Text is kept in this package, where
+   --  Whole_Text_Of_Last_Diagnostic and Text_Of return it. The exception
+   --  Id is raised with the first Message_Limit characters of Text as its
+   --  exception message, since that is all an exception message holds, so a
+   --  handler that reads Ada.Exceptions.Exception_Message and nothing else
+   --  loses the tail of Text but not its beginning.
    procedure Fail (Id : Ada.Exceptions.Exception_Id; Text : String)
    with No_Return;
 
-   --  The whole text of the last Fail, or "" where none has happened since
-   --  the last Clear. A handler prints this in place of Exception_Message.
+   --  The whole text given to the last Fail, which is the text the exception
+   --  message holds only the first Message_Limit characters of. "" where no
+   --  Fail has happened since the last Clear. A handler prints this in place
+   --  of Ada.Exceptions.Exception_Message.
    function Whole_Text_Of_Last_Diagnostic return String;
 
-   --  Forget it, so a later handler cannot print a stale diagnostic. Text_Of
-   --  calls this once it has given the text away, so a program that handles
-   --  one diagnostic and goes on needs no call of its own; a program that
-   --  reads Whole_Text_Of_Last_Diagnostic directly calls it when done.
+   --  Forget the text this package is holding for the last Fail, so that a
+   --  later handler cannot print a diagnostic belonging to an occurrence
+   --  that has already been dealt with. Text_Of calls Clear once it has
+   --  returned that text to a handler, so a program that handles one
+   --  diagnostic and goes on needs no call of its own; a program that reads
+   --  Whole_Text_Of_Last_Diagnostic itself calls Clear when it has finished
+   --  with what it read.
    procedure Clear;
 
-   --  The text to print for an occurrence: the whole text where it is the
-   --  one that was raised, and the exception's own message otherwise -- so a
-   --  handler needs no test of its own.
+   --  The text to print for the occurrence a handler has caught: the whole
+   --  text given to Fail where Fail is what raised this occurrence, and the
+   --  occurrence's own exception message where it is not -- so a handler
+   --  prints Text_Of (E) and needs no test of its own, whether the exception
+   --  came from this project or from the run-time.
    --
-   --  Whose text it is, is decided by comparing the occurrence's message with
-   --  the message Fail put there, in full and not as a prefix. A prefix test
-   --  would hand a stale diagnostic to an exception raised elsewhere whose
-   --  message happened to begin the same way, and a handler printing somebody
-   --  else's message is exactly the fault this package exists to prevent.
+   --  Which of the two it is, is decided by comparing the occurrence's
+   --  exception message with the message Fail put into the exception it
+   --  raised, in full and not as a prefix. A prefix test would hand the text
+   --  of the last Fail to an exception raised elsewhere whose message
+   --  happened to begin the same way, and a handler printing a diagnostic
+   --  belonging to some other occurrence is exactly the fault this package
+   --  exists to prevent.
    function Text_Of
      (Occurrence : Ada.Exceptions.Exception_Occurrence) return String;
 
