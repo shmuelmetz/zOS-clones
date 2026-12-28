@@ -783,6 +783,13 @@ package body Libraries.PDS is
    --  A directory block, and what an entry costs in it, as a partitioned
    --  data set counts them: twelve octets of name and pointer, and thirty
    --  more where the member carries ISPF statistics.
+   --
+   --  No header or macro of ours declares these: the authority is IBM's
+   --  documentation of the directory record (DFSMS: Using Data Sets,
+   --  "Directory"), which BIBLIOGRAPHY.md cites, and a clean-room rule
+   --  keeps vendor source out of this tree (Shmuel, 28 December 2026: "use
+   --  official copy, header and macro files rather than magic numbers" --
+   --  where there is no official file to use, the manual is named here).
    Directory_Block_Octets : constant := 256;
    Entry_Octets           : constant := 12;
    Statistics_Octets      : constant := 30;

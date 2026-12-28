@@ -7,6 +7,9 @@ with Diagnostics;
 
 package body Libraries.Tar is
 
+   --  A tar block. The authority is the format itself (POSIX.1-2017, pax
+   --  Interchange Format, "ustar Interchange Format"), not a header: tar
+   --  publishes no declaration a program can include.
    Block : constant := 512;
 
    overriding function Kind (A : Handle) return String is ("tar");

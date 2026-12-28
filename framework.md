@@ -368,6 +368,21 @@ A concatenation reports space part by part, in octets, and never a total: its
 parts allocate separately, each in a unit of its own, and some parts -- a
 tar, a zip, an unload -- allocate nothing of their own at all.
 
+**Call through the official header, macro or copy book** (Shmuel, 28
+December 2026: "use official copy, header and macro files rather than magic
+numbers"). Where a system or vendor publishes a declaration -- a C header,
+an assembler mapping macro, a copy book, a published table -- the code calls
+through it and lets the compiler work out the numbers. Transcribing a
+structure's layout or a composed control code into this tree makes a copy
+that nothing keeps in step, and naming the number does not change that: a
+named constant labels the dependency, it does not remove it. In Ada that
+means a small C file beside the body, including the system's header and
+returning the one value, rather than a transliterated record. Where nothing
+official declares the number -- a format's own constants, such as a tar
+block or a partitioned data set's directory entry -- the code names the
+document it comes from, and BIBLIOGRAPHY.md cites it. Vendor source stays
+out of the tree either way (section 8).
+
 **Every visible major data structure states its architectural level**
 (Shmuel, 28 December 2026: "in all visible major data structures, include an
 architectural level", and "part of the structure itself, so it's not limited

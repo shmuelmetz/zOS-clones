@@ -44,8 +44,11 @@ project Pds is
          --  extended-attribute calls.
          for Languages use ("Ada", "C");
       when "windows" =>
-         --  Alternate data streams need no C: Ada.Text_IO opens them.
-         for Languages use ("Ada");
+         --  Alternate data streams need no C -- Ada.Text_IO opens them --
+         --  but the volume's units do: c_volume_windows.c includes
+         --  winioctl.h rather than transcribing its structures and the
+         --  code it composes for IOCTL_STORAGE_QUERY_PROPERTY.
+         for Languages use ("Ada", "C");
    end case;
    for Main use ("pdsutil.adb", "attrset.adb");
    for Object_Dir use "../build/pds/obj";
