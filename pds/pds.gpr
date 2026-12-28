@@ -32,7 +32,7 @@ project Pds is
          --  Alternate data streams need no C: Ada.Text_IO opens them.
          for Languages use ("Ada");
    end case;
-   for Main use ("pdsutil.adb");
+   for Main use ("pdsutil.adb", "attrset.adb");
    for Object_Dir use "../build/pds/obj";
    for Exec_Dir use "../build/pds";
 

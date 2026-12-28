@@ -143,53 +143,34 @@ return 0
    does its own writing, because the program under test only reads: a file
    system that carries no attributes makes this return .false and the tests
    that need one are skipped. */
-/* Write a member's code page as an extended attribute, the way the file
-   system in front of us keeps one, and report whether it is really there.
+/* Write a member's code page as an extended attribute, and report whether it
+   is really there -- false where the file system carries none, so the tests
+   that need one are skipped with a message rather than failed.
 
-   Each platform has its own: Windows an alternate data stream named on the
-   file, POSIX a user.* attribute reached with setfattr. The two are not
-   interchangeable, and the Windows form is not merely unavailable on POSIX
-   -- it is worse than that. A colon is a legal character in a POSIX file
-   name, so "DELTA:zosclones.codepage" opened there creates an ordinary file
-   of that name, writes to it and reads it back: the fixture reported success
-   while the library, looking for an attribute, found none, and six tests
-   failed for a reason that had nothing to do with the library (Shmuel, 28
-   December 2026: "windoze is not the only platform"). A fixture that cannot
-   write the attribute must say so, so that the tests needing it are skipped
-   rather than failed. */
+   This asks the project's own operating-system layer to do it, through
+   build/pds/attrset, rather than spelling any platform's way of keeping an
+   attribute here. ooRexx has no call for extended attributes, and the two
+   substitutes were both wrong: an NTFS alternate data stream named on the
+   file is not merely unavailable on POSIX but silently creates an ordinary
+   file, since a colon is a legal character in a POSIX file name -- the
+   fixture reported success while the library found no attribute -- and
+   setfattr made the suite need the attr package installed on every system
+   anybody ports to. File_Attributes already has one body per platform, and
+   attrset exposes it, so the fixture needs nothing installed and exercises
+   the same call the library makes (Shmuel, 28 December 2026: "windoze is not
+   the only platform", and on the attr install, "WTF?"). */
 attributeWritten: procedure
     use strict arg path, value
-    if .File~separator == '\' then return adsWritten(path, value)
-    return xattrWritten(path, value)
-
-adsWritten: procedure
-    use strict arg path, value
-    name = path':zosclones.codepage'       /* an NTFS alternate data stream */
-    signal on any name noAttribute
-    s = .Stream~new(name)
-    if s~open('write replace') \== 'READY:' then return .false
-    s~charout(value)
-    s~close
-    r = .Stream~new(name)
-    if r~open('read') \== 'READY:' then return .false
-    back = r~charin(1, value~length)
-    r~close
-    return back == value
-noAttribute:
-    return .false
-
-xattrWritten: procedure
-    use strict arg path, value
+    tool = path('..', '..', 'build', 'pds', 'attrset.exe')
+    if \ .File~new(tool)~exists then tool = path('..', '..', 'build', 'pds', 'attrset')
+    if \ .File~new(tool)~exists then do
+        say 'skip: build/pds/attrset is not built; run make pds'
+        return .false
+    end
     out = .array~new
-    address system 'setfattr -n user.zosclones.codepage -v' value quoted(path) ,
+    address system tool quoted(path) 'zosclones.codepage' value ,
         with output using (out) error using (out)
-    if rc \= 0 then return .false
-    back = .array~new
-    address system 'getfattr -n user.zosclones.codepage --only-values' quoted(path) ,
-        with output using (back) error using (back)
-    if rc \= 0 then return .false
-    if back~items = 0 then return .false
-    return back[1]~strip == value
+    return rc = 0
 
 quoted: procedure
     return '"' || arg(1) || '"'
