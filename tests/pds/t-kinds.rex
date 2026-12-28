@@ -12,15 +12,15 @@
    WYLBUR stream's numbers were never in the text and are fractional.
 
    The WYLBUR case is checked against the tools repository's own encoder
-   (wylbur.py, written by Claude (Opus 5.5) for Shmuel, 9 December 2026):
+   (wylbur.cls, written by Claude (Opus 5.5) for Shmuel, 9 December 2026):
    the test asks it for blocks and the Ada kind decodes them, so the two
    implementations are held to each other, not to my reading of the format.
 
    Written with LLM assistance from Claude (Opus 5), 27 December 2026.
 
-   Needs build\pds\pdsutil (make pds). The WYLBUR cases also need Python
-   with repos\tools\src\wylbur.py; they are skipped with a message, never
-   silently. */
+   Needs build\pds\pdsutil (make pds). The WYLBUR cases also need
+   repos\tools\src\wylbur.cls, through tests\pds\wylfixture.cls; they are
+   skipped with a message, never silently. */
 
 repo = '..\..\'
 exe = repo'build\pds\pdsutil.exe'
@@ -87,9 +87,9 @@ call check 'the columns are the caller''s to say', numberOf(lines, 1), '100.000'
 
 /* A WYLBUR stream: numbers out of the text, fractional, and the text
    compressed. Encoded by the tools' own encoder, in both number forms. */
-made = makeWylbur(work)
+made = wylFiles(work, repo'codepage\tables\037.tbl')
 if made == 0 then
-    say 'skip: python or repos\tools\src\wylbur.py is not available'
+    say 'skip: repos\tools\src\wylbur.cls is not available'
 else do form over .array~of('F', 'H')
     path = work || sep || 'WYL' || form || '.wyl'
     lines = run(exe, '--lines' quoted(path) '--wylbur')
@@ -142,30 +142,19 @@ return 0
 
 /* ------------------------------------------------------------------ */
 
-/* Ask the tools' own encoder for WYLBUR blocks; 0 if it cannot be run. */
-makeWylbur: procedure
-    use strict arg work
-    src = 'C:\Users\Owner\repos\tools\src'
-    if \ .File~new(src'\wylbur.py')~exists then return 0
-    script = work || .File~separator || 'makewyl.py'
-    s = .Stream~new(script)
-    s~open('write replace')
-    s~lineout('import sys, os')
-    s~lineout('sys.path.insert(0, r"'src'")')
-    s~lineout('import wylbur')
-    s~lineout('out = r"'work'"')
-    s~lineout('lines = [(1000, "FIRST LINE".encode("cp037")),')
-    s~lineout('         (1500, "   INDENTED, WITH   RUNS".encode("cp037")),')
-    s~lineout('         (12345, "TWELVE POINT THREE".encode("cp037")),')
-    s~lineout('         (99000, "LAST".encode("cp037"))]')
-    s~lineout('for form in ("F", "H"):')
-    s~lineout('    blocks = wylbur.encode(lines, 3156, form)')
-    s~lineout('    with open(os.path.join(out, "WYL" + form + ".wyl"), "wb") as f:')
-    s~lineout('        for b in blocks: f.write(b)')
-    s~close
-    address system 'py -I "'script'"' with output stem o. error stem e.
-    if rc \== 0 then return 0
-    if \ .File~new(work || .File~separator || 'WYLF.wyl')~exists then return 0
+/* Ask the tools' own encoder for WYLBUR blocks in both number forms; 0 if it
+   is not on this machine. The blank runs in the second line are there to be
+   compressed and restored. */
+wylFiles: procedure
+    use strict arg work, tablePath
+    lines = .array~of(.array~of(1000,  'FIRST LINE'), ,
+                      .array~of(1500,  '   INDENTED, WITH   RUNS'), ,
+                      .array~of(12345, 'TWELVE POINT THREE'), ,
+                      .array~of(99000, 'LAST'))
+    do form over .array~of('F', 'H')
+        path = work || .File~separator || 'WYL' || form || '.wyl'
+        if makeWylbur(path, form, lines, tablePath) == 0 then return 0
+    end
     return 1
 
 copyFile: procedure
@@ -243,3 +232,4 @@ cleanUp: procedure
     return
 
 ::requires '..\testlib.cls'
+::requires 'wylfixture.cls'

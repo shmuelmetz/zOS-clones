@@ -23,8 +23,9 @@
 
    Written with LLM assistance from Claude (Opus 5), 28 December 2026.
 
-   Needs build\pds\pdsutil (make pds). The WYLBUR case also needs Python
-   with repos\tools\src\wylbur.py; it is skipped with a message. */
+   Needs build\pds\pdsutil (make pds). The WYLBUR case also needs
+   repos\tools\src\wylbur.cls, through tests\pds\wylfixture.cls; it is skipped
+   with a message. */
 
 repo = '..\..\'
 exe = repo'build\pds\pdsutil.exe'
@@ -158,8 +159,8 @@ call check 'an entry file without the field still loads', ,
     field(show, 'numbering'), 'none'
 
 /* WYLBUR numbering: fractional, and no columns at all. */
-if makeWylbur(work) == 0 then
-    say 'skip: python or repos\tools\src\wylbur.py is not available'
+if wylFile(work, repo'codepage\tables\037.tbl') == 0 then
+    say 'skip: repos\tools\src\wylbur.cls is not available'
 else do
     call copyFile work || sep || 'WYLF.wyl', lib || sep || 'REPORT'
     call run exe, '--set' quoted(lib) 'REPORT numbering=wylbur'
@@ -180,29 +181,16 @@ return 0
 
 /* ------------------------------------------------------------------ */
 
-makeWylbur: procedure
-    use strict arg work
-    src = 'C:\Users\Owner\repos\tools\src'
-    if \ .File~new(src'\wylbur.py')~exists then return 0
-    script = work || .File~separator || 'makewyl.py'
-    s = .Stream~new(script)
-    s~open('write replace')
-    s~lineout('import sys, os')
-    s~lineout('sys.path.insert(0, r"'src'")')
-    s~lineout('import wylbur')
-    s~lineout('out = r"'work'"')
-    s~lineout('lines = [(1000, "FIRST LINE".encode("cp037")),')
-    s~lineout('         (1500, "   INDENTED".encode("cp037")),')
-    s~lineout('         (12345, "TWELVE POINT THREE".encode("cp037")),')
-    s~lineout('         (99000, "LAST".encode("cp037"))]')
-    s~lineout('blocks = wylbur.encode(lines, 3156, "F")')
-    s~lineout('with open(os.path.join(out, "WYLF.wyl"), "wb") as f:')
-    s~lineout('    for b in blocks: f.write(b)')
-    s~close
-    address system 'py -I "'script'"' with output stem o. error stem e.
-    if rc \== 0 then return 0
-    if \ .File~new(work || .File~separator || 'WYLF.wyl')~exists then return 0
-    return 1
+/* Ask the tools' own encoder for one WYLBUR member; 0 if it is not on this
+   machine. */
+wylFile: procedure
+    use strict arg work, tablePath
+    lines = .array~of(.array~of(1000,  'FIRST LINE'), ,
+                      .array~of(1500,  '   INDENTED'), ,
+                      .array~of(12345, 'TWELVE POINT THREE'), ,
+                      .array~of(99000, 'LAST'))
+    path = work || .File~separator || 'WYLF.wyl'
+    return makeWylbur(path, 'F', lines, tablePath)
 
 copyFile: procedure
     use strict arg from, to
@@ -281,3 +269,4 @@ cleanUp: procedure
     return
 
 ::requires '..\testlib.cls'
+::requires 'wylfixture.cls'

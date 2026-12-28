@@ -45,9 +45,17 @@ and a WYLBUR stream in both of the format's number forms, whole numbers and
 fractional, with the blank runs restored and the text left in EBCDIC.
 
 The WYLBUR blocks are built by the tools repository's own encoder
-(`repos\tools\src\wylbur.py`), so the Ada decoder and that encoder are held
-to each other. Those cases are skipped with a message where Python or that
-file is not there.
+(`repos\tools\src\wylbur.cls`), through [wylfixture.cls](wylfixture.cls), so
+the Ada decoder and that encoder are held to each other rather than to one
+reading of the format. The fixture converts its text to EBCDIC from
+`codepage/tables/037.tbl`, which is data rather than code under test. Those
+cases are skipped with a message where that encoder is not on the machine; the
+directory comes from the `TOOLS_SRC` environment variable, and otherwise from
+the tools repository beside this one.
+
+Until 28 December 2026 the fixture ran `wylbur.py`, the encoder's parallel in
+the same repository, and the suite needed a Python interpreter for these
+cases. It does not now: ooRexx runs the whole suite.
 
 `t-numbering.rex` drives the requirement that the simulated PDS support
 ISPF and WYLBUR numbering: the entry field that records which a member
