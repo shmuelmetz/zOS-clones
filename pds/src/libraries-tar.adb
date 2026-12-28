@@ -1,10 +1,10 @@
---  Archives.Tar -- body. See archives-tar.ads.
+--  Libraries.Tar -- body. See archives-tar.ads.
 
 with Ada.Streams.Stream_IO;
 with Ada.Strings.Fixed;
 with Ada.Exceptions;
 
-package body Archives.Tar is
+package body Libraries.Tar is
 
    Block : constant := 512;
 
@@ -16,9 +16,7 @@ package body Archives.Tar is
    function Open (Path : String) return Handle is
    begin
       return H : Handle do
-         H.File_Name := new String'(Path);
-         H.Entries   := null;
-         H.Used      := 0;
+         Libraries.Filed.Set_File (H, Path);
          Load (H);
       end return;
    end Open;
@@ -34,7 +32,7 @@ package body Archives.Tar is
          exit when C = Character'Val (0) or else C = ' ';
          if C not in '0' .. '7' then
             Ada.Exceptions.Raise_Exception
-              (Sources.Malformed'Identity,
+              (Malformed'Identity,
                Path & ": the header at offset" & Natural'Image (Offset) &
                " has """ & S & """ where an octal number was expected");
          end if;
@@ -73,7 +71,7 @@ package body Archives.Tar is
 
    overriding procedure Load (A : in out Handle) is
       use Ada.Streams;
-      Path   : constant String := Archives.Path (Archive (A));
+      Path   : constant String := Libraries.Filed.Path (Libraries.Filed.Base (A));
       File   : Stream_IO.File_Type;
       Header : Stream_Element_Array (1 .. Block);
       Last   : Stream_Element_Offset;
@@ -87,7 +85,7 @@ package body Archives.Tar is
          exit when Last = 0;
          if Natural (Last) < Block then
             Ada.Exceptions.Raise_Exception
-              (Sources.Malformed'Identity,
+              (Malformed'Identity,
                Path & ": the file ends after" & Natural'Image (Offset) &
                " bytes, inside a header");
          end if;
@@ -111,7 +109,7 @@ package body Archives.Tar is
             --  guessed at.
             if Flag = '0' or else Flag = Character'Val (0) then
                Attr.Byte_Length := Size;
-               Add (Archive'Class (A), Base_Name (Name),
+               Libraries.Filed.Add (A, Base_Name (Name),
                     Offset + Block, Size, Attr);
             end if;
             Offset := Offset + Block + Blocks * Block;
@@ -123,7 +121,7 @@ package body Archives.Tar is
       end loop;
       Stream_IO.Close (File);
    exception
-      when Sources.Malformed =>
+      when Malformed =>
          if Stream_IO.Is_Open (File) then
             Stream_IO.Close (File);
          end if;
@@ -133,9 +131,9 @@ package body Archives.Tar is
             Stream_IO.Close (File);
          end if;
          Ada.Exceptions.Raise_Exception
-           (Sources.Malformed'Identity,
+           (Malformed'Identity,
             Path & ": cannot be read as a tar archive: " &
             Ada.Exceptions.Exception_Message (E));
    end Load;
 
-end Archives.Tar;
+end Libraries.Tar;

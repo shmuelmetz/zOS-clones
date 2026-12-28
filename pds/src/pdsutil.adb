@@ -2,8 +2,10 @@
 --  way the ooRexx tests reach it.
 --
 --    pdsutil --list <library>
---    pdsutil --show <library> <member>
+--    pdsutil --show <library> <member>     (a member of a concatenation)
+--    pdsutil --show <stream>               (a stream: its own datum)
 --    pdsutil --set  <library> <member> <field>=<value> ...
+--    pdsutil --concat <library> <library> ...
 --
 --  Fields for --set: version, modification, created, changed, initial,
 --  current, modified, userid, recfm, lrecl, codepage, codepage-origin.
@@ -19,51 +21,67 @@ with Ada.Characters.Handling;
 with Ada.Calendar.Formatting;
 with Ada.Directories;
 with Libraries;
-with Archives;
-with Archives.Tar;
-with Text_Files;
+with Libraries.PDS;
+with Libraries.Tar;
+with Streams;
 with Concatenations;
-with Members;
 with Sources;
+with Members;
 
 procedure Pdsutil is
 
    use Ada.Text_IO;
    use type Members.Count;
    use type Members.Code_Page_Origin;
+   use type Ada.Directories.File_Kind;
+   use type Libraries.Library_Access;
 
    Absent : constant String := ".";
 
-   --  Open whatever kind of source the path names: a directory is a library,
-   --  a file whose name ends in .tar is a tar archive, any other file is a
-   --  file holding one member (Shmuel, 27 December 2026: "a source can be a
-   --  text file, with or without EA"). Nothing below this knows which it got.
-   subtype Source_Access is Sources.Source_Access;
+   --  Is this path a stream rather than a library? A stream is an ordinary
+   --  file that is not one of the packed library formats.
+   function Is_Stream (Path : String) return Boolean is
+      use Ada.Directories;
+   begin
+      return Exists (Path)
+        and then Kind (Path) = Ordinary_File
+        and then not (Path'Length > 4
+                      and then Ada.Characters.Handling.To_Lower
+                                 (Path (Path'Last - 3 .. Path'Last)) = ".tar");
+   end Is_Stream;
 
-   function Open_Source (Path : String) return Source_Access is
+   --  Open the library the path names: a directory is a PDS, a name ending
+   --  in .tar is a tar. Further formats -- zip, gz, iebcopy -- are further
+   --  subclasses of Libraries and come in here, nowhere else.
+   function Open_Library (Path : String) return Libraries.Library_Access is
       use Ada.Directories;
    begin
       if Exists (Path) and then Kind (Path) = Directory then
-         return new Libraries.Library'(Libraries.Open (Path));
+         return new Libraries.PDS.Handle'(Libraries.PDS.Open (Path));
       elsif Path'Length > 4
         and then Ada.Characters.Handling.To_Lower
                    (Path (Path'Last - 3 .. Path'Last)) = ".tar"
       then
-         return new Archives.Tar.Handle'(Archives.Tar.Open (Path));
+         return new Libraries.Tar.Handle'(Libraries.Tar.Open (Path));
       else
-         return new Text_Files.Handle'(Text_Files.Open (Path));
+         Ada.Exceptions.Raise_Exception
+           (Libraries.Not_A_Library'Identity,
+            Path & " is not a library: a library is a directory (pds) or a" &
+            " packed file (tar, and in time zip, gz, iebcopy)");
+         return null;
       end if;
-   end Open_Source;
+   end Open_Library;
 
    procedure Usage is
    begin
       Put_Line (Standard_Error, "usage:");
       Put_Line (Standard_Error, "  pdsutil --list <library>");
-      Put_Line (Standard_Error, "  pdsutil --show <library> <member>");
+      Put_Line (Standard_Error,
+                "  pdsutil --show <library> <member>   or   --show <stream>");
       Put_Line (Standard_Error,
                 "  pdsutil --set  <library> <member> <field>=<value> ...");
       Put_Line (Standard_Error,
-                "  pdsutil --concat <source> <source> ...   (any kinds)");
+                "  pdsutil --concat <library> <library> ...");
       Put_Line (Standard_Error,
                 "A source is a directory, a .tar archive, or a plain file.");
       Ada.Command_Line.Set_Exit_Status (2);
@@ -74,16 +92,22 @@ procedure Pdsutil is
       else Ada.Strings.Fixed.Trim
              (Members.Count'Image (C), Ada.Strings.Both));
 
-   procedure Show (S : Sources.Source'Class; Name : String) is
-      A : constant Members.Member_Attributes := S.Attributes (Name);
+   procedure Show (Datum : Sources.Source) is
+      A : constant Members.Member_Attributes := Sources.Attributes (Datum);
    begin
-      Put_Line ("kind            " & S.Kind);
+      Put_Line ("kind            " & Sources.Held_In (Datum));
       Put_Line ("cannot-hold     " &
-                (if S.Cannot_Represent = "" then "nothing"
-                 else S.Cannot_Represent));
-      --  The spelling the holder keeps, not the one typed on the command
+                (if Sources.Cannot_Represent (Datum) = "" then "nothing"
+                 else Sources.Cannot_Represent (Datum)));
+      if Sources.Part_Number (Datum) /= 0 then
+         Put_Line ("part            " &
+                   Ada.Strings.Fixed.Trim
+                     (Natural'Image (Sources.Part_Number (Datum)),
+                      Ada.Strings.Both));
+      end if;
+      --  The spelling the container keeps, not the one typed on the command
       --  line: a caseless match must not hide which case is recorded.
-      Put_Line ("member          " & S.Canonical_Name (Name));
+      Put_Line ("member          " & Sources.Name (Datum));
       Put_Line ("statistics      " & (if A.Has_Stats then "yes" else "none"));
       Put_Line ("version         " & Image (A.Stats.Version));
       Put_Line ("modification    " & Image (A.Stats.Modification));
@@ -129,9 +153,13 @@ procedure Pdsutil is
                 (if A.Byte_Length = 0 then "unknown"
                  else Ada.Strings.Fixed.Trim
                         (Natural'Image (A.Byte_Length), Ada.Strings.Both)));
-      if S in Libraries.Library'Class then
+      if Sources.Held_By (Datum) /= null
+        and then Sources.Held_By (Datum).all in Libraries.PDS.Handle'Class
+      then
          Put_Line ("path            " &
-                   Libraries.Member_Path (Libraries.Library (S), Name));
+                   Libraries.PDS.Member_Path
+                     (Libraries.PDS.Handle (Sources.Held_By (Datum).all),
+                      Sources.Name (Datum)));
       end if;
    end Show;
 
@@ -219,13 +247,13 @@ begin
    begin
       if Command = "--list" then
          declare
-            S : constant Source_Access := Open_Source (Path);
+            C : constant Libraries.Library_Access := Open_Library (Path);
          begin
-            for I in 1 .. S.Member_Count loop
+            for I in 1 .. C.Member_Count loop
                declare
-                  Name : constant String := S.Member_Name (I);
+                  Name : constant String := C.Member_Name (I);
                   A    : constant Members.Member_Attributes :=
-                    S.Attributes (Name);
+                    C.Attributes (Name);
                begin
                   Put_Line (Name & " " &
                             (if A.Has_Stats then "stats" else "no-stats"));
@@ -234,14 +262,39 @@ begin
          end;
 
       elsif Command = "--show" then
-         if Ada.Command_Line.Argument_Count < 3 then
+         --  A text file needs no member name: it is its own datum. Anything
+         --  else needs one, since a container has nothing picked out.
+         if Ada.Command_Line.Argument_Count < 3
+           and then not (Ada.Directories.Exists (Path)
+                         and then Ada.Directories.Kind (Path) =
+                                  Ada.Directories.Ordinary_File)
+         then
             Usage;
             return;
          end if;
+         --  A source is a member of a concatenation, or a text file
+         --  (Shmuel, 27 December 2026). A single library or archive is a
+         --  concatenation of one part, as a DD naming one data set is.
          declare
-            S : constant Source_Access := Open_Source (Path);
+            Member : constant String :=
+              (if Ada.Command_Line.Argument_Count >= 3
+               then Ada.Command_Line.Argument (3) else "");
          begin
-            Show (S.all, Ada.Command_Line.Argument (3));
+            if Is_Stream (Path) then
+               Show (Sources.Open
+                       (new Streams.Stream'(Streams.Open (Path))));
+            else
+               --  A member is read through a concatenation: one library is a
+               --  concatenation of one part, as a DD naming one data set is.
+               --  The two stay distinct types; the chain is not the library.
+               declare
+                  Chain : constant Concatenations.Chain_Access :=
+                    new Concatenations.Chain;
+               begin
+                  Concatenations.Append (Chain.all, Open_Library (Path));
+                  Show (Sources.Open (Chain, Member));
+               end;
+            end if;
          end;
 
       elsif Command = "--concat" then
@@ -252,7 +305,7 @@ begin
          begin
             for I in 2 .. Ada.Command_Line.Argument_Count loop
                Concatenations.Append
-                 (C, Open_Source (Ada.Command_Line.Argument (I)));
+                 (C, Open_Library (Ada.Command_Line.Argument (I)));
             end loop;
             Put_Line ("parts          " &
                       Ada.Strings.Fixed.Trim
@@ -286,10 +339,10 @@ begin
             return;
          end if;
          declare
-            L      : Libraries.Library := Libraries.Open (Path);
+            L      : Libraries.PDS.Handle := Libraries.PDS.Open (Path);
             Member : constant String := Ada.Command_Line.Argument (3);
             A      : Members.Member_Attributes :=
-              Libraries.Attributes (L, Member);
+              Libraries.PDS.Attributes (L, Member);
          begin
             for I in 4 .. Ada.Command_Line.Argument_Count loop
                declare
@@ -306,8 +359,8 @@ begin
                          Pair (At_Eq + 1 .. Pair'Last));
                end;
             end loop;
-            Libraries.Set_Attributes (L, Member, A);
-            Libraries.Save (L);
+            Libraries.PDS.Set_Attributes (L, Member, A);
+            Libraries.PDS.Save (L);
          end;
 
       else
@@ -317,7 +370,7 @@ begin
    end;
 
 exception
-   when E : Sources.Not_Found | Sources.Malformed
+   when E : Libraries.Not_Found | Libraries.Malformed
           | Libraries.Not_A_Library =>
       Put_Line (Standard_Error, Ada.Exceptions.Exception_Message (E));
       Ada.Command_Line.Set_Exit_Status (1);

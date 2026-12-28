@@ -203,6 +203,52 @@ does not forbid a shared library (Shmuel, 27 December 2026: "There is utility
 in share packages for, e.g., workspace, PDS simulation"). Each candidate below
 is a candidate, not a decision.
 
+#### The names, and what each one is
+
+Shmuel set the taxonomy on 27 December 2026, and it governs the packages,
+the types and the operations:
+
+```
+source
+    member of concatenation
+    stream
+concatenation
+library
+    iebcopy
+    pds
+    gz
+    tar
+    zip
+```
+
+Read downward, these are four distinct ideas, and the code keeps them
+distinct ("don't conflate container with concatenation" -- Shmuel, same
+day):
+
+* a **library** holds named members with none picked out. It is searched.
+  The abstract class is `Libraries.Library`, and each format is a subclass
+  that knows only its own storage: `Libraries.PDS` (a directory, the
+  working form, one member to a file), `Libraries.Tar`, and in turn zip,
+  gz and IEBCOPY unload. Adding a format adds a package and changes
+  nothing else.
+* a **concatenation** is an ordered list of libraries, searched in turn.
+  It is not a library: a program that wants one library asks that
+  library. The first part holding a name wins, as on z/OS; a member's
+  attributes come from the part it was found in; a part may itself be a
+  concatenation.
+* a **stream** is a sequential byte stream -- the sequential data set,
+  the file on its own. It has no members, so it is not a library and
+  never a part of a concatenation.
+* a **source** is what a program actually reads: a member of a
+  concatenation, or a stream. Nothing else is a source. Reading one
+  library means a concatenation of one part, which is what a DD naming
+  one data set is -- distinct types, so nothing is conflated.
+
+Each library format says what it **cannot represent** -- a tar carries no
+statistics, record format or code page -- so that a caller about to write
+can say what will be lost instead of inventing values. For a
+concatenation that is the union over its parts, named part by part.
+
 **A shared package may be written with only one caller ready** (Shmuel,
 27 December 2026); the mantra is "plan ahead". Waiting for a second caller
 means the first one has already been built around a private interface, and

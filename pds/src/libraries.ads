@@ -1,90 +1,81 @@
---  Libraries -- a simulated partitioned data set: one concrete kind of
---  Sources.Source (see sources.ads for the class and why it exists).
+--  Libraries -- the abstract class every holder of members implements.
 --
---  A library is a directory; a member is a file in it (framework.md 4.1).
---  What the file system does not keep -- the ISPF statistics, the record
---  format and length, the code page -- is kept in one text file in the
---  library, which this package reads and rewrites whole. A member's own
---  extended attribute is read as well, for the member carried in on its own;
---  the entry file wins where the two disagree.
+--  Shmuel, 27 December 2026: "how does sources make sense? a library has
+--  multiple members with non picked out. a source would be a specific
+--  member." Just so, and the first name was wrong. The two ideas are:
 --
---  Written by Claude (Opus 5) for the zOS-clones project, 27 December 2026,
---  from the specification in framework.md section 4.1. Specification by
---  Seymour J. Metz (Shmuel).
+--    a CONTAINER holds named members with none picked out -- a library, an
+--      archive of any format, a concatenation of them. You search it.
+--    a SOURCE is one member, picked out: what a program opens and reads
+--      records from. See sources.ads.
+--
+--  This is the container. Each concrete kind knows only its own format --
+--
+--    Libraries.Library        a directory, the working form (framework.md 4.1)
+--    Libraries.Filed.Handle         abstract; Libraries.Tar.Handle and its siblings
+--    Streams.Handle        a plain file: a container of exactly one member
+--    Concatenations.Chain     an ordered list of any of the above, itself one
+--
+--  Nothing above this class knows which kind it is talking to, so a
+--  concatenation may mix a directory, a tar, a zip and an IEBCOPY unload, and
+--  may contain another concatenation.
+--
+--  Written by Claude (Opus 5) for the zOS-clones project.
 
 with Members;
-with Sources;
 
 package Libraries is
 
-   --  The name of the directory entry file inside a library. Upper case, no
-   --  extension: it must be found alike on a caseless file system.
-   Directory_Entry_Name : constant String := "PDSDIR";
+   type Library is limited interface;
 
-   type Library (<>) is limited new Sources.Source with private;
+   --  One access type for the class, declared here so that every holder and
+   --  every caller uses the same one: a concatenation keeps its parts as
+   --  these, and converting between access types of different lifetimes is
+   --  what an accessibility check exists to stop.
+   type Library_Access is access all Library'Class;
 
-   --  Raised when the path is not a directory, or cannot be read. A member
-   --  that is not there raises Sources.Not_Found, and an entry file that
-   --  cannot be understood Sources.Malformed, so that a caller holding a
-   --  Source'Class need know only the class's exceptions.
+   --  What this kind is, for a diagnostic: "library", "tar", "zip",
+   --  "concatenation". Not a switch for callers to branch on.
+   function Kind (L : Library) return String is abstract;
+
+   --  What the format cannot hold, named plainly, so that a caller writing to
+   --  it can say what will be lost instead of guessing: "statistics, code
+   --  pages" for tar, "" for a directory library.
+   function Cannot_Represent (L : Library) return String is abstract;
+
+   function Member_Count (L : Library) return Natural is abstract;
+
+   --  Members in the holder's own order. For a concatenation that is the
+   --  search order, with a name that appears twice reported once, from the
+   --  part that wins.
+   function Member_Name (L : Library; Index : Positive) return String
+     is abstract;
+
+   --  Names are matched caselessly, because the deployment target's file
+   --  system is unknown and JFS and FAT32 fold case.
+   function Has_Member (L : Library; Name : String) return Boolean is abstract;
+
+   --  The spelling the holder keeps for a member found caselessly.
+   function Canonical_Name (L : Library; Name : String) return String
+     is abstract;
+
+   function Attributes (L : Library; Name : String)
+      return Members.Member_Attributes is abstract;
+
+   --  The member's bytes, as the holder has them: no code page conversion
+   --  here, which is the record I/O service's work.
+   function Content (L : Library; Name : String) return String is abstract;
+
+   --  Raised by any implementation when the member is not there. The message
+   --  names the member and the holder.
+   --  Raised when a path is not a library of the kind asked for. Text: the
+   --  path, and what it is instead.
    Not_A_Library : exception;
 
-   --  Open a library. Members are the files in the directory, the entry file
-   --  excepted; attributes come from the entry file where it names them, and
-   --  from each member's own extended attribute where the entry file is
-   --  silent. A library with no entry file is not an error: its members
-   --  simply have no statistics yet.
-   function Open (Path : String) return Library;
+   Not_Found : exception;
 
-   --  The class's operations.
-   overriding function Kind (L : Library) return String;
-   overriding function Cannot_Represent (L : Library) return String;
-   overriding function Member_Count (L : Library) return Natural;
-   overriding function Member_Name (L : Library; Index : Positive)
-      return String;
-   overriding function Has_Member (L : Library; Name : String) return Boolean;
-   overriding function Canonical_Name (L : Library; Name : String)
-      return String;
-   overriding function Attributes (L : Library; Name : String)
-      return Members.Member_Attributes;
-   overriding function Content (L : Library; Name : String) return String;
-
-   --  A library's own: the path of a member's file, for the record I/O
-   --  service to open, and the writing an archive cannot do.
-   function Member_Path (L : Library; Name : String) return String;
-
-   --  Set a member's attributes in the library's own copy of the directory.
-   --  Nothing reaches the disk until Save.
-   procedure Set_Attributes
-     (L : in out Library; Name : String; A : Members.Member_Attributes);
-
-   --  Rewrite the entry file whole, through a temporary file renamed over
-   --  the old one: a directory half written is a library nobody can open.
-   procedure Save (L : in out Library);
-
-   --  True when Save has something to write.
-   function Modified (L : Library) return Boolean;
-
-private
-
-   type Name_Access is access String;
-
-   type Member_Record is record
-      Name     : Name_Access;
-      Attr     : Members.Member_Attributes;
-      In_Entry : Boolean := False;   --  the entry file named it
-      On_Disk  : Boolean := False;   --  a file of that name exists
-   end record;
-
-   type Member_Array is array (Positive range <>) of Member_Record;
-   type Member_Array_Access is access Member_Array;
-
-   type Library (Path_Length : Natural) is
-     limited new Sources.Source with record
-      Path    : String (1 .. Path_Length);
-      Entries : Member_Array_Access;
-      Used    : Natural := 0;
-      Dirty   : Boolean := False;
-   end record;
+   --  Raised when the holder itself cannot be understood: a malformed
+   --  directory entry file, a truncated archive. The message says where.
+   Malformed : exception;
 
 end Libraries;

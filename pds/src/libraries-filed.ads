@@ -17,70 +17,77 @@
 --  and overrides Content only where the bytes are not simply there, as a zip
 --  member's are not.
 --
---  Subclasses live in Archives.Tar and its siblings. Adding a format adds a
+--  Subclasses live in Libraries.Tar and its siblings. Adding a format adds a
 --  child package and changes nothing else.
 --
 --  Written by Claude (Opus 5) for the zOS-clones project, 27 December 2026.
 
 with Members;
-with Sources;
 
-package Archives is
+package Libraries.Filed is
 
-   type Archive is abstract limited new Sources.Source with private;
+   type Base is abstract limited new Library with private;
 
    --  Open the archive file and fill the member table. Each subclass's own
    --  Open calls this after setting the file name.
-   procedure Load (A : in out Archive) is abstract;
+   procedure Load (A : in out Base) is abstract;
 
    --  Settled here, for every format.
-   overriding function Member_Count (A : Archive) return Natural;
-   overriding function Member_Name (A : Archive; Index : Positive)
+   overriding function Member_Count (A : Base) return Natural;
+   overriding function Member_Name (A : Base; Index : Positive)
       return String;
-   overriding function Has_Member (A : Archive; Name : String) return Boolean;
-   overriding function Canonical_Name (A : Archive; Name : String)
+   overriding function Has_Member (A : Base; Name : String) return Boolean;
+   overriding function Canonical_Name (A : Base; Name : String)
       return String;
-   overriding function Attributes (A : Archive; Name : String)
+   overriding function Attributes (A : Base; Name : String)
       return Members.Member_Attributes;
 
    --  The bytes a member occupies in the archive file. A format that stores
    --  its members as they are needs nothing more; one that packs them
    --  overrides this and uses Raw_Content to get at the stored bytes.
-   overriding function Content (A : Archive; Name : String) return String;
+   overriding function Content (A : Base; Name : String) return String;
 
-   --  The archive file itself.
-   function Path (A : Archive) return String;
+   --  The file the library is held in.
+   function Path (A : Base) return String;
+
+   --  For the subclasses -- Libraries.Tar and its siblings, which are not
+   --  children of this package, since a tar is a library and not a kind of
+   --  "filed": name the file, add a member to the table, read stored bytes,
+   --  and find a member by name (0 when there is none).
+   procedure Set_File (A : in out Base'Class; Path : String);
+
+   procedure Add
+     (A      : in out Base'Class;
+      Name   : String;
+      Offset : Natural;
+      Length : Natural;
+      Attr   : Members.Member_Attributes);
+
+   function Raw_Content (A : Base'Class; Index : Positive) return String;
+
+   function Find (A : Base'Class; Name : String) return Natural;
+
+   --  How many members the table holds, for a subclass reporting on itself.
+   function Entry_Count (A : Base'Class) return Natural;
 
 private
 
    type Name_Access is access String;
 
-   type Archive_Entry is record
+   type Filed_Entry is record
       Name   : Name_Access;
       Offset : Natural := 0;   --  bytes from the start of the file
       Length : Natural := 0;   --  bytes of the member as stored
       Attr   : Members.Member_Attributes;
    end record;
 
-   type Entry_Array is array (Positive range <>) of Archive_Entry;
+   type Entry_Array is array (Positive range <>) of Filed_Entry;
    type Entry_Array_Access is access Entry_Array;
 
-   type Archive is abstract limited new Sources.Source with record
+   type Base is abstract limited new Library with record
       File_Name : Name_Access;
       Entries   : Entry_Array_Access;
       Used      : Natural := 0;
    end record;
 
-   --  For subclasses: add a member to the table, and read stored bytes.
-   procedure Add
-     (A      : in out Archive'Class;
-      Name   : String;
-      Offset : Natural;
-      Length : Natural;
-      Attr   : Members.Member_Attributes);
-
-   function Raw_Content (A : Archive'Class; Index : Positive) return String;
-
-   function Find (A : Archive'Class; Name : String) return Natural;
-
-end Archives;
+end Libraries.Filed;

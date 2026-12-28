@@ -4,12 +4,12 @@ with Ada.Streams.Stream_IO;
 with Ada.Characters.Handling;
 with Ada.Exceptions;
 
-package body Archives is
+package body Libraries.Filed is
 
    function Lower (S : String) return String
      renames Ada.Characters.Handling.To_Lower;
 
-   function Find (A : Archive'Class; Name : String) return Natural is
+   function Find (A : Base'Class; Name : String) return Natural is
    begin
       for I in 1 .. A.Used loop
          if Lower (A.Entries (I).Name.all) = Lower (Name) then
@@ -20,7 +20,7 @@ package body Archives is
    end Find;
 
    procedure Add
-     (A      : in out Archive'Class;
+     (A      : in out Base'Class;
       Name   : String;
       Offset : Natural;
       Length : Natural;
@@ -43,17 +43,26 @@ package body Archives is
          Attr   => Attr);
    end Add;
 
-   function Path (A : Archive) return String is
+   procedure Set_File (A : in out Base'Class; Path : String) is
+   begin
+      A.File_Name := new String'(Path);
+      A.Entries   := null;
+      A.Used      := 0;
+   end Set_File;
+
+   function Entry_Count (A : Base'Class) return Natural is (A.Used);
+
+   function Path (A : Base) return String is
      (if A.File_Name = null then "" else A.File_Name.all);
 
-   overriding function Member_Count (A : Archive) return Natural is (A.Used);
+   overriding function Member_Count (A : Base) return Natural is (A.Used);
 
-   overriding function Member_Name (A : Archive; Index : Positive)
+   overriding function Member_Name (A : Base; Index : Positive)
       return String is
    begin
       if Index > A.Used then
          Ada.Exceptions.Raise_Exception
-           (Sources.Not_Found'Identity,
+           (Not_Found'Identity,
             Path (A) & ": there is no member number" &
             Positive'Image (Index) & "; the archive holds" &
             Natural'Image (A.Used));
@@ -61,36 +70,36 @@ package body Archives is
       return A.Entries (Index).Name.all;
    end Member_Name;
 
-   overriding function Has_Member (A : Archive; Name : String)
-      return Boolean is (Find (Archive'Class (A), Name) /= 0);
+   overriding function Has_Member (A : Base; Name : String)
+      return Boolean is (Find (Base'Class (A), Name) /= 0);
 
-   overriding function Canonical_Name (A : Archive; Name : String)
+   overriding function Canonical_Name (A : Base; Name : String)
       return String
    is
-      I : constant Natural := Find (Archive'Class (A), Name);
+      I : constant Natural := Find (Base'Class (A), Name);
    begin
       if I = 0 then
          Ada.Exceptions.Raise_Exception
-           (Sources.Not_Found'Identity,
+           (Not_Found'Identity,
             Path (A) & " has no member named """ & Name & """");
       end if;
       return A.Entries (I).Name.all;
    end Canonical_Name;
 
-   overriding function Attributes (A : Archive; Name : String)
+   overriding function Attributes (A : Base; Name : String)
       return Members.Member_Attributes
    is
-      I : constant Natural := Find (Archive'Class (A), Name);
+      I : constant Natural := Find (Base'Class (A), Name);
    begin
       if I = 0 then
          Ada.Exceptions.Raise_Exception
-           (Sources.Not_Found'Identity,
+           (Not_Found'Identity,
             Path (A) & " has no member named """ & Name & """");
       end if;
       return A.Entries (I).Attr;
    end Attributes;
 
-   function Raw_Content (A : Archive'Class; Index : Positive) return String is
+   function Raw_Content (A : Base'Class; Index : Positive) return String is
       use Ada.Streams;
       File   : Stream_IO.File_Type;
       Length : constant Natural := A.Entries (Index).Length;
@@ -108,7 +117,7 @@ package body Archives is
       Stream_IO.Close (File);
       if Natural (Last) < Length then
          Ada.Exceptions.Raise_Exception
-           (Sources.Malformed'Identity,
+           (Malformed'Identity,
             Path (A) & ": member """ & A.Entries (Index).Name.all &
             """ says it is" & Natural'Image (Length) &
             " bytes but the file ends after" & Stream_Element_Offset'Image (Last));
@@ -118,7 +127,7 @@ package body Archives is
       end loop;
       return Text;
    exception
-      when Sources.Malformed =>
+      when Malformed =>
          raise;
       when others =>
          if Stream_IO.Is_Open (File) then
@@ -127,15 +136,15 @@ package body Archives is
          raise;
    end Raw_Content;
 
-   overriding function Content (A : Archive; Name : String) return String is
-      I : constant Natural := Find (Archive'Class (A), Name);
+   overriding function Content (A : Base; Name : String) return String is
+      I : constant Natural := Find (Base'Class (A), Name);
    begin
       if I = 0 then
          Ada.Exceptions.Raise_Exception
-           (Sources.Not_Found'Identity,
+           (Not_Found'Identity,
             Path (A) & " has no member named """ & Name & """");
       end if;
-      return Raw_Content (Archive'Class (A), I);
+      return Raw_Content (Base'Class (A), I);
    end Content;
 
-end Archives;
+end Libraries.Filed;

@@ -1,4 +1,4 @@
---  Archives.Tar -- the first concrete archive format.
+--  Libraries.Tar -- the first concrete archive format.
 --
 --  tar was chosen first because every platform in framework.md 5.1 has it,
 --  it stores members as they are, and its header is small enough to read
@@ -10,11 +10,13 @@
 --
 --  Written by Claude (Opus 5) for the zOS-clones project, 27 December 2026.
 
-package Archives.Tar is
+with Libraries.Filed;
 
-   type Handle (<>) is limited new Archive with private;
+package Libraries.Tar is
 
-   --  Open a tar file and read its headers. Raises Sources.Malformed when a
+   type Handle (<>) is limited new Libraries.Filed.Base with private;
+
+   --  Open a tar file and read its headers. Raises Malformed when a
    --  header is not a tar header or the file ends inside one, naming the
    --  offset.
    function Open (Path : String) return Handle;
@@ -25,6 +27,6 @@ package Archives.Tar is
 
 private
 
-   type Handle is limited new Archive with null record;
+   type Handle is limited new Libraries.Filed.Base with null record;
 
-end Archives.Tar;
+end Libraries.Tar;

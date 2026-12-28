@@ -1,6 +1,16 @@
-/* t-sources.rex -- the abstract source class and its concrete kinds: a
-   directory library, a tar archive, a plain file, and a concatenation of
-   any mixture of them.
+/* t-sources.rex -- Shmuel's taxonomy, 27 December 2026:
+
+       source
+           member of concatenation
+           stream
+       concatenation
+       library
+           iebcopy / pds / gz / tar / zip
+
+   So this holds: a stream is a source on its own and is NOT a library; a
+   library comes in kinds (pds and tar so far) and has nothing picked out;
+   a concatenation is an ordered list of libraries and is not a library;
+   and a source is a member of a concatenation or a stream, nothing else.
    Written with LLM assistance from Claude (Opus 5), 27 December 2026.
 
    Needs build\pds\pdsutil (make pds) and tar on PATH. A test that needs
@@ -31,18 +41,26 @@ call writeFile work || sep || 'NOTES.TXT', 'a file on its own'
 call writeFile work || sep || 'tarsrc' || sep || 'BETA', 'beta in the tar'
 call writeFile work || sep || 'tarsrc' || sep || 'GAMMA', 'gamma in the tar'
 
-/* A plain file is a source: one member, named by the file. */
-show = run(exe, '--show' quoted(work || sep || 'NOTES.TXT') 'NOTES.TXT')
-call check 'a plain file is a source', field(show, 'kind'), 'file'
-call check 'holding the member its name gives', field(show, 'member'), 'NOTES.TXT'
-call check 'and it says it cannot hold more than one', ,
-    show~caselessPos('more than one member') > 0, .true
-list = run(exe, '--list' quoted(work || sep || 'NOTES.TXT'))
-call check 'a file lists one member', countLines(list), 1
+/* A stream is a source in its own right, and needs no member name: the
+   stream is the datum. */
+show = run(exe, '--show' quoted(work || sep || 'NOTES.TXT'))
+call check 'a plain file is a stream', field(show, 'kind'), 'stream'
+call check 'named by the file itself', field(show, 'member'), 'NOTES.TXT'
+call check 'a stream knows its length', field(show, 'bytes') \== 'unknown', .true
+call check 'and it is in no concatenation', show~caselessPos('part ') = 0, .true
 
-/* A directory library says it can hold everything the data model names. */
+/* A stream is not a library, so it cannot be a part of a concatenation.
+   The refusal says what it is instead, not what the rule is. */
+out = run(exe, '--concat' quoted(work || sep || 'lib'),
+    quoted(work || sep || 'NOTES.TXT'))
+call check 'a stream is not a library', out~caselessPos('is not a library') > 0, .true
+
+/* A pds is one kind of library, and says it can hold everything the data
+   model names. A member of it is read through a concatenation of one
+   part, which is what a DD naming one data set is. */
 show = run(exe, '--show' quoted(work || sep || 'lib') 'ALPHA')
-call check 'a directory is a library', field(show, 'kind'), 'library'
+call check 'a directory is a pds', field(show, 'kind'), 'pds'
+call check 'read as part one of a concatenation', field(show, 'part'), '1'
 call check 'and holds everything the model names', field(show, 'cannot-hold'), 'nothing'
 
 /* A tar archive, built by tar itself: the members are read from its
@@ -66,24 +84,26 @@ else do
     call check 'and says it carries no statistics or code pages', ,
         show~caselessPos('statistics') > 0, .true
 
-    /* A concatenation of three different kinds. The first part holding a
-       name wins, as on z/OS, and what the concatenation cannot hold is the
-       union of what its parts cannot, named part by part. */
-    out = run(exe, '--concat' quoted(work || sep || 'lib') quoted(tarfile),
-        quoted(work || sep || 'NOTES.TXT'))
-    call check 'a concatenation takes parts of three kinds', field(out, 'parts'), '3'
-    call check 'the first part is the library', field(out, 'part 1'), 'library'
+    /* A concatenation of libraries of different kinds. The first part
+       holding a name wins, as on z/OS, and what the concatenation cannot
+       hold is the union of what its parts cannot, named part by part. */
+    out = run(exe, '--concat' quoted(work || sep || 'lib') quoted(tarfile))
+    call check 'a concatenation takes libraries of different kinds', ,
+        field(out, 'parts'), '2'
+    call check 'the first part is the pds', field(out, 'part 1'), 'pds'
     call check 'the second is the tar', field(out, 'part 2'), 'tar'
-    call check 'the third is the plain file', field(out, 'part 3'), 'file'
-    call check 'ALPHA comes from the library', memberPart(out, 'ALPHA'), '1'
+    call check 'ALPHA comes from the pds', memberPart(out, 'ALPHA'), '1'
     call check 'GAMMA comes from the tar', memberPart(out, 'GAMMA'), '2'
-    call check 'the loose file is a part like any other', memberPart(out, 'NOTES.TXT'), '3'
     call check 'BETA is in both, and the first part wins', memberPart(out, 'BETA'), '1'
     call check 'a name in two parts is listed once', countStr(out, 'BETA from part'), 1
     call check 'what it cannot hold names the tar', out~caselessPos('tar:') > 0, .true
-    call check 'and the file', out~caselessPos('file:') > 0, .true
-    call check 'but not the library, which can hold everything', ,
-        out~caselessPos('library:') = 0, .true
+    call check 'but not the pds, which can hold everything', ,
+        out~caselessPos('pds:') = 0, .true
+
+    /* A member picked out of the concatenation is held by the part it was
+       found in, not by the chain. */
+    show = run(exe, '--show' quoted(tarfile) 'GAMMA')
+    call check 'a member names the library that holds it', field(show, 'kind'), 'tar'
 end
 
 call cleanUp work
