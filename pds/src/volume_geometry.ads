@@ -1,17 +1,27 @@
 --  Volume_Geometry -- the operating-system layer for a volume's units of
 --  space.
 --
---  WHAT THIS IS. One function, Of_Path, which answers with the two numbers
---  a volume has: the cluster the file system allocates in, and the sector
---  the device reads and writes. Both are read from the system, never stated
---  by a caller. There is a body for each platform, chosen when the program
---  is built (BUILD.md), and nothing above this layer is conditional.
+--  WHAT THIS IS. One function, Of_Path, which answers for the volume holding
+--  a given path with:
 --
---  WHO USES IT. Libraries.PDS, when a library is created: the cluster it
---  reads then becomes that library's own allocation unit, recorded in the
---  library and carried with it thereafter.
+--    the cluster size, in octets -- how much space the file system hands out
+--      at a time, so that a file of one octet occupies a whole cluster and a
+--      file of a cluster and one octet occupies two;
+--    the device sector size, in octets -- the smallest amount the hardware
+--      itself reads or writes, 512 or 4096, and 0 where the volume has no
+--      device to ask, as a tmpfs or a network share has none.
 --
---  WHY THE TWO NUMBERS ARE WHAT THEY ARE (Shmuel, 28 December 2026):
+--  Both are read from the system, never stated by a caller. There is a body
+--  for each platform, chosen when the program is built (BUILD.md), and
+--  nothing above this layer is conditional.
+--
+--  WHO USES IT, AND FOR WHAT. Libraries.PDS, when a library is created: the
+--  cluster size it reads then becomes that library's own allocation unit,
+--  recorded in the library and carried with it thereafter, and every member
+--  the library holds is charged in whole units of it. The sector size is
+--  reported to a user and charged for nothing.
+--
+--  WHY THOSE TWO AND NOT A BLOCK SIZE (Shmuel, 28 December 2026):
 --  "BLKSIZE has no relevance on PC, and the natural unit for DASD I/O on a
 --  PC is a sector", and then, when the first attempt renamed the words and
 --  left the model alone: "You did *NOT* change to sectors. Look up sector in
