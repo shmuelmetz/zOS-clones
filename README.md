@@ -30,6 +30,11 @@ in the inventory, written in the order the specifications call for:
 where GNAT is absent). Two small experiments came first: `ada-test` (speed of
 Ada and C++) and `c-api-test` (calling ooRexx from C).
 
+[BUILD.md](BUILD.md) says what has to be installed on each platform, what each
+target builds, and how a platform's own code is chosen -- a source directory
+and a name, decided when the program is built, with nothing conditional above
+the operating-system layer.
+
 Scope, priorities and decisions are by Seymour J. Metz (H: Shmuel
 שמואל בן לייביש ולאה). Claude (Opus 5.5) drafted the specifications,
 starting in part from ChatGPT documents.
