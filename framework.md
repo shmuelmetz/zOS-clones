@@ -445,8 +445,9 @@ to state: a library that stated its own sector size was a block size wearing
 the word sector, and charged members by arithmetic no device performs.
 
 So the geometry is read from the volume the library sits on
-(`pds/src/volume_geometry.ads`, one body per operating system:
-GetDiskFreeSpace on Windows, statvfs on POSIX), a member is charged whole
+(`pds/src/volume_geometry.ads`, one body per operating system: the file
+system's cluster from GetDiskFreeSpaceW or statvfs, and the device's own
+sector from the alignment query or sysfs), a member is charged whole
 clusters, and the counts are given in sectors because that is the unit of
 transfer. What a library states is its allocation -- how much room it is to
 have -- which is a simulated quota and no device's property. Space is

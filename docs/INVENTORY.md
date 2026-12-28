@@ -84,15 +84,15 @@ Where a user meets each: a member with RECFM=VBS, a conversion of a member
 holding octets its code page does not define, and any place BLKSIZE is
 expected to change what is read.
 
-### Space: the sector is the volume's
+### Space: the sector is the device's
 
 A partitioned data set on the original is allocated in tracks and cylinders of
 a device whose geometry the user states, and a block size says how many
 records go into one physical write. On a PC neither applies: BLKSIZE has no
 relevance, the device's unit of transfer is the sector (512 octets, or 4096 on
 an Advanced Format drive), and the file system allocates in clusters of whole
-sectors. So the simulation reads the sector and cluster from the volume the
-library sits on and charges a member whole clusters, reporting the count in
+sectors. So the simulation asks the device for its sector and the file system
+for its cluster and charges a member whole clusters, reporting the count in
 sectors; what a library states is its allocation, a simulated quota.
 
 Three differences a user may meet:
@@ -110,6 +110,19 @@ Three differences a user may meet:
    it from a 4 KiB-cluster NTFS volume to a FAT32 stick with 32 KiB clusters
    and every member costs more. That is what the file system does to any
    directory of files, and the simulation does not hide it.
+4. **On a volume with no device, space is not modelled at all.** The sector
+   reported is the device's -- the octets it reads and writes, which on an
+   Advanced Format drive is not the sector the volume presents (Shmuel, 28
+   December 2026: "Report the device's sector"). Some volumes have no device
+   to ask: a tmpfs, a procfs or an overlay on POSIX, a network share or a
+   driver that does not answer the alignment query on Windows. There the
+   service refuses rather than substituting the presented figure, and
+   `--space` answers "not modelled", as it does for a library with no
+   allocation. On the original every data set was on a real device, so this
+   case did not arise; here it means a library under /tmp on Linux, or on a
+   mapped drive, keeps its members and its directory but is not charged for
+   them. Whoever needs the accounting puts the library on a volume with a
+   device behind it.
 
 Met in `pdsutil --space`, in `--add` and `--replace` when they run out of
 room, and in the refusals above.
