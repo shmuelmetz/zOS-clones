@@ -17,9 +17,18 @@ package Members is
    type Count is new Natural;
    Unknown_Count : constant Count := Count'Last;
 
+   --  Stands in for a date that was never recorded. Nothing prints it: the
+   --  Has_ flags decide whether there is a date at all.
+   No_Date : constant Ada.Calendar.Time :=
+     Ada.Calendar.Time_Of (1901, 1, 1, 0.0);
+
    type Statistics is record
       Version, Modification : Count   := Unknown_Count;
-      Created, Changed      : Ada.Calendar.Time;
+      --  Read only where Has_Created and Has_Changed say there is a date;
+      --  the default is there so that a member being created has a value
+      --  rather than whatever the stack held, and it is not a date anybody
+      --  should see.
+      Created, Changed      : Ada.Calendar.Time := No_Date;
       Has_Created           : Boolean := False;
       Has_Changed           : Boolean := False;
       Initial_Lines         : Count   := Unknown_Count;

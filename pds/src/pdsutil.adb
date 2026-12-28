@@ -17,6 +17,7 @@
 --  Written by Claude (Opus 5) for the zOS-clones project, 27 December 2026.
 
 with Ada.Command_Line;
+with Ada.Streams.Stream_IO;
 with Ada.Text_IO;
 with Ada.Exceptions;
 with Ada.Strings.Fixed;
@@ -100,6 +101,37 @@ procedure Pdsutil is
       end loop;
    end List_Lines;
 
+   --  A file's octets, as they are, for a member being added or replaced.
+   function Whole_File (Path : String) return String is
+      use type Ada.Streams.Stream_Element_Offset;
+      File : Ada.Streams.Stream_IO.File_Type;
+   begin
+      Ada.Streams.Stream_IO.Open
+        (File, Ada.Streams.Stream_IO.In_File, Path);
+      declare
+         Length : constant Ada.Streams.Stream_Element_Offset :=
+           Ada.Streams.Stream_Element_Offset
+             (Ada.Streams.Stream_IO.Size (File));
+         Image  : Ada.Streams.Stream_Element_Array (1 .. Length);
+         Last   : Ada.Streams.Stream_Element_Offset;
+         Text   : String (1 .. Natural (Length));
+      begin
+         Ada.Streams.Stream_IO.Read (File, Image, Last);
+         Ada.Streams.Stream_IO.Close (File);
+         for I in 1 .. Natural (Last) loop
+            Text (I) := Character'Val
+              (Image (Ada.Streams.Stream_Element_Offset (I)));
+         end loop;
+         return Text (1 .. Natural (Last));
+      end;
+   exception
+      when others =>
+         if Ada.Streams.Stream_IO.Is_Open (File) then
+            Ada.Streams.Stream_IO.Close (File);
+         end if;
+         raise;
+   end Whole_File;
+
    procedure Usage is
    begin
       Put_Line (Standard_Error, "usage:");
@@ -109,7 +141,17 @@ procedure Pdsutil is
       Put_Line (Standard_Error,
                 "  pdsutil --set  <library> <member> <field>=<value> ...");
       Put_Line (Standard_Error,
-                "  pdsutil --set-library <library> lrecl=<n> maxgens=<n>");
+                "  pdsutil --set-library <library> lrecl=<n> maxgens=<n>" &
+                " blocksize=<n> allocated=<n> dirblocks=<n>" &
+                " reuse=compress|atonce");
+      Put_Line (Standard_Error,
+                "  pdsutil --space <library>");
+      Put_Line (Standard_Error,
+                "  pdsutil --add|--replace <library> <member> <file>");
+      Put_Line (Standard_Error,
+                "  pdsutil --delete <library> <member>");
+      Put_Line (Standard_Error,
+                "  pdsutil --compress <library>");
       Put_Line (Standard_Error,
                 "  pdsutil --concat <library> <library> ...");
       Put_Line (Standard_Error,
@@ -560,6 +602,89 @@ begin
             end loop;
          end;
 
+      elsif Command = "--space" then
+         --  Where the space has gone, and what a compress would recover.
+         declare
+            L : constant Libraries.PDS.Handle := Libraries.PDS.Open (Path);
+            function Count (N : Natural) return String is
+              (Ada.Strings.Fixed.Trim (Natural'Image (N), Ada.Strings.Both));
+         begin
+            if Libraries.PDS.Block_Octets (L) = 0
+              or else Libraries.PDS.Allocated_Blocks (L) = 0
+            then
+               Put_Line ("space           not modelled: the library states" &
+                         " no block size and allocation");
+            else
+               Put_Line ("blocksize       " &
+                         Count (Libraries.PDS.Block_Octets (L)));
+               Put_Line ("allocated       " &
+                         Count (Libraries.PDS.Allocated_Blocks (L)));
+               Put_Line ("used            " &
+                         Count (Libraries.PDS.Used_Blocks (L)));
+               Put_Line ("wasted          " &
+                         Count (Libraries.PDS.Wasted_Blocks (L)));
+               Put_Line ("free            " &
+                         Count (Libraries.PDS.Free_Blocks (L)));
+               Put_Line ("reuse           " &
+                         (case Libraries.PDS.Reuse (L) is
+                             when Libraries.PDS.After_Compress =>
+                                "after a compress",
+                             when Libraries.PDS.At_Once => "at once"));
+            end if;
+            Put_Line ("dirblocks       " &
+                      Count (Libraries.PDS.Directory_Blocks (L)));
+            Put_Line ("dir-octets      " &
+                      Count (Libraries.PDS.Directory_Octets_Used (L)) & " of " &
+                      Count (Libraries.PDS.Directory_Octets (L)));
+            Put_Line ("members         " & Count (L.Member_Count));
+         end;
+
+      elsif Command = "--compress" then
+         declare
+            L         : Libraries.PDS.Handle := Libraries.PDS.Open (Path);
+            Reclaimed : constant Natural := Libraries.PDS.Compress (L);
+         begin
+            Libraries.PDS.Save (L);
+            Put_Line ("reclaimed" & Natural'Image (Reclaimed) & " blocks");
+         end;
+
+      elsif Command = "--delete" then
+         if Ada.Command_Line.Argument_Count < 3 then
+            Usage;
+            return;
+         end if;
+         declare
+            L : Libraries.PDS.Handle := Libraries.PDS.Open (Path);
+         begin
+            Libraries.PDS.Delete_Member
+              (L, Ada.Command_Line.Argument (3));
+            Libraries.PDS.Save (L);
+         end;
+
+      elsif Command = "--add" or else Command = "--replace" then
+         --  The content comes from a file, as a utility's does: pdsutil is
+         --  not an editor, and the editors' workspace is where lines are
+         --  handled (framework.md 4.2).
+         if Ada.Command_Line.Argument_Count < 4 then
+            Usage;
+            return;
+         end if;
+         declare
+            L      : Libraries.PDS.Handle := Libraries.PDS.Open (Path);
+            Member : constant String := Ada.Command_Line.Argument (3);
+            From   : constant String := Ada.Command_Line.Argument (4);
+            Text   : constant String := Whole_File (From);
+            A      : Members.Member_Attributes;
+         begin
+            if Command = "--add" then
+               Libraries.PDS.Add_Member (L, Member, Text, A);
+            else
+               A := Libraries.PDS.Attributes (L, Member);
+               Libraries.PDS.Replace_Member (L, Member, Text, A);
+            end if;
+            Libraries.PDS.Save (L);
+         end;
+
       elsif Command = "--set-library" then
          --  What the library carries, as against what a member carries: its
          --  default record length and how many generations it keeps
@@ -592,10 +717,30 @@ begin
                      elsif Field = "maxgens" then
                         Libraries.PDS.Set_Maximum_Generations
                           (L, Natural'Value (Value));
+                     elsif Field = "blocksize" then
+                        Libraries.PDS.Set_Block_Octets
+                          (L, Natural'Value (Value));
+                     elsif Field = "allocated" then
+                        Libraries.PDS.Set_Allocated_Blocks
+                          (L, Natural'Value (Value));
+                     elsif Field = "dirblocks" then
+                        Libraries.PDS.Set_Directory_Blocks
+                          (L, Natural'Value (Value));
+                     elsif Field = "reuse" then
+                        if Value = "compress" then
+                           Libraries.PDS.Set_Reuse
+                             (L, Libraries.PDS.After_Compress);
+                        elsif Value = "atonce" then
+                           Libraries.PDS.Set_Reuse
+                             (L, Libraries.PDS.At_Once);
+                        else
+                           raise Constraint_Error
+                             with "reuse is compress or atonce, not " & Value;
+                        end if;
                      else
                         raise Constraint_Error
-                          with "a library carries lrecl and maxgens, not " &
-                               Field;
+                          with "a library carries lrecl, maxgens, blocksize," &
+                               " allocated, dirblocks and reuse, not " & Field;
                      end if;
                   end;
                end;

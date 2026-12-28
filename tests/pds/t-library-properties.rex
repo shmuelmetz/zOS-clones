@@ -84,9 +84,9 @@ call check 'and its members are still all there', ,
 
 /* A property the version does not know is a complaint, not something to
    pass over: a reader that ignored it would drop what a writer meant. */
-out = run(exe, '--set-library' quoted(lib) 'blocksize=27998')
+out = run(exe, '--set-library' quoted(lib) 'trackspercyl=15')
 call check 'a library property this version does not know is refused', ,
-    out~caselessPos('lrecl and maxgens') > 0, .true
+    out~caselessPos('dirblocks and reuse, not') > 0, .true
 
 /* Statistics are per member, in the entry, as before: the library's entry
    file is where both live. */

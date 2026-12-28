@@ -40,8 +40,8 @@ beside the default record length.
 | Member carries record length | done | `Members.Member_Attributes.Length` |
 | Member may have 8-character sequence number | done, with nothing assumed | `Numbering`, `Members.Numbering_Kind` |
 | Data structure for deleting, inserting, replacing **lines** | not here: the editors' shared workspace holds it (framework.md 4.2) | -- |
-| Deleting, inserting, replacing **members** | not yet; next | -- |
-| Space management and reuse | not yet; next, with the above | -- |
+| Deleting, inserting, replacing **members** | done | `Libraries.PDS.Add_Member`, `Replace_Member`, `Delete_Member` |
+| Space management and reuse | done | `Libraries.PDS`: blocks, waste, `Compress`; framework.md 4.1 |
 | Use case: ISPF | numbering, statistics, record format and length done | `Numbering`, `Libraries.PDS` |
 | Use case: Wylbur | the edit format is read, numbers and all | `Sources.Wylbur` |
 

@@ -59,6 +59,110 @@ package Libraries.PDS is
    --  here keeps every caller from repeating the rule.
    function Length_Of (L : Handle; Name : String) return Natural;
 
+   ------------------------------------------------------------------
+   --  Space, and the members that use it
+   ------------------------------------------------------------------
+   --
+   --  Shmuel's requirements of 25 December 2026 ask for a "data structure
+   --  for deleting/inserting/replacing" and for "space reuse"; his ruling of
+   --  the 28th puts line operations in the editors' workspace and leaves
+   --  these, the member-level ones, here.
+   --
+   --  DESIGN (Claude, 28 December 2026, framework.md 4.1): the space is
+   --  simulated, not merely the directory. A partitioned data set is written
+   --  in blocks into an allocation that does not grow when a member is
+   --  deleted: the entry goes, the data space does not come back, and only a
+   --  compress reclaims it. ISPF and Wylbur users meet that behavior as
+   --  "out of space" in the middle of a save and as the compress that cures
+   --  it, so a simulation that always had room would not be exercising the
+   --  same code the real one does. A library may also be told to reclaim at
+   --  once, as a PDSE does.
+   --
+   --  Space is simulated only when the library states a block size and an
+   --  allocation; a library that states neither is unlimited here, and the
+   --  counts below answer 0, meaning "not modelled" rather than "none".
+   --
+   --  Used space is DERIVED, from the size of the members' files; waste is
+   --  RECORDED, in the entry file, because a member that is gone leaves
+   --  nothing to count (pds/REQUIREMENTS.md, "What is not magic").
+
+   --  How a library treats the space of a member deleted or replaced.
+   type Reuse_Policy is
+     (After_Compress,   --  a partitioned data set: a compress reclaims it
+      At_Once);         --  as a PDSE does: free the moment it is freed
+
+   --  Octets in a block, 0 where the library states none.
+   function Block_Octets (L : Handle) return Natural;
+   procedure Set_Block_Octets (L : in out Handle; Octets : Natural);
+
+   --  Blocks allocated to the data, 0 where the library states none.
+   function Allocated_Blocks (L : Handle) return Natural;
+   procedure Set_Allocated_Blocks (L : in out Handle; Blocks : Natural);
+
+   --  Directory blocks, as a partitioned data set is allocated them, 0 where
+   --  the library states none. A directory block holds 256 octets, and an
+   --  entry costs twelve plus the thirty of ISPF's statistics where a member
+   --  has them -- so a library of members with statistics holds fewer
+   --  members in the same directory, which is the behavior users meet.
+   function Directory_Blocks (L : Handle) return Natural;
+   procedure Set_Directory_Blocks (L : in out Handle; Blocks : Natural);
+
+   function Reuse (L : Handle) return Reuse_Policy;
+   procedure Set_Reuse (L : in out Handle; Policy : Reuse_Policy);
+
+   --  Where the space has gone. Used is derived from the members' sizes;
+   --  wasted is what deletion and replacement left behind and a compress
+   --  would reclaim; free is what is left of the allocation.
+   function Used_Blocks (L : Handle) return Natural;
+   function Wasted_Blocks (L : Handle) return Natural;
+   function Free_Blocks (L : Handle) return Natural;
+
+   --  How many octets of directory the entries take, and how much there is.
+   function Directory_Octets_Used (L : Handle) return Natural;
+   function Directory_Octets (L : Handle) return Natural;
+
+   --  Blocks a member of this many octets would take.
+   function Blocks_For (L : Handle; Octets : Natural) return Natural;
+
+   --  Add a member. The name must be a member name (member_names.ads) and
+   --  must not already be in the library; the content is written as it is
+   --  given, and the attributes are recorded. Raises Already_Exists,
+   --  Out_Of_Space or Directory_Full, and writes nothing when it raises.
+   procedure Add_Member
+     (L       : in out Handle;
+      Name    : String;
+      Content : String;
+      A       : Members.Member_Attributes);
+
+   --  Replace a member's content, keeping its name. The old space becomes
+   --  waste, or free at once, by the library's policy. Raises Not_Found.
+   procedure Replace_Member
+     (L       : in out Handle;
+      Name    : String;
+      Content : String;
+      A       : Members.Member_Attributes);
+
+   --  Delete a member: the entry goes and the file goes. The space follows
+   --  the library's policy. Raises Not_Found.
+   procedure Delete_Member (L : in out Handle; Name : String);
+
+   --  Reclaim the waste, as IEBCOPY's COPY to itself does. Answers the
+   --  blocks reclaimed. On a library that reclaims at once there is never
+   --  anything to do, and this answers 0 rather than complaining.
+   function Compress (L : in out Handle) return Natural;
+
+   --  Raised by Add_Member. Text: the name, and that the library has it.
+   Already_Exists : exception;
+
+   --  Raised when the data space will not hold the member. Text: what was
+   --  needed, what is free, what is wasted, and -- this is the part a user
+   --  acts on -- whether a compress would make room.
+   Out_Of_Space : exception;
+
+   --  Raised when the directory will not hold another entry. Text: the
+   --  octets needed and free, and that statistics cost thirty of them.
+   Directory_Full : exception;
+
    --  The class's operations.
    overriding function Kind (L : Handle) return String;
    overriding function Cannot_Represent (L : Handle) return String;
@@ -111,6 +215,12 @@ private
       --  What the library itself carries (see Default_Length above).
       Default_Len : Natural := 0;
       Max_Gens    : Natural := 0;
+      --  The space (see "Space, and the members that use it" above).
+      Block_Size  : Natural := 0;
+      Allocation  : Natural := 0;
+      Dir_Blocks  : Natural := 0;
+      Waste       : Natural := 0;   --  recorded: deletion leaves no trace
+      Policy      : Reuse_Policy := After_Compress;
    end record;
 
 end Libraries.PDS;

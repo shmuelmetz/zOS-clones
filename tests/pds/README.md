@@ -69,3 +69,13 @@ header and read back as `unset` where nothing was recorded; the member
 statistics the library keeps; and the distinction his correction of 28 December
 turns on, that a physical line number is derived and always there while a
 sequence number is recorded and is absent when nothing recorded it.
+
+`t-space.rex` drives the member-level operations and the space: a member added
+takes whole blocks; adding a name the library holds is refused; a member
+deleted gives the entry back but leaves its space wasted, and a compress
+reclaims it; a member that will not fit is refused with what is needed, what is
+free, what is wasted and whether a compress would make room, leaving the
+library as it was; a member replaced leaves its old space behind under a
+partitioned data set's rules and reuses it at once under a PDSE's; the
+directory is counted in octets; and a library that states no block size and
+allocation has no space simulated and refuses nothing.

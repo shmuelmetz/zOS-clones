@@ -90,6 +90,12 @@ package body Libraries.PDS is
          end if;
          if On_Disk then
             L.Entries (At_Index).On_Disk := True;
+            --  The size is derived from the file, and the entry file does
+            --  not record it, so the scan's figure is the only one there is:
+            --  it must survive the merge with what the entry said.
+            if Attr.Octet_Length /= 0 then
+               L.Entries (At_Index).Attr.Octet_Length := Attr.Octet_Length;
+            end if;
          end if;
          return;
       end if;
@@ -203,6 +209,28 @@ package body Libraries.PDS is
                     Natural'Value (Item (Eq + 1 .. Item'Last));
                elsif Item (Item'First .. Eq - 1) = "maxgens" then
                   L.Max_Gens := Natural'Value (Item (Eq + 1 .. Item'Last));
+               elsif Item (Item'First .. Eq - 1) = "blocksize" then
+                  L.Block_Size := Natural'Value (Item (Eq + 1 .. Item'Last));
+               elsif Item (Item'First .. Eq - 1) = "allocated" then
+                  L.Allocation := Natural'Value (Item (Eq + 1 .. Item'Last));
+               elsif Item (Item'First .. Eq - 1) = "dirblocks" then
+                  L.Dir_Blocks := Natural'Value (Item (Eq + 1 .. Item'Last));
+               elsif Item (Item'First .. Eq - 1) = "wasted" then
+                  L.Waste := Natural'Value (Item (Eq + 1 .. Item'Last));
+               elsif Item (Item'First .. Eq - 1) = "reuse" then
+                  declare
+                     Value : constant String := Item (Eq + 1 .. Item'Last);
+                  begin
+                     if Value = "compress" then
+                        L.Policy := After_Compress;
+                     elsif Value = "atonce" then
+                        L.Policy := At_Once;
+                     else
+                        Complain (Path, Line_No,
+                                  "reuse is compress or atonce, not """ &
+                                  Value & """");
+                     end if;
+                  end;
                else
                   Complain (Path, Line_No,
                             "the header names """ &
@@ -623,6 +651,307 @@ package body Libraries.PDS is
       return (if A.Length /= 0 then A.Length else L.Default_Len);
    end Length_Of;
 
+   ------------------------------------------------------------------
+   --  Space (see the specification for the design and its reason)
+   ------------------------------------------------------------------
+
+   --  A directory block, and what an entry costs in it, as a partitioned
+   --  data set counts them: twelve octets of name and pointer, and thirty
+   --  more where the member carries ISPF statistics.
+   Directory_Block_Octets : constant := 256;
+   Entry_Octets           : constant := 12;
+   Statistics_Octets      : constant := 30;
+
+   --  The file a member of this name would be in. Member_Path answers only
+   --  for a member the library has; adding one needs the path first.
+   function Member_File_Path (L : Handle; Name : String) return String is
+     (Ada.Directories.Compose (L.Path, Name));
+
+   --  The one wording for "no such member", so the three operations below
+   --  cannot drift apart from Member_Path's.
+   procedure Not_There (L : Handle; Name : String) is
+   begin
+      Ada.Exceptions.Raise_Exception
+        (Not_Found'Identity,
+         L.Path & " has no member named """ & Name & """");
+   end Not_There;
+
+   function Block_Octets (L : Handle) return Natural is (L.Block_Size);
+
+   procedure Set_Block_Octets (L : in out Handle; Octets : Natural) is
+   begin
+      L.Block_Size := Octets;
+      L.Dirty := True;
+   end Set_Block_Octets;
+
+   function Allocated_Blocks (L : Handle) return Natural is (L.Allocation);
+
+   procedure Set_Allocated_Blocks (L : in out Handle; Blocks : Natural) is
+   begin
+      L.Allocation := Blocks;
+      L.Dirty := True;
+   end Set_Allocated_Blocks;
+
+   function Directory_Blocks (L : Handle) return Natural is (L.Dir_Blocks);
+
+   procedure Set_Directory_Blocks (L : in out Handle; Blocks : Natural) is
+   begin
+      L.Dir_Blocks := Blocks;
+      L.Dirty := True;
+   end Set_Directory_Blocks;
+
+   function Reuse (L : Handle) return Reuse_Policy is (L.Policy);
+
+   procedure Set_Reuse (L : in out Handle; Policy : Reuse_Policy) is
+   begin
+      L.Policy := Policy;
+      L.Dirty := True;
+   end Set_Reuse;
+
+   --  Simulated only when the library states both: a block size alone says
+   --  nothing about how much room there is.
+   function Space_Modelled (L : Handle) return Boolean is
+     (L.Block_Size /= 0 and then L.Allocation /= 0);
+
+   function Blocks_For (L : Handle; Octets : Natural) return Natural is
+   begin
+      if L.Block_Size = 0 then
+         return 0;
+      end if;
+      --  A part-used block is a used block, as on the real thing.
+      return (Octets + L.Block_Size - 1) / L.Block_Size;
+   end Blocks_For;
+
+   --  Derived, from the sizes of the members that are there.
+   function Used_Blocks (L : Handle) return Natural is
+      Total : Natural := 0;
+   begin
+      if not Space_Modelled (L) then
+         return 0;
+      end if;
+      for I in 1 .. L.Used loop
+         if L.Entries (I).On_Disk then
+            Total := Total + Blocks_For (L, L.Entries (I).Attr.Octet_Length);
+         end if;
+      end loop;
+      return Total;
+   end Used_Blocks;
+
+   function Wasted_Blocks (L : Handle) return Natural is
+     (if Space_Modelled (L) then L.Waste else 0);
+
+   function Free_Blocks (L : Handle) return Natural is
+      Taken : constant Natural := Used_Blocks (L) + Wasted_Blocks (L);
+   begin
+      if not Space_Modelled (L) then
+         return 0;
+      end if;
+      --  An over-full library is not a negative amount of room.
+      return (if Taken >= L.Allocation then 0 else L.Allocation - Taken);
+   end Free_Blocks;
+
+   function Directory_Octets (L : Handle) return Natural is
+     (L.Dir_Blocks * Directory_Block_Octets);
+
+   function Directory_Octets_Used (L : Handle) return Natural is
+      Total : Natural := 0;
+   begin
+      for I in 1 .. L.Used loop
+         if L.Entries (I).On_Disk or else L.Entries (I).In_Entry then
+            Total := Total + Entry_Octets +
+              (if L.Entries (I).Attr.Has_Stats then Statistics_Octets else 0);
+         end if;
+      end loop;
+      return Total;
+   end Directory_Octets_Used;
+
+   --  The message a user acts on: not "full" but what would make room.
+   procedure Check_Data_Space (L : Handle; Needed : Natural; Name : String) is
+   begin
+      if not Space_Modelled (L) or else Needed <= Free_Blocks (L) then
+         return;
+      end if;
+      Ada.Exceptions.Raise_Exception
+        (Out_Of_Space'Identity,
+         "writing member " & Name & " needs" & Natural'Image (Needed) &
+         " blocks of" & Natural'Image (L.Block_Size) & " octets;" &
+         Natural'Image (Free_Blocks (L)) & " free and" &
+         Natural'Image (Wasted_Blocks (L)) & " wasted in" &
+         Natural'Image (L.Allocation) & " allocated" &
+         (if Wasted_Blocks (L) >= Needed - Free_Blocks (L)
+          then ", so a compress would make room"
+          elsif Wasted_Blocks (L) > 0
+          then ", and a compress would not be enough"
+          else ""));
+   end Check_Data_Space;
+
+   procedure Check_Directory_Space
+     (L : Handle; A : Members.Member_Attributes; Name : String)
+   is
+      Cost : constant Natural :=
+        Entry_Octets + (if A.Has_Stats then Statistics_Octets else 0);
+   begin
+      if L.Dir_Blocks = 0
+        or else Directory_Octets_Used (L) + Cost <= Directory_Octets (L)
+      then
+         return;
+      end if;
+      Ada.Exceptions.Raise_Exception
+        (Directory_Full'Identity,
+         "the directory of " & L.Path & " holds" &
+         Natural'Image (Directory_Octets (L)) & " octets in" &
+         Natural'Image (L.Dir_Blocks) & " blocks," &
+         Natural'Image (Directory_Octets_Used (L)) & " of them used; the" &
+         " entry for " & Name & " needs" & Natural'Image (Cost) &
+         (if A.Has_Stats
+          then " of them, thirty being its statistics" else ""));
+   end Check_Directory_Space;
+
+   --  Write a member's file, whole, through a temporary renamed over it, so
+   --  that a half-written member never passes for a member.
+   procedure Write_Member_File (Path : String; Content : String) is
+      use type Ada.Streams.Stream_Element_Offset;
+      Temporary : constant String := Path & ".new";
+      File      : Ada.Streams.Stream_IO.File_Type;
+   begin
+      Ada.Streams.Stream_IO.Create
+        (File, Ada.Streams.Stream_IO.Out_File, Temporary);
+      declare
+         Image : Ada.Streams.Stream_Element_Array
+           (1 .. Ada.Streams.Stream_Element_Offset (Content'Length));
+      begin
+         for I in 0 .. Content'Length - 1 loop
+            Image (Image'First + Ada.Streams.Stream_Element_Offset (I)) :=
+              Ada.Streams.Stream_Element
+                (Character'Pos (Content (Content'First + I)));
+         end loop;
+         Ada.Streams.Stream_IO.Write (File, Image);
+      end;
+      Ada.Streams.Stream_IO.Close (File);
+      if Ada.Directories.Exists (Path) then
+         Ada.Directories.Delete_File (Path);
+      end if;
+      Ada.Directories.Rename (Temporary, Path);
+   exception
+      when others =>
+         if Ada.Streams.Stream_IO.Is_Open (File) then
+            Ada.Streams.Stream_IO.Close (File);
+         end if;
+         if Ada.Directories.Exists (Temporary) then
+            Ada.Directories.Delete_File (Temporary);
+         end if;
+         raise;
+   end Write_Member_File;
+
+   procedure Add_Member
+     (L       : in out Handle;
+      Name    : String;
+      Content : String;
+      A       : Members.Member_Attributes)
+   is
+      Attr : Members.Member_Attributes := A;
+   begin
+      Member_Names.Check (Name);
+      if Has_Member (L, Name) then
+         Ada.Exceptions.Raise_Exception
+           (Already_Exists'Identity,
+            "the library " & L.Path & " already holds a member " &
+            Canonical_Name (L, Name) & "; replacing it is Replace_Member");
+      end if;
+
+      --  Both checks before anything is written: a refusal leaves the
+      --  library as it was.
+      Attr.Octet_Length := Content'Length;
+      Check_Directory_Space (L, Attr, Name);
+      Check_Data_Space (L, Blocks_For (L, Content'Length), Name);
+
+      Write_Member_File (Member_File_Path (L, Name), Content);
+      Add (L, Name, Attr, In_Entry => True, On_Disk => True);
+      L.Dirty := True;
+   end Add_Member;
+
+   procedure Replace_Member
+     (L       : in out Handle;
+      Name    : String;
+      Content : String;
+      A       : Members.Member_Attributes)
+   is
+      At_Index : constant Natural := Find (L, Name);
+      Attr     : Members.Member_Attributes := A;
+      Freed    : Natural;
+   begin
+      if At_Index = 0 then
+         Not_There (L, Name);
+      end if;
+
+      --  The old copy's space goes first, because that is what the real
+      --  thing does: the new copy is written elsewhere in the allocation
+      --  and the old blocks are left behind.
+      Freed := Blocks_For (L, L.Entries (At_Index).Attr.Octet_Length);
+      Attr.Octet_Length := Content'Length;
+
+      declare
+         Would_Free : constant Natural :=
+           (if L.Policy = At_Once then Freed else 0);
+         Needed     : constant Natural := Blocks_For (L, Content'Length);
+      begin
+         --  Under At_Once the old space is available to the new copy; under
+         --  After_Compress it is not, and that is the whole difference.
+         if Space_Modelled (L)
+           and then Needed > Free_Blocks (L) + Would_Free
+         then
+            Check_Data_Space (L, Needed, Name);   --  raises, with the count
+         end if;
+      end;
+
+      Write_Member_File (Member_File_Path (L, Name), Content);
+      if L.Policy = After_Compress then
+         L.Waste := L.Waste + Freed;
+      end if;
+      L.Entries (At_Index).Attr := Attr;
+      L.Entries (At_Index).In_Entry := True;
+      L.Entries (At_Index).On_Disk := True;
+      L.Dirty := True;
+   end Replace_Member;
+
+   procedure Delete_Member (L : in out Handle; Name : String) is
+      At_Index : constant Natural := Find (L, Name);
+   begin
+      if At_Index = 0 then
+         Not_There (L, Name);
+      end if;
+
+      declare
+         Path  : constant String := Member_File_Path (L, Name);
+         Freed : constant Natural :=
+           Blocks_For (L, L.Entries (At_Index).Attr.Octet_Length);
+      begin
+         if Ada.Directories.Exists (Path) then
+            Ada.Directories.Delete_File (Path);
+         end if;
+         if L.Policy = After_Compress then
+            L.Waste := L.Waste + Freed;
+         end if;
+      end;
+
+      --  The entry goes: the order is kept, since a directory is in order.
+      for I in At_Index .. L.Used - 1 loop
+         L.Entries (I) := L.Entries (I + 1);
+      end loop;
+      L.Used := L.Used - 1;
+      L.Dirty := True;
+   end Delete_Member;
+
+   function Compress (L : in out Handle) return Natural is
+      Reclaimed : constant Natural := Wasted_Blocks (L);
+   begin
+      if Reclaimed /= 0 then
+         L.Waste := 0;
+         L.Dirty := True;
+      end if;
+      return Reclaimed;
+   end Compress;
+
    procedure Save (L : in out Handle) is
       use Ada.Text_IO;
       Final : constant String :=
@@ -649,7 +978,15 @@ package body Libraries.PDS is
                 (if L.Default_Len /= 0
                  then " lrecl=" & Image (L.Default_Len) else "") &
                 (if L.Max_Gens /= 0
-                 then " maxgens=" & Image (L.Max_Gens) else ""));
+                 then " maxgens=" & Image (L.Max_Gens) else "") &
+                (if L.Block_Size /= 0
+                 then " blocksize=" & Image (L.Block_Size) else "") &
+                (if L.Allocation /= 0
+                 then " allocated=" & Image (L.Allocation) else "") &
+                (if L.Dir_Blocks /= 0
+                 then " dirblocks=" & Image (L.Dir_Blocks) else "") &
+                (if L.Waste /= 0 then " wasted=" & Image (L.Waste) else "") &
+                (if L.Policy = At_Once then " reuse=atonce" else ""));
       Put_Line (File,
         "# member|version|modification|created|changed|initial|current|" &
         "modified|userid|recfm|lrecl|codepage|codepage-origin|numbering");

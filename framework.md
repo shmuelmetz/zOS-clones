@@ -305,6 +305,43 @@ member's octets for the ISPF kinds, the WYLBUR kind for WYLBUR's. In every
 case the number comes **out** of the text, so renumbering cannot change
 what a line says.
 
+#### Member operations, and the space they use
+
+**Requirement** (Shmuel, 25 December 2026, with his ruling of the 28th): the
+library handles members added, deleted and replaced, and the space reuse that
+follows. Line operations are the editors' workspace's (4.2).
+
+**Design** (Claude, 28 December 2026). The space is simulated, not only the
+directory. A partitioned data set is written in blocks into an allocation that
+does not grow, and deleting a member gives the entry back but not the space:
+only a compress reclaims it. ISPF and Wylbur users meet that as "out of space"
+in the middle of a save and as the compress that cures it, so a simulation
+that always had room would never exercise the code the real thing does. A
+library may instead be told to reclaim at once, as a PDSE does -- `reuse` is
+`compress` or `atonce`.
+
+| What | Where it comes from |
+|---|---|
+| Block size, allocation, directory blocks, reuse policy | recorded, in the entry file's header |
+| Used blocks | derived, from the sizes of the members' files |
+| Wasted blocks | recorded: a member that is gone leaves nothing to count |
+| Free blocks | allocation less used less wasted |
+
+A directory block holds 256 octets; an entry costs twelve, and thirty more
+where the member carries ISPF statistics -- so a library of members with
+statistics holds fewer of them in the same directory, which is the arithmetic
+users meet.
+
+Space is simulated only where the library states both a block size and an
+allocation. A library that states neither is unlimited, and the counts answer
+0, meaning "not modelled" rather than "none".
+
+Both checks -- directory and data -- happen before anything is written, so a
+refusal leaves the library as it was, and the member's file is written through
+a temporary renamed over it. The refusal names what would make room: so many
+blocks needed, so many free, so many wasted, and whether a compress would be
+enough. "Out of space" alone tells a user nothing they can act on.
+
 Where a sequence number sits is recorded, never inferred, because nothing
 in the octets can tell: the same file read unsequenced has the field as
 data, and that is not an error but a different reading. A member records
