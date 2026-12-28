@@ -20,7 +20,7 @@ Filed` (the abstract class for a format held in one file) and `Libraries.Tar`.
 | `libraries-aws.ads` | an AWS tape image | Inherited from what was dumped |
 | `libraries-zip.ads` | zip | By_Extension, the entry comment |
 | `libraries-sevenzip.ads` | 7z | None |
-| `libraries-compressed.ads` | gz, bz2, xz, Z | Inherited from the archive inside |
+| `libraries-compressed.ads` | gz, bz2, xz, Z | Inherited from the archive inside; for a single member, By_Extension in gz (its header has extra subfields), None in the others |
 
 What each format keeps, and the mapping it keeps it in, is
 [../FORMATS.md](../FORMATS.md). These specifications carry no mapping of their

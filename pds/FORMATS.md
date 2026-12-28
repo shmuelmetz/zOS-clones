@@ -38,7 +38,9 @@ current and modified line counts, and the userid.
 | tar | one file, a header and the octets per member | **None** as tar writes it; **By_Extension** with a pax header | record format and length, code page |
 | zip | one file, compressed entries | **None** as zip writes it; **By_Extension** with a field of ours | record format and length, code page |
 | 7z | one file, compressed entries in a solid block | **None** | statistics, record format and length, code page, numbering |
-| gz, bz2, xz, Z | one compressed stream | **Inherited** from what is inside | what the inner format loses |
+| gz of an archive (`.tar.gz`, an unload) | one compressed stream | **Inherited** from the archive inside | what the inner format loses |
+| gz of one member (`PARSER.gz`) | one compressed stream | **By_Extension**: a gz extra subfield (section 5.1) | record format and length, code page, unless the keywords carry them |
+| bz2, xz, Z | one compressed stream | **Inherited**, or **None** for a single member | what the inner format loses; these three have no header field of their own |
 | ar | one file, members with a short header | **None** | as 7z, and the names are short |
 
 Two notes on the table. A **directory** is two cases, not one: this project's
@@ -62,9 +64,9 @@ and each format says only where that text sits:
 | `ZOSCLONES.modification` | decimal | modification number |
 | `ZOSCLONES.created` | `YYYY-MM-DD` | created date |
 | `ZOSCLONES.changed` | `YYYY-MM-DDThh:mm:ss` | changed date and time, one keyword for both |
-| `ZOSCLONES.lines.initial` | decimal | initial line count |
-| `ZOSCLONES.lines.current` | decimal | current line count |
-| `ZOSCLONES.lines.modified` | decimal | modified line count |
+| `ZOSCLONES.lines.initial` | decimal, no halfword limit | initial line count |
+| `ZOSCLONES.lines.current` | decimal, no halfword limit | current line count |
+| `ZOSCLONES.lines.modified` | decimal, no halfword limit | modified line count |
 | `ZOSCLONES.userid` | up to 8 characters | userid |
 | `ZOSCLONES.recfm` | `F`, `V`, `U` | record format: not a statistic, but lost with them |
 | `ZOSCLONES.lrecl` | decimal | record length |
@@ -109,11 +111,19 @@ format travels between machines:
 | 4 | modified line count |
 | 8 | userid, left justified, blank filled |
 
-Four octets to a line count, not two, because a member of this format may hold
-more lines than the original's halfword allowed, and a count that cannot be
-stored is a count that will be wrong. The flags octet is what keeps "not
-recorded" distinct from zero, which `Members.Statistics` already distinguishes
-in the program. **[proposed]**
+Four octets to a line count, not two. **The original's halfword is not
+preserved anywhere except in the mainframe formats** (Shmuel, 28 December
+2026: "no need to preserve the tiny user HW coun of real PDS, except for
+mainframe formats, e.g., iebcopy, xmit"). The halfword was the original's
+limit, not a property of a line count, and a count that cannot be stored is a
+count that will be wrong; so this format, the entry file PDSDIR and the
+keyword vocabulary of section 3 all hold a count as wide as the program's own
+`Members.Count`, and only IEBCOPY and XMIT -- whose business is to be read by
+the original -- keep the narrow field, because there the layout is not ours to
+widen.
+
+The flags octet is what keeps "not recorded" distinct from zero, which
+`Members.Statistics` already distinguishes in the program. **[proposed]**
 
 ### 4.2 IEBCOPY unload, and XMIT
 
@@ -148,13 +158,55 @@ XMIT wraps an unload in control records, so its mapping is 4.2 and nothing
 more: what remains to be written is the unwrapping, not another statistics
 layout.
 
-## 5. Inherited
+## 5. Inherited, and the compressed stream
 
 A tape image holds blocks of whatever was dumped to it; a compressed stream
 holds one archive of another format. Neither records a statistic of its own
 and neither loses one: the answer is whatever is inside. A holder of this kind
 reports `Inherited` and, asked for the mapping, gives the mapping of the
-format it found inside.
+format it found inside. `MYLIB.tar.gz` therefore keeps exactly what the tar
+keeps, and an unload that was compressed keeps its own directory entries
+whole.
+
+### 5.1 gz is not only a wrapper
+
+`Inherited` is the whole answer for bz2, xz and Z, which carry nothing but the
+compressed octets and a little framing. It is **not** the whole answer for gz,
+and the first draft of this document was wrong to say so.
+
+A gzip stream has a header with optional fields of its own: the original file
+name, a comment, and extra subfields, each with a two-octet id, which is a
+place made for exactly this -- data belonging to whoever wrote the stream.
+So:
+
+- **`PARSER.gz`**, a single member compressed, is a container of exactly one
+  member, and that member's **name comes from the header's original-name
+  field** where there is one, rather than from the file name with the suffix
+  struck off. A file renamed in transit therefore still gives the member its
+  own name.
+- **The statistics go in an extra subfield**, in the keyword vocabulary of
+  section 3, under an id of this project's own. **[proposed]**
+- **Not in the comment field**, although a comment is the obvious place: the
+  comment is defined as Latin-1 text, so a value this project may hold --
+  a userid in Hebrew, a code page name outside Latin-1 -- could not go in it
+  faithfully, and writing it mangled would be a silent loss of the kind this
+  project does not commit. An extra subfield carries octets and is safe for
+  UTF-8.
+- **The stream's modification time is the file's, not the ISPF changed
+  date**, and the two are not conflated: the keyword is read for the
+  statistic, the gz time for nothing, as with zip.
+- Where a gz holds an archive rather than one member, all of this is beside
+  the point and the answer is `Inherited`.
+
+The field names, the flag bits that say which optional fields are present, and
+the subfield layout are **to be verified against RFC 1952** before code is
+written; this section is marked unverified until then, by the same rule as
+section 4.2.
+
+Whatever is inside, there is no reading one member out of the middle of a
+compressed stream: it is decompressed from its start, so listing a compressed
+archive costs the whole file. The class says so rather than letting a caller
+find out by waiting.
 
 ## 6. What a program does with the answer
 
@@ -179,6 +231,8 @@ format it found inside.
   since a format may keep some fields and derive others.
 - Whether writing the pax header should be optional, since it makes an archive
   that an old tar lists with an extra entry per member.
+- Which two-octet id the gz extra subfield should use, and whether to look for
+  a convention before choosing one (section 5.1).
 
 ## 8. Who decided what
 

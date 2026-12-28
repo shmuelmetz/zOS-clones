@@ -8,17 +8,31 @@
 --  not the gz. This class is therefore a wrapper: it decompresses, decides
 --  what it has, and hands the work to the class for that format.
 --
---  STATISTICS: Inherited, always. The wrapper records none and loses none:
---  a .tar.gz carries exactly what the tar carries, and a .iebcopy.gz carries
---  the unload's own entries. The three statistics functions answer for the
---  inner library.
+--  STATISTICS: Inherited where the stream holds an archive. A .tar.gz carries
+--  exactly what the tar carries and a compressed unload carries the unload's
+--  own entries, so the three statistics functions answer for the inner
+--  library and this wrapper adds and loses nothing.
 --
 --  WHAT A COMPRESSED STREAM THAT IS NOT AN ARCHIVE IS. PARSER.gz is one
---  member, compressed: a container of exactly one, named by the file name
---  without its suffix, as a plain file is (libraries.ads, "a plain file: a
---  container of exactly one member"). That is a library in the same thin
---  sense, and it reports None, since there is nowhere in the stream for a
---  statistic.
+--  member, compressed: a container of exactly one (libraries.ads, "a plain
+--  file: a container of exactly one member"). For gz that member is
+--  By_Extension and not None, which the first draft of this specification had
+--  wrong: a gzip header has optional fields of its own -- the original file
+--  name, a comment, and extra subfields each under a two-octet id, which is a
+--  place made for data belonging to whoever wrote the stream. So the member
+--  takes its name from the original-name field where there is one, rather
+--  than from the file name with its suffix struck off, and the statistics go
+--  in an extra subfield in the vocabulary of pds/FORMATS.md 3. Not in the
+--  comment, which is Latin-1 text and could not hold a userid in Hebrew or a
+--  code page name outside Latin-1 without mangling it. The stream's
+--  modification time is the file's and not the ISPF changed date, and the two
+--  are not conflated.
+--
+--  bz2, xz and Z have no such header field, so for them a single member is
+--  None and an archive is Inherited, with nothing in between.
+--
+--  The gz header fields are to be verified against RFC 1952 before any of
+--  this is written (pds/FORMATS.md 5.1).
 --
 --  THE COST, STATED. There is no reading one member out of the middle:
 --  the stream is decompressed from its start, so a listing of a compressed
@@ -54,6 +68,11 @@ package Libraries.Compressed is
    --  What was found inside: "tar", "iebcopy", "member" for a single
    --  compressed file, "unknown" where nothing matched.
    function Inner_Kind (A : Handle) return String;
+
+   --  The name the gz header carries for what was compressed, empty where the
+   --  header has none or the method is not gz. A single member is named by
+   --  this in preference to the file name.
+   function Original_Name (A : Handle) return String;
 
    --  The library inside, for a caller that wants to ask it directly rather
    --  than through this wrapper. Null where Inner_Kind is "unknown".
