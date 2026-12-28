@@ -209,10 +209,29 @@ Kept apart by kind, as framework.md section 8 asks.
 
 ### Requirement questions (his)
 
-1. How close must the output be: the same structure, line breaks or page breaks?
+None are open.
 
 **Answered, 27 December 2026.**
 
+- *Fidelity* -- **"I don't see 100% visual fidelity as an absolute
+  requirement"** (Shmuel). So the obligation is to the document, not to the
+  page: a source that formatted on SCRIPT/VS formats here, its structure,
+  sectioning, numbering, tables, references and emphasis intact, and its
+  text in the same order with the same content. Identical line breaks, page
+  breaks, hyphenation and justification are not promised, and no test asserts
+  them. What a test may assert is that the same source yields the same
+  structure, that nothing is dropped, and that output is stable from run to
+  run, so a difference is a change in the program rather than noise.
+
+  Where fidelity would cost correctness, correctness wins: a line broken
+  differently is acceptable, text silently discarded to make a line fit is
+  not. Where the original's behavior is genuinely wanted at the page level --
+  a document whose pagination is part of its meaning, such as a manual with an
+  index built by page -- that is handled as its own requirement when it comes
+  up, not by promising the whole formatter is byte-exact. This also sets what
+  the renderer interface of section 4 must carry: enough of the original's
+  page model to place things sensibly, not enough to reproduce a 3800's
+  output line for line.
 - *ISCII is the ISO ASCII* (Shmuel) -- ISO 646 and its national variants, not
   the Indian script standard I had guessed at. So "no need for 7-bit ASCII or
   ISCII" means the processor need not support 7-bit character sets at all,

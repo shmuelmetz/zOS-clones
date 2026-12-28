@@ -253,6 +253,39 @@ file, in the project's own format, so that a user can read and repair it, and
 it is rewritten whole rather than updated in place: a directory that is
 half-written is a library nobody can open.
 
+**Where the statistics live is ours to decide** (Shmuel, 27 December 2026:
+"how to store member statistics is a design decision"), and the decision is
+the entry file above, for reasons of portability rather than taste: it works
+on every platform in 5.1 alike, it survives a library copied with the
+platform's own tools as long as the whole directory goes, a user can read and
+repair it, and it needs nothing of the file system beyond ordinary files --
+which matters where there are no symlinks and, on FAT32, no attributes worth
+the name.
+
+**Extended attributes, which he raised in the same breath** ("whether to
+exploit extended attributes where they're supported"): worth exploiting, but
+not as the store. Three platforms offer them in three shapes -- OS/2 and
+ArcaOS have real extended attributes on JFS and HPFS, Linux and the BSDs have
+`user.*` extended attributes, Windows has alternate data streams on NTFS --
+and all three are lost by the ordinary ways a file travels: FAT32 keeps none
+of them, most archive formats drop them, and a file sent through mail or a
+web form arrives bare. A store that vanishes when a member is e-mailed is not
+a store.
+
+So they are used for the one thing the entry file cannot do: **a member
+carried on its own**, away from its library, where the entry file does not
+travel with it. On a platform that has them, the package also writes a
+member's statistics, record format and code page into that member's own
+extended attributes, and reads them when a loose file is brought into a
+library -- which turns "a file copied in has no statistics" into "a file
+copied in keeps what it knew". The entry file stays authoritative where the
+two disagree, because it is the one a user can see and fix, and the
+disagreement is reported rather than resolved silently. Which platforms get
+this, and in what order, follows 5.1; a platform without extended attributes
+loses nothing it has today. The access itself belongs behind the
+operating-system layer, like every other platform difference, so no caller
+knows which of the three shapes it is talking to.
+
 **What a directory entry carries, per member:**
 
 | Field | From | Notes |
