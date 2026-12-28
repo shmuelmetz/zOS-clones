@@ -197,9 +197,6 @@ begin
          declare
             L : constant Libraries.Library := Libraries.Open (Path);
          begin
-            Put_Line ("attributes      " &
-                      (if Libraries.Attributes_Available (L)
-                       then "available" else "unavailable"));
             Show (L, Ada.Command_Line.Argument (3));
          end;
 

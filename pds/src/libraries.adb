@@ -347,14 +347,12 @@ package body Libraries is
             End_Search (Search);
          end;
 
-         --  Finally, what each member says about itself. Asked once per
-         --  library: support is a property of the file system.
-         L.Has_Attributes := File_Attributes.Supported (Path);
-         if L.Has_Attributes then
-            for I in 1 .. L.Used loop
-               Read_Code_Page_Attribute (L, I);
-            end loop;
-         end if;
+         --  Finally, what each member says about itself. No test for
+         --  support first: a member with no attribute and a file system that
+         --  can hold none answer alike, so the read is the test.
+         for I in 1 .. L.Used loop
+            Read_Code_Page_Attribute (L, I);
+         end loop;
 
          L.Dirty := False;
       end return;
@@ -450,9 +448,6 @@ package body Libraries is
    end Member_Path;
 
    function Modified (L : Library) return Boolean is (L.Dirty);
-
-   function Attributes_Available (L : Library) return Boolean is
-     (L.Has_Attributes);
 
    --------------------------------------------------------------------
    --  Change and save

@@ -96,11 +96,6 @@ package Libraries is
    function Has_Member (L : Library; Name : String) return Boolean;
    function Attributes (L : Library; Name : String) return Member_Attributes;
 
-   --  Does the file system this library sits on carry extended attributes?
-   --  Asked once, when the library is opened, because it is a property of the
-   --  file system and not of the platform.
-   function Attributes_Available (L : Library) return Boolean;
-
    --  The spelling the library holds for a member found caselessly: what the
    --  user gave when the member was created, which is what every report
    --  shows.
@@ -140,7 +135,6 @@ private
       Members        : Member_Array_Access;
       Used           : Natural := 0;
       Dirty          : Boolean := False;
-      Has_Attributes : Boolean := False;
    end record;
 
 end Libraries;

@@ -111,10 +111,8 @@ call SysFileDelete entry
    keeps the code page it knew (framework.md 4.1). Extended attributes are a
    property of the file system, so the program is asked whether this one has
    them, and the tests that need them are skipped with a message if not. */
-show = run(exe, '--show' quoted(lib) 'ALPHA')
-if field(show, 'attributes') == 'available' then do
-    call writeFile lib || sep || 'DELTA', 'fourth'
-    call writeFile lib || sep || 'DELTA:'attrName(), '1047'
+call writeFile lib || sep || 'DELTA', 'fourth'
+if attributeWritten(lib || sep || 'DELTA', '1047') then do
     show = run(exe, '--show' quoted(lib) 'DELTA')
     call check 'a loose member keeps its code page', field(show, 'codepage'), '1047'
     call check 'and says the attribute is where it came from', field(show, 'codepage-origin'), 'attribute'
@@ -123,7 +121,8 @@ if field(show, 'attributes') == 'available' then do
     /* The entry file and the attribute disagreeing: the entry file wins and
        the disagreement is reported, never resolved silently. */
     call run exe, '--set' quoted(lib) 'DELTA codepage=037'
-    call writeFile lib || sep || 'DELTA:'attrName(), '1047'
+    if \ attributeWritten(lib || sep || 'DELTA', '1047') then
+        say 'skip: the attribute could not be rewritten'
     show = run(exe, '--show' quoted(lib) 'DELTA')
     call check 'the entry file wins over the attribute', field(show, 'codepage'), '037'
     call check 'and the disagreement is reported', field(show, 'codepage-conflict'), 'yes'
@@ -137,9 +136,25 @@ return 0
 
 /* ------------------------------------------------------------------ */
 
-/* The attribute name the program uses, spelled as this platform wants it. */
-attrName: procedure
-    return 'zosclones.codepage'
+/* Write a member's code page attribute, and say whether it took. The test
+   does its own writing, because the program under test only reads: a file
+   system that carries no attributes makes this return .false and the tests
+   that need one are skipped. */
+attributeWritten: procedure
+    use strict arg path, value
+    name = path':zosclones.codepage'       /* an NTFS alternate data stream */
+    signal on any name noAttribute
+    s = .Stream~new(name)
+    if s~open('write replace') \== 'READY:' then return .false
+    s~charout(value)
+    s~close
+    r = .Stream~new(name)
+    if r~open('read') \== 'READY:' then return .false
+    back = r~charin(1, value~length)
+    r~close
+    return back == value
+noAttribute:
+    return .false
 
 quoted: procedure
     return '"' || arg(1) || '"'

@@ -4,7 +4,8 @@
 --  Extended attributes here live in the "user." namespace, which is the one
 --  an unprivileged program may write. They are carried by ext2, ext3, ext4,
 --  XFS, Btrfs, JFS, ZFS, F2FS and others, and not by vfat, exfat or ntfs3
---  mounted for interchange -- so Supported probes rather than assumes.
+--  mounted for interchange. A read of an absent attribute and a read on a
+--  file system that has none both answer "", which is all any caller needs.
 --
 --  The calls are reached through a thin C layer, c_xattr.c, because the
 --  names and argument lists differ between Linux (setxattr with a flags
@@ -15,14 +16,10 @@
 
 with Interfaces.C;
 with Interfaces.C.Strings;
-with Ada.Directories;
 with Ada.Characters.Handling;
 with Ada.Strings.Fixed;
-with Ada.Text_IO;
 
 package body File_Attributes is
-
-   use type Ada.Directories.File_Kind;
 
    use Interfaces.C;
 
@@ -82,40 +79,5 @@ package body File_Attributes is
       Written := Result = 0;
    end Write;
 
-   function Supported (Path : String) return Boolean is
-      use Ada.Text_IO;
-      Directory : constant String :=
-        (if Ada.Directories.Exists (Path)
-           and then Ada.Directories.Kind (Path) = Ada.Directories.Directory
-         then Path
-         else Ada.Directories.Containing_Directory (Path));
-      Probe : constant String :=
-        Ada.Directories.Compose (Directory, "PDSDIR.probe");
-      File  : File_Type;
-      Ok    : Boolean := False;
-   begin
-      Create (File, Out_File, Probe);
-      Put_Line (File, "probe");
-      Close (File);
-
-      Write (Probe, Code_Page_Attribute, "PROBE", Ok);
-      if Ok then
-         Ok := Read (Probe, Code_Page_Attribute) = "PROBE";
-      end if;
-
-      if Ada.Directories.Exists (Probe) then
-         Ada.Directories.Delete_File (Probe);
-      end if;
-      return Ok;
-   exception
-      when others =>
-         if Is_Open (File) then
-            Close (File);
-         end if;
-         if Ada.Directories.Exists (Probe) then
-            Ada.Directories.Delete_File (Probe);
-         end if;
-         return False;
-   end Supported;
 
 end File_Attributes;

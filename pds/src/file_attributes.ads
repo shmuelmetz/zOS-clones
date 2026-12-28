@@ -1,10 +1,14 @@
 --  File_Attributes -- the operating-system layer for extended attributes.
 --
---  Support is a property of the file system, not of the platform
---  (framework.md 4.1, after Shmuel, 27 December 2026): one Linux system
---  carries them on ext4 or XFS and not on a vfat stick, so Supported asks the
---  file system a library is on, at run time, and the answer is remembered per
---  library rather than decided when the program was built.
+--  Support is a property of the file system, not of the platform: one Linux
+--  system carries them on ext4 or XFS and not on a vfat stick. There is no
+--  Supported function and no probe, because there is nothing to ask: an
+--  attribute that is not there and a file system that cannot hold one have
+--  the same consequence for every caller -- nothing to use -- so Read simply
+--  returns the empty string for both (Shmuel, 27 December 2026: "why the
+--  dummy write? extract the EA; not present and not defined have the same
+--  consequence"). Write says whether it got through, which is the only place
+--  the difference shows.
 --
 --  The attribute this package reads and writes is a member's own copy of what
 --  the directory entry file holds, for the case the entry file cannot cover:
@@ -27,10 +31,6 @@ package File_Attributes is
    --  worth reporting rather than a member without the attribute.
    Attribute_Error : exception;
 
-   --  Does the file system holding this path carry extended attributes?
-   --  Asked once per library: the answer is a property of the mount, not of
-   --  the file.
-   function Supported (Path : String) return Boolean;
 
    --  The value of an attribute, or the empty string when the file does not
    --  carry it. A file system without extended attributes answers "".
