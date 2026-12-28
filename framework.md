@@ -338,7 +338,17 @@ unit of transfer and not the file system's unit of allocation. A file
 occupies whole clusters, the cluster is what the file system hands out, and
 it is the one unit every volume has: a tmpfs, a procfs or an overlay has no
 device to ask for a sector and allocates all the same. So the space words
-here are clusters. The device's sector is read and reported beside them, as
+here are clusters.
+
+**The unit belongs to the library, not to the medium** (Shmuel, 28 December
+2026: "The allocation unit is the cluster size when the library was created;
+it does not change if you copy it to another device"). It is the cluster of
+the volume the library was created on, recorded in the entry file's header,
+and it travels with the library: copy it to a stick that allocates in 32 KiB
+and its members still cost what they cost where it was made, so its reported
+space does not change under it. The volume underfoot is read all the same
+and named where it allocates otherwise, since a user wondering about a
+number should see both. The device's sector is read and reported beside them, as
 information, and is "none" where there is no device. A real allocation is in
 tracks and cylinders above both, and a caller that cares converts: this
 simulation will not pretend to a geometry no file system has. The directory
@@ -347,7 +357,7 @@ directory really is allocated in 256-octet blocks.
 
 | What | Where it comes from |
 |---|---|
-| Cluster size | read, from the file system |
+| Cluster size (the allocation unit) | recorded, in the entry file's header, from the volume the library was created on |
 | Device sector | read, from the device, and none where there is no device |
 | Allocation (in clusters), directory blocks, reuse policy | recorded, in the entry file's header |
 | Used clusters | derived, from the sizes of the members' files, generations included |

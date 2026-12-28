@@ -824,6 +824,17 @@ begin
               (Ada.Strings.Fixed.Trim (Natural'Image (N), Ada.Strings.Both));
 
             --  The device's own sector, or that there is none to ask.
+            --  The volume underfoot, named only when it differs from the
+            --  library's own unit.
+            function Volume_Note (L : Libraries.PDS.Handle) return String is
+              (if Libraries.PDS.Volume_Cluster_Octets (L) = 0
+                 or else Libraries.PDS.Volume_Cluster_Octets (L) =
+                         Libraries.PDS.Cluster_Octets (L)
+               then ""
+               else " (this volume allocates in " &
+                    Count (Libraries.PDS.Volume_Cluster_Octets (L)) &
+                    "; the library keeps the unit it was created with)");
+
             function Device (L : Libraries.PDS.Handle) return String is
               (if Libraries.PDS.Sector_Octets (L) = 0
                then "none: no device behind this file system"
@@ -831,9 +842,15 @@ begin
          begin
             --  The device's sector is information: it is reported where the
             --  device answered and as "none" where there is no device, and
-            --  nothing is counted in it. The counts are clusters, the file
-            --  system's allocation unit, which is the only unit every volume
-            --  has (Shmuel, 28 December 2026: "Count in clusters").
+            --  nothing is counted in it. The counts are clusters, the
+            --  library's own allocation unit -- the cluster of the volume it
+            --  was created on, which it carries with it (Shmuel, 28 December
+            --  2026: "Count in clusters", and "The allocation unit is the
+            --  cluster size when the library was created; it does not change
+            --  if you copy it to another device"). Where the volume it is on
+            --  now allocates otherwise, that is said too: the library is not
+            --  wrong, but a user wondering why a member costs what it does
+            --  should see both numbers.
             if Libraries.PDS.Cluster_Octets (L) = 0 then
                Put_Line ("space           not modelled: the file system did" &
                          " not say how it allocates");
@@ -847,17 +864,20 @@ begin
                          " allocated=<clusters>");
                Put_Line ("device-sector   " & Device (L));
                Put_Line ("cluster-octets  " &
-                         Count (Libraries.PDS.Cluster_Octets (L)));
+                         Count (Libraries.PDS.Cluster_Octets (L)) &
+                         Volume_Note (L));
             elsif Libraries.PDS.Allocated_Clusters (L) = 0 then
                Put_Line ("space           not modelled: the library states" &
                          " no allocation");
                Put_Line ("device-sector   " & Device (L));
                Put_Line ("cluster-octets  " &
-                         Count (Libraries.PDS.Cluster_Octets (L)));
+                         Count (Libraries.PDS.Cluster_Octets (L)) &
+                         Volume_Note (L));
             else
                Put_Line ("device-sector   " & Device (L));
                Put_Line ("cluster-octets  " &
-                         Count (Libraries.PDS.Cluster_Octets (L)));
+                         Count (Libraries.PDS.Cluster_Octets (L)) &
+                         Volume_Note (L));
                Put_Line ("allocated       " &
                          Count (Libraries.PDS.Allocated_Clusters (L)));
                Put_Line ("used            " &

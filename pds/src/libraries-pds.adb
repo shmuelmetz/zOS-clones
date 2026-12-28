@@ -292,6 +292,16 @@ package body Libraries.PDS is
                   L.Max_Gens := Natural'Value (Item (Eq + 1 .. Item'Last));
                elsif Item (Item'First .. Eq - 1) = "allocated" then
                   L.Allocation := Natural'Value (Item (Eq + 1 .. Item'Last));
+               elsif Item (Item'First .. Eq - 1) = "cluster" then
+                  --  The library's own allocation unit: the cluster of the
+                  --  volume it was created on, recorded here so that it
+                  --  travels with the library. Copy the library to a volume
+                  --  that allocates in 16 KiB and its members still cost
+                  --  what they cost where it was made (Shmuel, 28 December
+                  --  2026: "The allocation unit is the cluster size when the
+                  --  library was created; it does not change if you copy it
+                  --  to another device").
+                  L.Cluster_Size := Natural'Value (Item (Eq + 1 .. Item'Last));
                elsif Item (Item'First .. Eq - 1) = "dirblocks" then
                   L.Dir_Blocks := Natural'Value (Item (Eq + 1 .. Item'Last));
                elsif Item (Item'First .. Eq - 1) = "wasted" then
@@ -313,21 +323,23 @@ package body Libraries.PDS is
                elsif Item (Item'First .. Eq - 1) = "sectorsize"
                  or else Item (Item'First .. Eq - 1) = "blocksize"
                then
-                  --  Headers written by earlier versions of this package
-                  --  stated the unit. It is the volume's: read, not stated,
-                  --  and reinterpreting the stated number would charge
-                  --  members by a size no device has.
+                  --  Not the same word as cluster=. A sector is the
+                  --  device's and a block is a record-blocking unit:
+                  --  neither is what a library is charged in, and a number
+                  --  stated in either would charge members by arithmetic
+                  --  nothing performs. The library's own unit is cluster=.
                   Complain (Path, Line_No,
                             "the header states " &
                             Item (Item'First .. Eq - 1) &
-                            ", which is the volume's and not the library's:" &
-                            " the sector and cluster are read from the file" &
-                            " system, which here reports" &
-                            Natural'Image (L.Device_Sector) &
-                            " octets to the sector and" &
-                            Natural'Image (L.Cluster_Size) &
-                            " to the cluster. Take the word out of the" &
-                            " header; allocated= is still the library's");
+                            ", which is nobody's allocation unit: a sector" &
+                            " is what the device reads and writes (" &
+                            Image (L.Device_Sector) & " octets here)" &
+                            " and a block is a record-blocking unit. What a" &
+                            " library is charged in is its cluster, which" &
+                            " it records as cluster=" &
+                            Image (L.Volume_Cluster) & " when it is" &
+                            " created and keeps thereafter. Take the word" &
+                            " out of the header");
                else
                   Complain (Path, Line_No,
                             "the header names """ &
@@ -518,10 +530,16 @@ package body Libraries.PDS is
    --  Open
    --------------------------------------------------------------------
 
-   --  The volume's own units, read and not stated by anybody. A volume that
-   --  cannot be asked leaves both 0, which reads as "space not modelled" --
-   --  the same answer as a library with no allocation, and for the same
-   --  reason: there is nothing to measure against.
+   --  What the volume this library sits on says today. Both are read, never
+   --  stated by anybody, and a volume that cannot be asked leaves them 0.
+   --
+   --  The library's own allocation unit is NOT this: it is the cluster of
+   --  the volume the library was created on, recorded in its header and
+   --  carried with it (Shmuel, 28 December 2026: "The allocation unit is the
+   --  cluster size when the library was created; it does not change if you
+   --  copy it to another device"). The figures below are what the library is
+   --  sitting on now, which is worth reporting beside its own unit and is
+   --  what a library that has yet to record one takes.
    --
    --  The reading is a statement and not the initialization of a constant,
    --  because an exception raised while a declaration is elaborated
@@ -532,11 +550,11 @@ package body Libraries.PDS is
    begin
       Volume := Volume_Geometry.Of_Path (L.Path);
       L.Device_Sector  := Volume.Sector_Octets;
-      L.Cluster_Size := Volume.Cluster_Octets;
+      L.Volume_Cluster := Volume.Cluster_Octets;
    exception
       when Volume_Geometry.Unknown =>
          L.Device_Sector  := 0;
-         L.Cluster_Size := 0;
+         L.Volume_Cluster := 0;
    end Read_Volume_Units;
 
    function Open (Path : String) return Handle is
@@ -555,6 +573,15 @@ package body Libraries.PDS is
          Read_Volume_Units (L);
 
          Read_Entry_File (L);
+
+         --  A library created before the unit was recorded, or one being
+         --  created now, takes the unit of the volume it is on: that volume
+         --  is where it was created. From here on the number travels with
+         --  the library, and moving it to a volume that allocates otherwise
+         --  does not recharge its members.
+         if L.Cluster_Size = 0 then
+            L.Cluster_Size := L.Volume_Cluster;
+         end if;
 
          declare
             Search : Search_Type;
@@ -772,6 +799,9 @@ package body Libraries.PDS is
    function Sector_Octets (L : Handle) return Natural is (L.Device_Sector);
 
    function Cluster_Octets (L : Handle) return Natural is (L.Cluster_Size);
+
+   function Volume_Cluster_Octets (L : Handle) return Natural is
+     (L.Volume_Cluster);
 
    function Allocated_Clusters (L : Handle) return Natural is (L.Allocation);
 
@@ -1257,6 +1287,8 @@ package body Libraries.PDS is
                 (if L.Max_Gens /= 0
                  then " maxgens=" & Image (L.Max_Gens) else "") &
 
+                (if L.Cluster_Size /= 0
+                 then " cluster=" & Image (L.Cluster_Size) else "") &
                 (if L.Allocation /= 0
                  then " allocated=" & Image (L.Allocation) else "") &
                 (if L.Dir_Blocks /= 0

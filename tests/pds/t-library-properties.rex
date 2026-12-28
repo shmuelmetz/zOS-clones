@@ -96,10 +96,10 @@ call writeFile old || sep || 'PDSDIR', 'PDSDIR 1 blocksize=512 allocated=10' || 
 refused = run(exe, '--space' quoted(old))
 call check 'a header that states the unit is refused', ,
     refused~caselessPos('blocksize') > 0, .true
-call check 'the message says whose the unit is', ,
-    refused~caselessPos("the volume's") > 0, .true
-call check 'and what to do instead', ,
-    refused~caselessPos('allocated=') > 0, .true
+call check 'the message says what a sector is', ,
+    refused~caselessPos('what the device reads and writes') > 0, .true
+call check 'and names the unit a library is charged in', ,
+    refused~caselessPos('cluster=') > 0, .true
 
 /* A diagnostic arrives whole, however long. An Ada exception message holds
    200 characters here and drops the rest without a word, which cut the tail
@@ -110,7 +110,46 @@ call check 'and what to do instead', ,
 call check 'a diagnostic longer than 200 characters is not cut', ,
     refused~strip~length > 200, .true
 call check 'and its last clause is there', ,
-    refused~caselessPos("is still the library's") > 0, .true
+    refused~caselessPos('take the word out of the header') > 0, .true
+
+/* The unit travels with the library: it is the cluster of the volume it was
+   created on, recorded in the header, and copying the library to a volume
+   that allocates otherwise does not recharge its members (Shmuel, 28
+   December 2026: "The allocation unit is the cluster size when the library
+   was created; it does not change if you copy it to another device"). */
+space = run(exe, '--space' quoted(lib))
+own = field(space, 'cluster-octets')~word(1)
+/* Closed before anything writes the library again: an open read handle on
+   PDSDIR stops the rewrite that --set does, and the member statistics then
+   quietly fail to appear. */
+headerFile = .stream~new(lib || sep || 'PDSDIR')
+header = headerFile~arrayIn()[1]
+headerFile~close
+call check 'the library records the unit it was created with', ,
+    header~caselessPos('cluster=' || own) > 0, .true
+moved = work || sep || 'MOVED'
+call SysMkDir moved
+call SysFileTree lib || sep || '*', 'copied.', 'FO'
+do i = 1 to copied.0
+    call SysFileCopy copied.i, moved || sep || filespec('Name', copied.i)
+end
+/* What a copy to a volume with larger clusters leaves behind: the same
+   files, the same header, the unit the library was created with. */
+hdrFile = .stream~new(moved || sep || 'PDSDIR')
+headerLines = hdrFile~arrayIn()
+hdrFile~close
+headerLines[1] = headerLines[1]~changeStr('cluster=' || own, 'cluster=' || (4 * own))
+hdrFile~open('write replace')
+do line over headerLines
+    hdrFile~lineout(line)
+end
+hdrFile~close
+space = run(exe, '--space' quoted(moved))
+call check 'a library keeps its own unit on another volume', ,
+    field(space, 'cluster-octets')~word(1), 4 * own
+call check 'and the report names the volume it is on now', ,
+    field(space, 'cluster-octets')~caselessPos('this volume allocates in' own) > 0, ,
+    .true
 
 out = run(exe, '--set-library' quoted(lib) 'trackspercyl=15')
 call check 'a library property this version does not know is refused', ,

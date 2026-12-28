@@ -110,10 +110,17 @@ Six differences a user may meet:
    than obeyed: a stated unit would charge members by arithmetic no device
    performs. Libraries written before 28 December 2026 carry the word and are
    refused until it is taken out; `allocated=` is unaffected.
-3. **The same library reports different numbers on different volumes.** Move
-   it from a 4 KiB-cluster NTFS volume to a FAT32 stick with 32 KiB clusters
-   and every member costs more. That is what the file system does to any
-   directory of files, and the simulation does not hide it.
+3. **The unit is fixed when the library is created, and travels with it**
+   (Shmuel, 28 December 2026: "The allocation unit is the cluster size when
+   the library was created; it does not change if you copy it to another
+   device"). The cluster of the volume it was made on is recorded in its
+   header as `cluster=`, and copying the library to a FAT32 stick with 32
+   KiB clusters leaves its members costing what they cost where it was made:
+   the accounting is the library's, not the medium's. `--space` names the
+   volume underfoot when that volume allocates otherwise, so a user can see
+   both numbers. A library made before the unit was recorded takes the
+   cluster of the volume it is on and records it the next time it is
+   written.
 4. **On a volume with no device, the space is still modelled; the sector is
    reported as none.** The sector reported is the device's -- the octets it
    reads and writes, which on an Advanced Format drive is not the sector the

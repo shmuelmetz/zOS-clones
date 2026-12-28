@@ -133,6 +133,11 @@ package Libraries.PDS is
    function Sector_Octets (L : Handle) return Natural;
    function Cluster_Octets (L : Handle) return Natural;
 
+   --  What the volume the library sits on allocates in today, which is the
+   --  library's own unit only while it has not been moved. 0 where the
+   --  volume could not be asked.
+   function Volume_Cluster_Octets (L : Handle) return Natural;
+
    --  Sectors allocated to the data, 0 where the library states none, which
    --  means "unlimited here" rather than "no room". A real allocation on the
    --  original is in tracks and cylinders above the sector, and a caller that
@@ -289,8 +294,12 @@ private
       --  The space (see "Space, and the members that use it" above).
       Device_Sector : Natural := 0;  --  the device's, read, and 0 where
                                      --  there is no device to ask
-      Cluster_Size  : Natural := 0;  --  the file system's allocation unit,
-                                     --  read, and what the counts are in
+      Cluster_Size  : Natural := 0;  --  THIS LIBRARY'S allocation unit:
+                                     --  the cluster of the volume it was
+                                     --  created on, recorded in the header
+                                     --  and carried with it
+      Volume_Cluster : Natural := 0; --  what the volume it is on today
+                                     --  allocates in, read, for reporting
       Allocation    : Natural := 0;  --  clusters, stated by the library
       Dir_Blocks    : Natural := 0;
       Waste         : Natural := 0;  --  recorded: deletion leaves no trace
