@@ -57,6 +57,73 @@ package body Libraries.PDS is
       L.Entries := Bigger;
    end Reserve;
 
+   --  A file's octets as they are. One copy of this: a member's content and
+   --  a generation's are the same question asked of different files.
+   function Whole_File (Path : String) return String is
+      File : Ada.Streams.Stream_IO.File_Type;
+   begin
+      Ada.Streams.Stream_IO.Open
+        (File, Ada.Streams.Stream_IO.In_File, Path);
+      declare
+         use Ada.Streams;
+         Length : constant Stream_IO.Count := Stream_IO.Size (File);
+         Buffer : Stream_Element_Array (1 .. Stream_Element_Offset (Length));
+         Last   : Stream_Element_Offset;
+         Text   : String (1 .. Natural (Length));
+      begin
+         Stream_IO.Read (File, Buffer, Last);
+         Stream_IO.Close (File);
+         for I in 1 .. Natural (Last) loop
+            Text (I) := Character'Val (Buffer (Stream_Element_Offset (I)));
+         end loop;
+         return Text (1 .. Natural (Last));
+      end;
+   exception
+      when others =>
+         if Ada.Streams.Stream_IO.Is_Open (File) then
+            Ada.Streams.Stream_IO.Close (File);
+         end if;
+         raise;
+   end Whole_File;
+
+   --  Is this the name of a generation file rather than of a member? The
+   --  test is on the shape alone: ".G" and two digits at the end. Open needs
+   --  it before it reads the directory, so it is declared here.
+   --  The file a member of this name would be in. Member_Path answers only
+   --  for a member the library has; adding one needs the path first.
+   function Member_File_Path (L : Handle; Name : String) return String is
+     (Ada.Directories.Compose (L.Path, Name));
+
+   function Generation_File (L : Handle; Name : String; Back : Positive)
+      return String
+   is
+      Number : constant String :=
+        Ada.Strings.Fixed.Trim (Positive'Image (Back), Ada.Strings.Both);
+   begin
+      return Member_File_Path
+        (L, Name & ".G" & (if Back < 10 then "0" else "") & Number);
+   end Generation_File;
+
+   --  How many the library's definition says to keep, the current copy
+   --  included. 0 and 1 both mean "the current copy only".
+   function Generations_Kept (L : Handle) return Natural is
+     (if L.Max_Gens < 1 then 1 else L.Max_Gens);
+
+   function Is_Generation_Name (Name : String) return Boolean is
+   begin
+      if Name'Length < 4 then
+         return False;
+      end if;
+      declare
+         Tail : constant String := Name (Name'Last - 3 .. Name'Last);
+      begin
+         return Tail (Tail'First) = '.'
+           and then Tail (Tail'First + 1) = 'G'
+           and then Tail (Tail'First + 2) in '0' .. '9'
+           and then Tail (Tail'First + 3) in '0' .. '9';
+      end;
+   end Is_Generation_Name;
+
    function Find (L : Handle; Name : String) return Natural is
    begin
       for I in 1 .. L.Used loop
@@ -222,9 +289,9 @@ package body Libraries.PDS is
                      Value : constant String := Item (Eq + 1 .. Item'Last);
                   begin
                      if Value = "compress" then
-                        L.Policy := After_Compress;
+                        L.Policy := Emulate_Compress;
                      elsif Value = "atonce" then
-                        L.Policy := At_Once;
+                        L.Policy := Reuse_At_Once;
                      else
                         Complain (Path, Line_No,
                                   "reuse is compress or atonce, not """ &
@@ -451,6 +518,7 @@ package body Libraries.PDS is
                   if not Same_Name (Name, Directory_Entry_Name)
                     and then not Same_Name
                                    (Name, Directory_Entry_Name & ".new")
+                    and then not Is_Generation_Name (Name)
                   then
                      declare
                         Known : Member_Attributes := None;
@@ -529,32 +597,7 @@ package body Libraries.PDS is
    overriding function Cannot_Represent (L : Handle) return String is ("");
 
    overriding function Content (L : Handle; Name : String) return String is
-      Path : constant String := Member_Path (L, Name);
-      File : Ada.Streams.Stream_IO.File_Type;
-   begin
-      Ada.Streams.Stream_IO.Open
-        (File, Ada.Streams.Stream_IO.In_File, Path);
-      declare
-         use Ada.Streams;
-         Length : constant Stream_IO.Count := Stream_IO.Size (File);
-         Buffer : Stream_Element_Array (1 .. Stream_Element_Offset (Length));
-         Last   : Stream_Element_Offset;
-         Text   : String (1 .. Natural (Length));
-      begin
-         Stream_IO.Read (File, Buffer, Last);
-         Stream_IO.Close (File);
-         for I in 1 .. Natural (Last) loop
-            Text (I) := Character'Val (Buffer (Stream_Element_Offset (I)));
-         end loop;
-         return Text (1 .. Natural (Last));
-      end;
-   exception
-      when others =>
-         if Ada.Streams.Stream_IO.Is_Open (File) then
-            Ada.Streams.Stream_IO.Close (File);
-         end if;
-         raise;
-   end Content;
+     (Whole_File (Member_Path (L, Name)));
 
    overriding function Member_Name (L : Handle; Index : Positive)
       return String is
@@ -662,11 +705,6 @@ package body Libraries.PDS is
    Entry_Octets           : constant := 12;
    Statistics_Octets      : constant := 30;
 
-   --  The file a member of this name would be in. Member_Path answers only
-   --  for a member the library has; adding one needs the path first.
-   function Member_File_Path (L : Handle; Name : String) return String is
-     (Ada.Directories.Compose (L.Path, Name));
-
    --  The one wording for "no such member", so the three operations below
    --  cannot drift apart from Member_Path's.
    procedure Not_There (L : Handle; Name : String) is
@@ -732,11 +770,27 @@ package body Libraries.PDS is
       for I in 1 .. L.Used loop
          if L.Entries (I).On_Disk then
             Total := Total + Blocks_For (L, L.Entries (I).Attr.Octet_Length);
+            --  A generation is a copy, and a copy occupies the library it
+            --  is kept in: counting only the current copies would promise
+            --  room that is not there.
+            for Back in 1 .. Generations_Kept (L) - 1 loop
+               declare
+                  File : constant String :=
+                    Generation_File (L, L.Entries (I).Name.all, Back);
+               begin
+                  exit when not Ada.Directories.Exists (File);
+                  Total := Total + Blocks_For
+                    (L, Natural (Ada.Directories.Size (File)));
+               end;
+            end loop;
          end if;
       end loop;
       return Total;
    end Used_Blocks;
 
+   --  Under the structure this is always 0: a freed block goes straight
+   --  back to the free list. It is not 0 only while the original's behavior
+   --  is being emulated.
    function Wasted_Blocks (L : Handle) return Natural is
      (if Space_Modelled (L) then L.Waste else 0);
 
@@ -771,6 +825,9 @@ package body Libraries.PDS is
       if not Space_Modelled (L) or else Needed <= Free_Blocks (L) then
          return;
       end if;
+      --  Only a library emulating the original can be short of room while
+      --  holding blocks it has already freed, so only there can a compress
+      --  be the answer; under the free list there is nothing to compact.
       Ada.Exceptions.Raise_Exception
         (Out_Of_Space'Identity,
          "writing member " & Name & " needs" & Natural'Image (Needed) &
@@ -843,6 +900,140 @@ package body Libraries.PDS is
          raise;
    end Write_Member_File;
 
+   ------------------------------------------------------------------
+   --  Generations
+   ------------------------------------------------------------------
+   --
+   --  A generation lives in a file beside the member, named for it: ALPHA's
+   --  first generation is ALPHA.G01. The suffix is not a member name
+   --  (member_names.ads admits no dot), which is what makes it safe: no
+   --  member can ever collide with a generation file, and Open knows the
+   --  pattern and passes over it rather than refusing it.
+
+   function Generation_Count (L : Handle; Name : String) return Natural is
+      Found : Natural := 0;
+   begin
+      if Find (L, Name) = 0 then
+         Not_There (L, Name);
+      end if;
+      --  Counted, not recorded: the files are the fact, and a count in the
+      --  entry file could disagree with them.
+      for Back in 1 .. Generations_Kept (L) - 1 loop
+         if Ada.Directories.Exists
+              (Generation_File (L, Canonical_Name (L, Name), Back))
+         then
+            Found := Found + 1;
+         else
+            exit;   --  they are kept without gaps
+         end if;
+      end loop;
+      return Found;
+   end Generation_Count;
+
+   procedure No_Generation (L : Handle; Name : String; Back : Positive) is
+   begin
+      Ada.Exceptions.Raise_Exception
+        (No_Such_Generation'Identity,
+         "member " & Name & " of " & L.Path & " has" &
+         Natural'Image (Generation_Count (L, Name)) &
+         " generations kept, of" & Natural'Image (Generations_Kept (L) - 1) &
+         " the library's definition allows; generation" &
+         Positive'Image (Back) & " is not one of them");
+   end No_Generation;
+
+   function Generation_Content (L : Handle; Name : String; Back : Positive)
+      return String
+   is
+   begin
+      if Back > Generation_Count (L, Name) then
+         No_Generation (L, Name, Back);
+      end if;
+      return Whole_File
+        (Generation_File (L, Canonical_Name (L, Name), Back));
+   end Generation_Content;
+
+   --  Move the generations down one, rolling off what falls past the number
+   --  kept, and put the current copy into generation 1. Called with the
+   --  current copy still on disk, before the new one is written.
+   procedure Push_Generation (L : Handle; Name : String) is
+      Keep   : constant Natural := Generations_Kept (L);
+      Member : constant String := Canonical_Name (L, Name);
+   begin
+      if Keep <= 1 then
+         return;   --  the library's definition keeps only the current copy
+      end if;
+
+      --  From the oldest down, so nothing is overwritten before it moves.
+      for Back in reverse 1 .. Keep - 1 loop
+         declare
+            This : constant String := Generation_File (L, Member, Back);
+         begin
+            if Ada.Directories.Exists (This) then
+               if Back = Keep - 1 then
+                  Ada.Directories.Delete_File (This);   --  rolled off
+               else
+                  declare
+                     Next : constant String :=
+                       Generation_File (L, Member, Back + 1);
+                  begin
+                     if Ada.Directories.Exists (Next) then
+                        Ada.Directories.Delete_File (Next);
+                     end if;
+                     Ada.Directories.Rename (This, Next);
+                  end;
+               end if;
+            end if;
+         end;
+      end loop;
+
+      declare
+         Current : constant String := Member_File_Path (L, Member);
+         First   : constant String := Generation_File (L, Member, 1);
+      begin
+         if Ada.Directories.Exists (Current) then
+            if Ada.Directories.Exists (First) then
+               Ada.Directories.Delete_File (First);
+            end if;
+            Ada.Directories.Copy_File (Current, First);
+         end if;
+      end;
+   end Push_Generation;
+
+   --  Delete every generation of a member: its history goes with it.
+   procedure Drop_Generations (L : Handle; Name : String) is
+      Member : constant String := Canonical_Name (L, Name);
+   begin
+      for Back in 1 .. Generations_Kept (L) - 1 loop
+         declare
+            This : constant String := Generation_File (L, Member, Back);
+         begin
+            if Ada.Directories.Exists (This) then
+               Ada.Directories.Delete_File (This);
+            end if;
+         end;
+      end loop;
+   end Drop_Generations;
+
+   procedure Recover_Generation
+     (L : in out Handle; Name : String; Back : Positive)
+   is
+      Wanted : constant Natural := Generation_Count (L, Name);
+   begin
+      if Back > Wanted then
+         No_Generation (L, Name, Back);
+      end if;
+      declare
+         Text : constant String := Generation_Content (L, Name, Back);
+         A    : Members.Member_Attributes := Attributes (L, Name);
+      begin
+         --  Through Replace_Member, so that the space and the generations
+         --  are accounted for exactly as any other replacement is: what is
+         --  current now becomes generation 1.
+         A.Octet_Length := Text'Length;
+         Replace_Member (L, Name, Text, A);
+      end;
+   end Recover_Generation;
+
    procedure Add_Member
      (L       : in out Handle;
       Name    : String;
@@ -892,11 +1083,11 @@ package body Libraries.PDS is
 
       declare
          Would_Free : constant Natural :=
-           (if L.Policy = At_Once then Freed else 0);
+           (if L.Policy = Reuse_At_Once then Freed else 0);
          Needed     : constant Natural := Blocks_For (L, Content'Length);
       begin
-         --  Under At_Once the old space is available to the new copy; under
-         --  After_Compress it is not, and that is the whole difference.
+         --  Under Reuse_At_Once the old space is available to the new copy; under
+         --  Emulate_Compress it is not, and that is the whole difference.
          if Space_Modelled (L)
            and then Needed > Free_Blocks (L) + Would_Free
          then
@@ -904,8 +1095,12 @@ package body Libraries.PDS is
          end if;
       end;
 
+      --  The copy that is current becomes generation 1 before the new one
+      --  is written, since afterwards there is nothing to keep.
+      Push_Generation (L, Name);
+
       Write_Member_File (Member_File_Path (L, Name), Content);
-      if L.Policy = After_Compress then
+      if L.Policy = Emulate_Compress then
          L.Waste := L.Waste + Freed;
       end if;
       L.Entries (At_Index).Attr := Attr;
@@ -926,10 +1121,11 @@ package body Libraries.PDS is
          Freed : constant Natural :=
            Blocks_For (L, L.Entries (At_Index).Attr.Octet_Length);
       begin
+         Drop_Generations (L, Name);
          if Ada.Directories.Exists (Path) then
             Ada.Directories.Delete_File (Path);
          end if;
-         if L.Policy = After_Compress then
+         if L.Policy = Emulate_Compress then
             L.Waste := L.Waste + Freed;
          end if;
       end;
@@ -986,7 +1182,8 @@ package body Libraries.PDS is
                 (if L.Dir_Blocks /= 0
                  then " dirblocks=" & Image (L.Dir_Blocks) else "") &
                 (if L.Waste /= 0 then " wasted=" & Image (L.Waste) else "") &
-                (if L.Policy = At_Once then " reuse=atonce" else ""));
+                (if L.Policy = Emulate_Compress
+                 then " reuse=compress" else ""));
       Put_Line (File,
         "# member|version|modification|created|changed|initial|current|" &
         "modified|userid|recfm|lrecl|codepage|codepage-origin|numbering");

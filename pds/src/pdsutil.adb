@@ -153,6 +153,12 @@ procedure Pdsutil is
       Put_Line (Standard_Error,
                 "  pdsutil --compress <library>");
       Put_Line (Standard_Error,
+                "  pdsutil --generations <library> <member>");
+      Put_Line (Standard_Error,
+                "  pdsutil --generation <library> <member> <n>");
+      Put_Line (Standard_Error,
+                "  pdsutil --recover <library> <member> <n>");
+      Put_Line (Standard_Error,
                 "  pdsutil --concat <library> <library> ...");
       Put_Line (Standard_Error,
                 "  pdsutil --lines <stream> [--seq[=first:last] | --wylbur]");
@@ -382,7 +388,7 @@ begin
                   Put_Line
                     ("library-maxgens " &
                      (if Libraries.PDS.Maximum_Generations (L) = 0
-                      then "unset"
+                      then "unset: the current copy only"
                       else Ada.Strings.Fixed.Trim
                              (Natural'Image
                                 (Libraries.PDS.Maximum_Generations (L)),
@@ -602,6 +608,63 @@ begin
             end loop;
          end;
 
+      elsif Command = "--generations" then
+         --  How many generations of this member are kept, and how many the
+         --  library's definition allows.
+         if Ada.Command_Line.Argument_Count < 3 then
+            Usage;
+            return;
+         end if;
+         declare
+            L      : constant Libraries.PDS.Handle :=
+              Libraries.PDS.Open (Path);
+            Member : constant String := Ada.Command_Line.Argument (3);
+         begin
+            Put_Line ("kept           " &
+                      Ada.Strings.Fixed.Trim
+                        (Natural'Image
+                           (Libraries.PDS.Generation_Count (L, Member)),
+                         Ada.Strings.Both));
+            Put_Line ("library-keeps  " &
+                      Ada.Strings.Fixed.Trim
+                        (Natural'Image
+                           (Libraries.PDS.Maximum_Generations (L)),
+                         Ada.Strings.Both));
+         end;
+
+      elsif Command = "--generation" then
+         --  What a generation holds: the copy that was current that many
+         --  replacements ago.
+         if Ada.Command_Line.Argument_Count < 4 then
+            Usage;
+            return;
+         end if;
+         declare
+            L      : constant Libraries.PDS.Handle :=
+              Libraries.PDS.Open (Path);
+            Member : constant String := Ada.Command_Line.Argument (3);
+            Back   : constant Positive :=
+              Positive'Value (Ada.Command_Line.Argument (4));
+         begin
+            Put (Libraries.PDS.Generation_Content (L, Member, Back));
+         end;
+
+      elsif Command = "--recover" then
+         --  Make a generation current again, as ISPF's recovery does.
+         if Ada.Command_Line.Argument_Count < 4 then
+            Usage;
+            return;
+         end if;
+         declare
+            L      : Libraries.PDS.Handle := Libraries.PDS.Open (Path);
+            Member : constant String := Ada.Command_Line.Argument (3);
+            Back   : constant Positive :=
+              Positive'Value (Ada.Command_Line.Argument (4));
+         begin
+            Libraries.PDS.Recover_Generation (L, Member, Back);
+            Libraries.PDS.Save (L);
+         end;
+
       elsif Command = "--space" then
          --  Where the space has gone, and what a compress would recover.
          declare
@@ -627,9 +690,9 @@ begin
                          Count (Libraries.PDS.Free_Blocks (L)));
                Put_Line ("reuse           " &
                          (case Libraries.PDS.Reuse (L) is
-                             when Libraries.PDS.After_Compress =>
-                                "after a compress",
-                             when Libraries.PDS.At_Once => "at once"));
+                             when Libraries.PDS.Emulate_Compress =>
+                                "after a compress (emulating the original)",
+                             when Libraries.PDS.Reuse_At_Once => "at once, from the free list"));
             end if;
             Put_Line ("dirblocks       " &
                       Count (Libraries.PDS.Directory_Blocks (L)));
@@ -729,10 +792,10 @@ begin
                      elsif Field = "reuse" then
                         if Value = "compress" then
                            Libraries.PDS.Set_Reuse
-                             (L, Libraries.PDS.After_Compress);
+                             (L, Libraries.PDS.Emulate_Compress);
                         elsif Value = "atonce" then
                            Libraries.PDS.Set_Reuse
-                             (L, Libraries.PDS.At_Once);
+                             (L, Libraries.PDS.Reuse_At_Once);
                         else
                            raise Constraint_Error
                              with "reuse is compress or atonce, not " & Value;

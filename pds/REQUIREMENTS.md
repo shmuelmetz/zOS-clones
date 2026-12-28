@@ -35,13 +35,13 @@ beside the default record length.
 |---|---|---|
 | Member names: any Unicode alphanumeric, `#`, `$`, `@`, `_` | done | `Member_Names` |
 | Library carries default record length | done | `Libraries.PDS`, the entry file's header |
-| Library carries generations | recorded; rotation on write still to come | `Libraries.PDS`, header and member entry |
+| Library carries generations | done: the number is part of the library definition, with rotation on write and recovery | `Libraries.PDS.Generation_Count`, `Generation_Content`, `Recover_Generation` |
 | Library carries statistics | done | the entry file, per member (`Members.Statistics`) |
 | Member carries record length | done | `Members.Member_Attributes.Length` |
 | Member may have 8-character sequence number | done, with nothing assumed | `Numbering`, `Members.Numbering_Kind` |
 | Data structure for deleting, inserting, replacing **lines** | not here: the editors' shared workspace holds it (framework.md 4.2) | -- |
 | Deleting, inserting, replacing **members** | done | `Libraries.PDS.Add_Member`, `Replace_Member`, `Delete_Member` |
-| Space management and reuse | done | `Libraries.PDS`: blocks, waste, `Compress`; framework.md 4.1 |
+| Space management and reuse | done: a free list, reused at once; the original's compress kept only as an emulation | `Libraries.PDS`; framework.md 4.1 |
 | Use case: ISPF | numbering, statistics, record format and length done | `Numbering`, `Libraries.PDS` |
 | Use case: Wylbur | the edit format is read, numbers and all | `Sources.Wylbur` |
 

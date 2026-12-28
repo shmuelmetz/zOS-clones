@@ -7,9 +7,12 @@
    for added/deleted/replaced members". Line operations are the workspace's;
    these, the member-level ones, are the library's.
 
-   The behavior under test is a partitioned data set's: deleting a member
-   gives the entry back but not the space, and only a compress reclaims it. A
-   library may instead be told to reclaim at once, as a PDSE does.
+   And his ruling of the same day on the structure: "compress is a sign that
+   you designed the wrong data structure". So the default here is a free list
+   -- a freed block goes back at once and is handed to the next member that
+   needs it -- and the original's behavior, where only a compress reclaims
+   what a deletion freed, is a mode asked for by name (reuse=compress) for
+   fidelity. Both are tested: the structure, and the emulation.
 
    Written with LLM assistance from Claude (Opus 5), 28 December 2026.
 
@@ -57,21 +60,23 @@ out = run(exe, '--add' quoted(lib) 'ALPHA' quoted(small))
 call check 'adding a member that is there is refused', ,
     out~caselessPos('already holds') > 0, .true
 
-/* Deleting gives the entry back but not the space: that is the whole point
-   of a compress, and of this simulation. */
+/* Deleting gives the space straight back: the structure keeps a free list,
+   so nothing has to be compacted and nobody has to run a utility to recover
+   space that was never anybody else's. */
 call run exe, '--delete' quoted(lib) 'ALPHA'
 space = run(exe, '--space' quoted(lib))
 call check 'a deleted member leaves the library', field(space, 'members'), '0'
 call check 'its space is not used any more', field(space, 'used'), '0'
-call check 'but it is wasted, not free', field(space, 'wasted'), '1'
-call check 'so the free space is unchanged', field(space, 'free'), '3'
+call check 'and nothing is wasted', field(space, 'wasted'), '0'
+call check 'the whole allocation is free again', field(space, 'free'), '4'
+call check 'and the library says how it reuses space', ,
+    field(space, 'reuse')~caselessPos('free list') > 0, .true
 
-/* A compress reclaims it, as IEBCOPY copying a library to itself does. */
+/* A compress has nothing to do, and says so rather than complaining: under
+   the free list there is never waste to reclaim. */
 out = run(exe, '--compress' quoted(lib))
-call check 'a compress reclaims the waste', out~caselessPos('reclaimed 1') > 0, .true
-space = run(exe, '--space' quoted(lib))
-call check 'and then nothing is wasted', field(space, 'wasted'), '0'
-call check 'and the whole allocation is free', field(space, 'free'), '4'
+call check 'a compress on this structure reclaims nothing', ,
+    out~caselessPos('reclaimed 0') > 0, .true
 
 /* Out of space says what would make room, which is what a user acts on. */
 call run exe, '--add' quoted(lib) 'BIG' quoted(big)       /* 3 of 4 blocks */
@@ -83,15 +88,30 @@ call check 'and the refusal says what is free', ,
 call check 'the library is left as it was', ,
     run(exe, '--list' quoted(lib))~pos('ALSOBIG') = 0, .true
 
-/* With waste to reclaim, the refusal says a compress would make room. */
+/* Deleting makes room at once: no compress, no utility, no advice. */
 call run exe, '--delete' quoted(lib) 'BIG'
-call run exe, '--add' quoted(lib) 'SMALL' quoted(small)
-out = run(exe, '--add' quoted(lib) 'ALSOBIG' quoted(big))
-call check 'a refusal names the compress that would help', ,
-    out~caselessPos('a compress would make room') > 0, .true
+call run exe, '--add' quoted(lib) 'ALSOBIG' quoted(big)
+call check 'the freed blocks are handed to the next member', ,
+    run(exe, '--list' quoted(lib))~pos('ALSOBIG') > 0, .true
 
-/* Replacing a member: the old space is left behind under a partitioned
-   data set's rules, and is reused at once under a PDSE's. */
+/* The emulation, asked for by name: there the space goes as it does on the
+   original, and a compress is what brings it back. */
+emul = work || sep || 'EMUL'
+call SysMkDir emul
+call run exe, '--set-library' quoted(emul) ,
+    'blocksize=100 allocated=4 dirblocks=1 reuse=compress'
+call run exe, '--add' quoted(emul) 'GONE' quoted(small)
+call run exe, '--delete' quoted(emul) 'GONE'
+space = run(exe, '--space' quoted(emul))
+call check 'emulating the original, a deletion wastes the space', ,
+    field(space, 'wasted'), '1'
+call check 'and the free space does not grow', field(space, 'free'), '3'
+out = run(exe, '--compress' quoted(emul))
+call check 'and there a compress reclaims it', ,
+    out~caselessPos('reclaimed 1') > 0, .true
+
+/* Replacing a member: the old space comes back at once under the structure,
+   and is left behind only where the original is being emulated. */
 call cleanUp work
 call SysMkDir work
 call SysMkDir lib
@@ -102,15 +122,13 @@ call run exe, '--add' quoted(lib) 'MEM' quoted(small)
 call run exe, '--replace' quoted(lib) 'MEM' quoted(big)
 space = run(exe, '--space' quoted(lib))
 call check 'a replaced member takes its new space', field(space, 'used'), '3'
-call check 'and leaves its old space behind', field(space, 'wasted'), '1'
+call check 'and its old space is not left behind', field(space, 'wasted'), '0'
 call check 'the content is the new content', ,
     field(run(exe, '--show' quoted(lib) 'MEM'), 'octets'), '251'
 
-call run exe, '--set-library' quoted(lib) 'reuse=atonce'
 call run exe, '--replace' quoted(lib) 'MEM' quoted(small)
 space = run(exe, '--space' quoted(lib))
-call check 'a library that reuses at once wastes nothing new', ,
-    field(space, 'wasted'), '1'              /* the one from before stands */
+call check 'replacing again wastes nothing either', field(space, 'wasted'), '0'
 call check 'and the new copy is all that is used', field(space, 'used'), '1'
 
 /* A directory block holds 256 octets; an entry costs 12, and 30 more where

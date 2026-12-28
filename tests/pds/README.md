@@ -79,3 +79,12 @@ library as it was; a member replaced leaves its old space behind under a
 partitioned data set's rules and reuses it at once under a PDSE's; the
 directory is counted in octets; and a library that states no block size and
 allocation has no space simulated and refuses nothing.
+
+`t-generations.rex` drives the number of generations as part of the library's
+definition: a library whose definition says nothing keeps the current copy
+alone; told to keep three, it keeps two behind the current one for every
+member, the oldest rolling off past that; a generation past the definition is
+refused with the count; recovery makes a generation current and puts what was
+current into generation 1; a generation file is neither a member nor a bad
+name; deleting a member takes its generations with it; and a generation, being
+a copy, is counted in the library's used space.

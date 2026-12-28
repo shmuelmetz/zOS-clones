@@ -71,7 +71,7 @@ out = run(exe, '--list' quoted(lib))
 call check 'a library with nothing recorded has no default length', ,
     field(out, 'library-lrecl'), 'unset'
 call check 'and keeps no stated number of generations', ,
-    field(out, 'library-maxgens'), 'unset'
+    field(out, 'library-maxgens'), 'unset: the current copy only'
 
 call run exe, '--set-library' quoted(lib) 'lrecl=80 maxgens=3'
 out = run(exe, '--list' quoted(lib))

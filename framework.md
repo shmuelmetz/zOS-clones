@@ -311,21 +311,56 @@ what a line says.
 library handles members added, deleted and replaced, and the space reuse that
 follows. Line operations are the editors' workspace's (4.2).
 
-**Design** (Claude, 28 December 2026). The space is simulated, not only the
-directory. A partitioned data set is written in blocks into an allocation that
-does not grow, and deleting a member gives the entry back but not the space:
-only a compress reclaims it. ISPF and Wylbur users meet that as "out of space"
-in the middle of a save and as the compress that cures it, so a simulation
-that always had room would never exercise the code the real thing does. A
-library may instead be told to reclaim at once, as a PDSE does -- `reuse` is
-`compress` or `atonce`.
+**The structure** (Shmuel, 28 December 2026: "compress is a sign that you
+designed the wrong data structure"). It is, and this one does not need one.
+A freed block goes back to the library's free list and is handed to the next
+member that needs it, so nothing is ever compacted and no user is told to run
+a utility to recover space that was never anybody else's. That is the default
+and the only structure here.
+
+The original's behavior is kept as an emulation, asked for by name
+(`reuse=compress`), for a test or a user measuring a real data set against
+this one: there a deletion wastes the space until a compress reclaims it, as
+it does on the real thing. Nothing in the implementation depends on that mode,
+and nothing new should be written that needs it.
+
+**The simulation** (Claude, 28 December 2026). The space is simulated, not
+only the directory: a block size, an allocation and a directory size, so that
+"out of space" and "directory full" can happen here as they do there -- ISPF
+and Wylbur users meet both, and code that can never meet them is code that was
+never tested.
 
 | What | Where it comes from |
 |---|---|
 | Block size, allocation, directory blocks, reuse policy | recorded, in the entry file's header |
-| Used blocks | derived, from the sizes of the members' files |
-| Wasted blocks | recorded: a member that is gone leaves nothing to count |
+| Used blocks | derived, from the sizes of the members' files, generations included |
+| Wasted blocks | 0 under the structure; recorded, while the original is being emulated, because a member that is gone leaves nothing to count |
 | Free blocks | allocation less used less wasted |
+
+#### Generations
+
+**Requirement** (Shmuel, 28 December 2026): "part of a library definition is
+how many generations to keep". The number is the library's, not a member's and
+not a caller's: a library told to keep three keeps three of every member, and
+a library whose definition says nothing keeps the current copy alone -- not
+some number nobody chose.
+
+Replacing a member puts the copy that was current into generation 1, moves
+what was there down, and rolls off whatever falls past the number kept.
+Deleting a member deletes its generations with it: they are the member's
+history, not the library's. Recovery makes a generation current again, and
+what was current becomes generation 1, as ISPF's recovery does.
+
+A generation lives in a file beside the member, named for it -- ALPHA.G01 --
+and that suffix is not a member name (member_names.ads admits no dot), which
+is what makes it safe: no member can collide with a generation file. Opening
+a library passes over those files rather than refusing them.
+
+A generation is a copy, so it occupies the library it is kept in and is
+counted in the used blocks. A library that counted only current copies would
+promise room that is not there.
+
+#### The directory
 
 A directory block holds 256 octets; an entry costs twelve, and thirty more
 where the member carries ISPF statistics -- so a library of members with

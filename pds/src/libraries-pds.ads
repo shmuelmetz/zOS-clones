@@ -47,10 +47,17 @@ package Libraries.PDS is
    procedure Set_Default_Length (L : in out Handle; Length : Natural);
 
    --  How many generations of a member the library keeps, the current one
-   --  included: 1 keeps only the current one, 0 means nothing is recorded.
-   --  Rotation on write is not written yet; what is here is the recording,
-   --  so that a library carrying generations is not read as one that does
-   --  not (pds/REQUIREMENTS.md).
+   --  included (Shmuel, 28 December 2026: "part of a library definition is
+   --  how many generations to keep"). 1 keeps only the current one, and so
+   --  does 0, which means the library's definition says nothing: a library
+   --  that was never told to keep generations keeps none, rather than
+   --  keeping some number nobody chose.
+   --
+   --  Replacing a member in a library that keeps more than one puts the
+   --  copy that was current into generation 1, moves what was there down,
+   --  and rolls off whatever falls past the number kept. Deleting a member
+   --  deletes its generations with it: they are the member's history, not
+   --  the library's.
    function Maximum_Generations (L : Handle) return Natural;
    procedure Set_Maximum_Generations (L : in out Handle; Kept : Natural);
 
@@ -87,9 +94,22 @@ package Libraries.PDS is
    --  nothing to count (pds/REQUIREMENTS.md, "What is not magic").
 
    --  How a library treats the space of a member deleted or replaced.
+   --
+   --  Shmuel, 28 December 2026: "compress is a sign that you designed the
+   --  wrong data structure". He is right, and the default has changed: this
+   --  library's own structure keeps the freed blocks in a free list and
+   --  hands them to the next member that needs them, so nothing has to be
+   --  compacted and no user has to be told to run a utility to get back
+   --  space that was never anybody else's.
+   --
+   --  Emulate_Compress remains, and is not the structure: it is a mode for
+   --  reproducing the original's arithmetic, so that a test, or a user
+   --  measuring a real data set against this one, can watch the space go
+   --  and come back as it does there. Nothing in the implementation depends
+   --  on it, and nothing new should be written that needs it.
    type Reuse_Policy is
-     (After_Compress,   --  a partitioned data set: a compress reclaims it
-      At_Once);         --  as a PDSE does: free the moment it is freed
+     (Reuse_At_Once,       --  the structure: a free list, reused at once
+      Emulate_Compress);   --  the original's behavior, for fidelity only
 
    --  Octets in a block, 0 where the library states none.
    function Block_Octets (L : Handle) return Natural;
@@ -145,6 +165,24 @@ package Libraries.PDS is
    --  Delete a member: the entry goes and the file goes. The space follows
    --  the library's policy. Raises Not_Found.
    procedure Delete_Member (L : in out Handle; Name : String);
+
+   --  A member's generations: how many are kept beside the current copy,
+   --  and what one of them holds. Generation 1 is the copy that was current
+   --  before the last replacement, 2 the one before that. The current copy
+   --  is Content, as always, and is not a generation.
+   function Generation_Count (L : Handle; Name : String) return Natural;
+   function Generation_Content (L : Handle; Name : String; Back : Positive)
+      return String;
+
+   --  Make a generation current again, as ISPF's recovery does: what is
+   --  current goes to generation 1 and the chosen generation comes back.
+   --  Raises No_Such_Generation where that generation is not kept.
+   procedure Recover_Generation
+     (L : in out Handle; Name : String; Back : Positive);
+
+   --  Raised by Generation_Content and Recover_Generation. Text: the member,
+   --  which generation was asked for and how many it keeps.
+   No_Such_Generation : exception;
 
    --  Reclaim the waste, as IEBCOPY's COPY to itself does. Answers the
    --  blocks reclaimed. On a library that reclaims at once there is never
@@ -220,7 +258,7 @@ private
       Allocation  : Natural := 0;
       Dir_Blocks  : Natural := 0;
       Waste       : Natural := 0;   --  recorded: deletion leaves no trace
-      Policy      : Reuse_Policy := After_Compress;
+      Policy      : Reuse_Policy := Reuse_At_Once;
    end record;
 
 end Libraries.PDS;
