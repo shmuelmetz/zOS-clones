@@ -294,10 +294,11 @@ extended attributes, and reads them when a loose file is brought into a
 library -- which turns "a file copied in has no statistics" into "a file
 copied in keeps what it knew". The entry file stays authoritative where the
 two disagree, because it is the one a user can see and fix, and the
-disagreement is reported rather than resolved silently. Which platforms get
-this, and in what order, follows 5.1; a file system without extended
-attributes loses nothing a library on it has today. The access itself belongs behind the
-operating-system layer, like every other platform difference, so no caller
+disagreement is reported rather than resolved silently. Which platforms are
+taught to read and write them, and in what order, follows 5.1; a file system
+without them loses nothing a library on it has today. The access itself
+belongs behind the operating-system layer, which is also where the run-time
+test for support lives, so no caller
 knows which of the three shapes it is talking to.
 
 **What a directory entry carries, per member:**
