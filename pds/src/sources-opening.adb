@@ -1,0 +1,106 @@
+--  Sources.Opening -- body. See sources-opening.ads.
+
+with Members;
+with Numbering;
+with Sources.Member;
+with Sources.Sequenced;
+with Sources.Wylbur;
+
+package body Sources.Opening is
+
+   use all type Members.Numbering_Kind;
+
+   --  One library, one member, and the numbering the member records.
+   function Open_Held
+     (Held : not null Libraries.Library_Access;
+      Name : String;
+      Cobol_Field : Boolean := False) return Source_Access
+   is
+      Held_Name : constant String := Held.Canonical_Name (Name);
+      Attr      : constant Members.Member_Attributes :=
+        Held.Attributes (Held_Name);
+   begin
+      case Attr.Numbers is
+         when Unnumbered =>
+            --  Nothing recorded: the member itself.
+            return null;
+
+         when Members.Wylbur =>
+            return new Sources.Wylbur.Handle'
+              (Sources.Wylbur.Open_Member
+                 (Held_Name, Held.Content (Held_Name), Attr, Held.Kind));
+
+         when ISPF_Standard | ISPF_Cobol | ISPF_Both =>
+            declare
+               --  Which field is THE number: the standard one, unless the
+               --  caller asked for the COBOL field of a member that has
+               --  both.
+               Which : constant Members.Numbering_Kind :=
+                 (if Cobol_Field then ISPF_Cobol else Attr.Numbers);
+               Where : constant Numbering.Field :=
+                 Numbering.Field_Of (Which, Attr.Format, Attr.Length);
+            begin
+               return new Sources.Sequenced.Handle'
+                 (Sources.Sequenced.Open_Member
+                    (Held_Name, Held.Content (Held_Name), Attr, Held.Kind,
+                     Sources.Sequenced.Column (Where.First),
+                     Sources.Sequenced.Column (Where.Last)));
+            end;
+      end case;
+   end Open_Held;
+
+   function Open
+     (From : not null Concatenations.Chain_Access; Name : String)
+      return Source_Access
+   is
+      --  The chain says which part answers; what the member carries is then
+      --  that part's business.
+      Held  : constant Libraries.Library_Access :=
+        Concatenations.Holding_Library (From.all, Name);
+      Ready : constant Source_Access := Open_Held (Held, Name);
+   begin
+      if Ready /= null then
+         return Ready;
+      end if;
+      return new Sources.Member.Handle'(Sources.Member.Open (From, Name));
+   end Open;
+
+   function Open
+     (From : not null Libraries.Library_Access; Name : String)
+      return Source_Access
+   is
+      Ready : constant Source_Access := Open_Held (From, Name);
+   begin
+      if Ready /= null then
+         return Ready;
+      end if;
+      --  An unnumbered member is read as a member, which needs a
+      --  concatenation: one library is a concatenation of one part, as a DD
+      --  naming one data set is (sources.ads).
+      declare
+         Chain : constant Concatenations.Chain_Access :=
+           new Concatenations.Chain;
+      begin
+         Concatenations.Append (Chain.all, From);
+         return new Sources.Member.Handle'(Sources.Member.Open (Chain, Name));
+      end;
+   end Open;
+
+   function Open_Cobol
+     (From : not null Libraries.Library_Access; Name : String)
+      return Source_Access
+   is
+      Attr : constant Members.Member_Attributes :=
+        From.Attributes (From.Canonical_Name (Name));
+   begin
+      if Attr.Numbers /= ISPF_Both then
+         raise Constraint_Error with
+           "member " & From.Canonical_Name (Name) & " carries " &
+           Numbering.Image (Attr.Numbers) &
+           " numbering, which has no COBOL field to choose beside the" &
+           " standard one";
+      end if;
+      return Open_Held (From, Name, Cobol_Field => True);
+   end Open_Cobol;
+
+end Sources.Opening;

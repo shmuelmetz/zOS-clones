@@ -37,10 +37,22 @@ package Members is
 
    type Record_Format is (Unspecified, Fixed, Variable, Undefined);
 
+   --  Which numbering a member carries. ISPF keeps this with the data set
+   --  rather than in the records, so the simulated PDS keeps it in the
+   --  member's entry; where the number sits is Numbering's business
+   --  (numbering.ads), which needs the record format to answer for STD.
+   type Numbering_Kind is
+     (Unnumbered,       --  no numbers anywhere
+      ISPF_Standard,    --  NUM ON STD
+      ISPF_Cobol,       --  NUM ON COB
+      ISPF_Both,        --  NUM ON STD COB
+      Wylbur);          --  WYLBUR edit format: numbers beside the text
+
    type Member_Attributes is record
       Stats       : Statistics;
       Has_Stats   : Boolean          := False;
       Format      : Record_Format    := Unspecified;
+      Numbers     : Numbering_Kind   := Unnumbered;
       Length      : Natural          := 0;        --  0 = not stated
       Page_Origin : Code_Page_Origin := Unset;
       Page_Length : Natural          := 0;

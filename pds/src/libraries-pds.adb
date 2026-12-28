@@ -12,6 +12,8 @@ with Ada.Streams.Stream_IO;
 with File_Attributes;
 with Members; use Members;
 
+with Numbering;
+
 package body Libraries.PDS is
 
    Separator : constant Character := '|';
@@ -253,6 +255,19 @@ package body Libraries.PDS is
             A.Page_Origin := (if Orig = "default" then Default_Applied
                               else Recorded);
          end if;
+      end;
+
+      declare
+         Num : constant String := Field (Line, 14);
+      begin
+         if Num /= Absent and then Num'Length > 0 then
+            A.Numbers := Numbering.Value (Num);
+         end if;
+      exception
+         when Numbering.Unknown_Numbering =>
+            Complain (Path, Line_No,
+                      """" & Num & """ is not a numbering; it is one of" &
+                      " none, std, cob, stdcob, wylbur");
       end;
 
       --  "Has statistics" means the entry says something a file system
@@ -539,7 +554,7 @@ package body Libraries.PDS is
       Put_Line (File, Directory_Entry_Name & " 1");
       Put_Line (File,
         "# member|version|modification|created|changed|initial|current|" &
-        "modified|userid|recfm|lrecl|codepage|codepage-origin");
+        "modified|userid|recfm|lrecl|codepage|codepage-origin|numbering");
       Put_Line (File, "# A field of """ & Absent &
         """ is not known, which is not the same as zero.");
       for I in 1 .. L.Used loop
@@ -574,7 +589,8 @@ package body Libraries.PDS is
                       --  Written out as recorded: once the library has
                       --  written it down, the entry file is where it lives.
                       when From_Attribute  => "recorded",
-                      when Unset           => Absent));
+                      when Unset           => Absent) & Separator &
+                  Numbering.Image (A.Numbers));
             end if;
          end;
       end loop;

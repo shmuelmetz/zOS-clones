@@ -10,7 +10,8 @@
 --    pdsutil --concat <library> <library> ...
 --
 --  Fields for --set: version, modification, created, changed, initial,
---  current, modified, userid, recfm, lrecl, codepage, codepage-origin.
+--  current, modified, userid, recfm, lrecl, codepage, codepage-origin,
+--  numbering (none, std, cob, stdcob, wylbur).
 --  A value of "." sets the field back to not known.
 --
 --  Written by Claude (Opus 5) for the zOS-clones project, 27 December 2026.
@@ -31,6 +32,8 @@ with Sources.Member;
 with Sources.Unsequenced;
 with Sources.Sequenced;
 with Sources.Wylbur;
+with Sources.Opening;
+with Numbering;
 with Members;
 
 procedure Pdsutil is
@@ -140,6 +143,25 @@ procedure Pdsutil is
                   (Natural'Image (Datum.Line_Count), Ada.Strings.Both));
       Put_Line ("numbered        " &
                 (if Datum.Numbered then "yes" else "no"));
+      Put_Line ("numbering       " & Numbering.Image (A.Numbers));
+      if Numbering.In_The_Record (A.Numbers) then
+         declare
+            Where : Numbering.Field;
+         begin
+            Where := Numbering.Field_Of (A.Numbers, A.Format, A.Length);
+            Put_Line ("number-field    columns" &
+                      Positive'Image (Where.First) & " to" &
+                      Positive'Image (Where.Last));
+         exception
+            when Numbering.Unknown_Placement =>
+               --  Said to be numbered, but the record format that decides
+               --  where the field is was never recorded: say so rather than
+               --  guess.
+               Put_Line ("number-field    not known: " &
+                         Numbering.Image (A.Numbers) &
+                         " numbering needs the record format");
+         end;
+      end if;
       if Datum in Sources.Member.Handle'Class then
          Put_Line ("part            " &
                    Ada.Strings.Fixed.Trim
@@ -265,6 +287,9 @@ procedure Pdsutil is
                A.Page_Origin := Members.Recorded;
             end if;
          end if;
+      elsif Field = "numbering" then
+         A.Numbers := Numbering.Value (Value);
+
       elsif Field = "codepage-origin" then
          A.Page_Origin := (if Value = "default" then Members.Default_Applied
                            elsif Value = "recorded" then Members.Recorded
@@ -329,15 +354,31 @@ begin
             if Is_Stream (Path) then
                Show (Sources.Unsequenced.Open (Path));
             else
-               --  A member is read through a concatenation: one library is a
-               --  concatenation of one part, as a DD naming one data set is.
-               --  The two stay distinct types; the chain is not the library.
+               --  Opened as the numbering the member records, so that what
+               --  is shown is the source a reader would get
+               --  (sources-opening.ads). Where that cannot be done -- a
+               --  member said to be numbered whose record format was never
+               --  recorded -- showing it is still the right answer: the
+               --  trouble is reported, and the member is shown as a member,
+               --  because a user asking what is wrong must not be refused
+               --  the one thing that would tell them.
                declare
-                  Chain : constant Concatenations.Chain_Access :=
-                    new Concatenations.Chain;
+                  Lib : constant Libraries.Library_Access :=
+                    Open_Library (Path);
                begin
-                  Concatenations.Append (Chain.all, Open_Library (Path));
-                  Show (Sources.Member.Open (Chain, Member));
+                  Show (Sources.Opening.Open (Lib, Member).all);
+               exception
+                  when E : Numbering.Unknown_Placement =>
+                     Put_Line (Standard_Error,
+                               "cannot read it as numbered: " &
+                               Ada.Exceptions.Exception_Message (E));
+                     declare
+                        Chain : constant Concatenations.Chain_Access :=
+                          new Concatenations.Chain;
+                     begin
+                        Concatenations.Append (Chain.all, Lib);
+                        Show (Sources.Member.Open (Chain, Member));
+                     end;
                end;
             end if;
          end;
@@ -399,7 +440,15 @@ begin
                      then Ada.Command_Line.Argument (4) else "");
                begin
                   Concatenations.Append (Chain.all, Lib);
-                  if Third = "--wylbur" then
+                  if Third = "" then
+                     --  What the member itself says it carries: ISPF
+                     --  standard or COBOL numbering, WYLBUR's, or none
+                     --  (sources-opening.ads).
+                     List_Lines (Sources.Opening.Open (Lib, Second).all);
+                  elsif Third = "--cob-field" then
+                     List_Lines
+                       (Sources.Opening.Open_Cobol (Lib, Second).all);
+                  elsif Third = "--wylbur" then
                      List_Lines
                        (Sources.Wylbur.Open_Member
                           (Lib.Canonical_Name (Second),
@@ -438,6 +487,7 @@ begin
                   else
                      List_Lines (Sources.Member.Open (Chain, Second));
                   end if;
+                  pragma Warnings (Off, Chain);
                end;
             end if;
          end;

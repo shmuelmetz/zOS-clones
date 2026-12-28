@@ -1,0 +1,78 @@
+--  Numbering -- which numbering a member or stream carries, and where.
+--
+--  Shmuel, 28 December 2026: "part of the original simulated pds requirements
+--  was support ispf and wylbur numbering." This package is that requirement's
+--  one home: everything either system knows about where a number lives is
+--  here, so that no reader works it out again and none of them disagree.
+--
+--  ISPF numbering, from ISPF Edit's NUMBER command:
+--
+--    STD    the standard field. For records of fixed length it is the LAST
+--           eight columns of the record -- 73 to 80 of an 80-byte record --
+--           and for records of variable length the FIRST eight. That is why
+--           the record format is needed to answer where the field is: the
+--           same NUM STD means different columns on a FB and a VB data set.
+--    COB    the COBOL field, columns 1 to 6, whatever the record format.
+--    STD COB  both fields, kept together.
+--
+--  Both are whole numbers, part of the record image, and ISPF keeps the
+--  setting with the data set rather than in the records: a member is
+--  numbered or not, and that is remembered. So the simulated PDS records it
+--  in the member's entry, beside the statistics.
+--
+--  WYLBUR numbering is not in the record at all: WYLBUR keeps each line's
+--  number beside it, in thousandths, so a WYLBUR-numbered member is read by
+--  the WYLBUR kind (sources-wylbur.ads) and no columns are involved.
+--
+--  Written by Claude (Opus 5) for the zOS-clones project, 28 December 2026.
+
+with Members;
+
+package Numbering is
+
+   --  The kind itself is in the data model, because a member carries it
+   --  (members.ads); this package says where the number sits.
+   subtype Kind is Members.Numbering_Kind;
+
+   use all type Members.Numbering_Kind;
+
+   --  Does this kind put its number in the record image, in columns?
+   function In_The_Record (K : Kind) return Boolean is
+     (K in ISPF_Standard | ISPF_Cobol | ISPF_Both);
+
+   --  A field: the columns a number lives in, 1-based and inclusive.
+   type Field is record
+      First : Positive := 1;
+      Last  : Positive := 1;
+   end record;
+
+   --  Where the standard field is, given the record format and length, and
+   --  where the COBOL field is. Raises Unknown_Placement when the record
+   --  format is not known and the kind needs it: for STD the answer depends
+   --  on it, and guessing would put the number over the data.
+   function Standard_Field (Format : Members.Record_Format;
+                            Length : Natural) return Field;
+
+   function Cobol_Field return Field is (Field'(First => 1, Last => 6));
+
+   --  The field of a kind that has one. For ISPF_Both this is the standard
+   --  field; the COBOL field is Cobol_Field. Raises Constraint_Error for a
+   --  kind with no field at all (Unnumbered, Wylbur): ask In_The_Record
+   --  first.
+   function Field_Of (K      : Kind;
+                      Format : Members.Record_Format;
+                      Length : Natural) return Field;
+
+   --  For the entry file and the commands: "none", "std", "cob", "stdcob",
+   --  "wylbur", and back. Value raises Unknown_Numbering, naming the text.
+   function Image (K : Kind) return String;
+   function Value (S : String) return Kind;
+
+   --  Raised by Standard_Field and Field_Of when the record format is not
+   --  known. Text says which kind was asked for and what is missing.
+   Unknown_Placement : exception;
+
+   --  Raised by Value. Text: the text, and what is accepted.
+   Unknown_Numbering : exception;
+
+end Numbering;

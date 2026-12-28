@@ -132,4 +132,14 @@ package body Sources.Streamed is
       Line_Stores.Split (S.Store, Text);
    end Split_Lines;
 
+   procedure Split_Numbered
+     (S     : in out Base'Class;
+      Text  : String;
+      First : Positive;
+      Last  : Positive;
+      From  : String) is
+   begin
+      Line_Stores.Split_Numbered (S.Store, Text, First, Last, From);
+   end Split_Numbered;
+
 end Sources.Streamed;

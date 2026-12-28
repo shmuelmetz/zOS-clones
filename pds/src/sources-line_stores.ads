@@ -23,6 +23,22 @@ package Sources.Line_Stores is
    --  Split text on line ends, each line unnumbered.
    procedure Split (S : in out Store; Text : String);
 
+   --  The same, taking a number out of columns First to Last of each record
+   --  and out of its text: what a sequenced stream does, and what an
+   --  ISPF-numbered member does, so it is written once.
+   --
+   --  A record too short for the field keeps all its text and gets
+   --  No_Number: the last record of a file is often short, and that is not
+   --  an error. A field that is neither digits nor blank raises
+   --  Sources.Malformed, naming the line and From, because reading a wrong
+   --  column range silently as data would be worse.
+   procedure Split_Numbered
+     (S     : in out Store;
+      Text  : String;
+      First : Positive;
+      Last  : Positive;
+      From  : String);
+
    function Count (S : Store) return Natural;
 
    --  Raises No_Such_Line, naming the count and the index, past the end.

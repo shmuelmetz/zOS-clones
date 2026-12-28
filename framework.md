@@ -272,6 +272,39 @@ them, so a member's code page is not lost by reading it that way. WYLBUR's
 own members are stored exactly so, which is why this is the ordinary case
 and not a corner of it.
 
+#### ISPF and WYLBUR numbering
+
+**Requirement** (Shmuel, from the original simulated-PDS requirements,
+restated 28 December 2026): the simulated PDS supports ISPF numbering and
+WYLBUR numbering.
+
+ISPF keeps the numbering with the data set, not in the records, so the
+member's entry carries it beside the statistics -- a fourteenth field,
+`numbering`, one of `none`, `std`, `cob`, `stdcob`, `wylbur`. An entry file
+written before that field existed still loads: an absent field reads as
+`none`.
+
+| Numbering | Where the number is |
+|---|---|
+| `std` (NUM ON STD) | the **last** eight columns of a fixed-length record, the **first** eight of a variable-length one |
+| `cob` (NUM ON COB) | columns 1 to 6, whatever the record format |
+| `stdcob` (NUM ON STD COB) | both fields; the standard one is the number by default, the COBOL one on asking |
+| `wylbur` | not in the record at all: beside the text, in thousandths |
+
+The same `NUM ON STD` means different columns on a FB and a VB data set,
+which is why the record format is part of the answer and not a detail of
+it. A member said to carry `std` numbering whose record format was never
+recorded is **refused**, with a message saying what is missing: putting the
+number over the data would be worse than declining. It can still be shown,
+because a user asking what is wrong must not be refused the one thing that
+would tell them.
+
+A reader does not work out which kind to open: it asks for the member and
+gets the source the numbering implies -- a sequenced stream over the
+member's bytes for the ISPF kinds, the WYLBUR kind for WYLBUR's. In every
+case the number comes **out** of the text, so renumbering cannot change
+what a line says.
+
 Which columns hold a sequence number is the caller's to say, because
 nothing in the bytes can tell: the same file read unsequenced has the
 field as data, and that is not an error but a different reading.

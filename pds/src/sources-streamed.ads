@@ -69,6 +69,16 @@ package Sources.Streamed is
 
    procedure Split_Lines (S : in out Base'Class; Text : String);
 
+   --  The same, taking a number out of columns First to Last of each record
+   --  and out of its text: a sequenced stream's work, shared with an
+   --  ISPF-numbered member (sources-line_stores.ads).
+   procedure Split_Numbered
+     (S     : in out Base'Class;
+      Text  : String;
+      First : Positive;
+      Last  : Positive;
+      From  : String);
+
    --  Raised when the path is not an ordinary file.
    Not_A_Stream : exception;
 

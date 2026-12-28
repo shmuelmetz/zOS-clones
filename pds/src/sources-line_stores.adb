@@ -1,8 +1,13 @@
 --  Sources.Line_Stores -- body. See sources-line_stores.ads.
 
 with Ada.Exceptions;
+with Ada.Characters.Handling;
 
 package body Sources.Line_Stores is
+
+   --  A string in quotation marks, for a message that shows what it read.
+   function Quoted (S : String) return String is
+     (Character'Val (34) & S & Character'Val (34));
 
    --  Grown by doubling, from a size that holds a small member outright: a
    --  source is read once and asked about many times, so the cost that
@@ -59,6 +64,79 @@ package body Sources.Line_Stores is
          Add (S, Text (First .. Text'Last));
       end if;
    end Split;
+
+   procedure Split_Numbered
+     (S     : in out Store;
+      Text  : String;
+      First : Positive;
+      Last  : Positive;
+      From  : String)
+   is
+      Records : Store;
+   begin
+      Split (Records, Text);
+
+      for I in 1 .. Count (Records) loop
+         declare
+            Whole : constant String := Line_Stores.Text (Records, I);
+            --  A record too short for the field carries no number: the last
+            --  record of a file is often short, and that is not an error.
+            Has   : constant Boolean := Whole'Length >= Last;
+            Digits_Field : constant String :=
+              (if Has
+               then Whole (Whole'First + First - 1 .. Whole'First + Last - 1)
+               else "");
+            Blank : Boolean := True;
+            Num   : Line_Number := No_Number;
+         begin
+            if not Has then
+               Add (S, Whole, No_Number);
+            else
+               for C of Digits_Field loop
+                  if C /= ' ' then
+                     Blank := False;
+                     if not Ada.Characters.Handling.Is_Digit (C) then
+                        Ada.Exceptions.Raise_Exception
+                          (Malformed'Identity,
+                           "line" & Positive'Image (I) & " of " & From &
+                           " has " & Quoted (Digits_Field) & " in columns" &
+                           Positive'Image (First) & " to" &
+                           Positive'Image (Last) &
+                           ", which is not a sequence number");
+                     end if;
+                  end if;
+               end loop;
+
+               if not Blank then
+                  --  A sequence number is whole, so it is thousandths with
+                  --  no fraction: 12 is 12_000, beside WYLBUR's 12.345.
+                  declare
+                     Trimmed : String (1 .. Digits_Field'Length);
+                     Len     : Natural := 0;
+                  begin
+                     for C of Digits_Field loop
+                        if C /= ' ' then
+                           Len := Len + 1;
+                           Trimmed (Len) := C;
+                        end if;
+                     end loop;
+                     Num := Line_Number'Value (Trimmed (1 .. Len)) * 1000;
+                  end;
+               end if;
+
+               --  The text is the record without its number, whichever end
+               --  the field is at -- the standard field is the last eight
+               --  columns of a fixed-length record and the first eight of a
+               --  variable-length one (numbering.ads).
+               if First = 1 then
+                  Add (S, Whole (Whole'First + Last .. Whole'Last), Num);
+               else
+                  Add (S, Whole (Whole'First .. Whole'First + First - 2), Num);
+               end if;
+            end if;
+         end;
+      end loop;
+   end Split_Numbered;
 
    function Count (S : Store) return Natural is (S.Used);
 

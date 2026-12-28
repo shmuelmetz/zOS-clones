@@ -48,3 +48,14 @@ The WYLBUR blocks are built by the tools repository's own encoder
 (`repos\tools\src\wylbur.py`), so the Ada decoder and that encoder are held
 to each other. Those cases are skipped with a message where Python or that
 file is not there.
+
+`t-numbering.rex` drives the requirement that the simulated PDS support
+ISPF and WYLBUR numbering: the entry field that records which a member
+carries, and an older entry file without it still loading; ISPF STD in the
+last eight columns of a fixed-length record and the first eight of a
+variable-length one; COBOL numbering in columns 1 to 6; both fields at once,
+with the standard one taken by default and the COBOL one on asking; WYLBUR
+numbering read as a WYLBUR stream with no columns involved; a member said to
+be STD numbered with no record format refused, with the member still
+showable; and text read as a sequence field refused rather than taken as a
+number.
