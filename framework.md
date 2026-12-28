@@ -567,8 +567,14 @@ code, so this is settled first, and these are the parts that follow from what
 is already decided. The questions it cannot settle are listed at the end, and
 are marked in the issue as needing a decision.
 
-**A library is a directory; a member is a file in it.** The alternative, one
-container file holding every member, buys compaction and nothing else: it
+**The members are files of the file system, and a directory names them.**
+Part for part: a partitioned data set is a directory and its members, and a
+file system is built the same way, so each member becomes a file and the
+file system's directory carries the member names. A directory contains
+nothing itself -- it names things and says where they are -- which is why
+the rest of what a PDS directory entry holds has to be written down
+explicitly, in the entry file described next. The alternative, one container
+file holding every member, buys compaction and nothing else: it
 would put our own format between the user and every tool on the machine, and a
 member could not be opened by anything but us. A directory loses the 8-octet
 name limit, which is a loss worth having, and it costs the directory entry,

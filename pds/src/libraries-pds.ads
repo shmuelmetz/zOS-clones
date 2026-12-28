@@ -1,25 +1,38 @@
---  Libraries.PDS -- the working form of a partitioned data set: a directory
---  of the file system, with one file in it for each member.
+--  Libraries.PDS -- the working form of a partitioned data set: its members
+--  are files of the file system, and a directory of the file system names
+--  them.
 --
---  WHAT THIS IS, CONCRETELY. Give this package the path of a directory and
---  it presents that directory as a partitioned data set. The directory is
---  the data set: C:\work\MYLIB or /home/me/mylib is what a caller names. A
---  file in it is a member, and the file's name is the member's name, so
---  MYLIB\PARSER is the member PARSER and a caller can read, edit or copy it
---  with any tool on the machine. Nothing is packed, encoded or hidden: the
---  members are ordinary files, which is the point of this form and the
---  reason it is the one the editor and the utilities work in
---  (framework.md 4.1).
+--  HOW THE TWO STRUCTURES LINE UP. A partitioned data set has two parts: a
+--  directory, which names the members and records what is known about each,
+--  and the members themselves, which hold the data. A file system is built
+--  the same way. A directory is not a container -- it holds no data and no
+--  member is inside it -- it is the part of the volume that names things and
+--  says where they are; the members' data sit in the volume's own space,
+--  reached through those names.
 --
---  WHAT THE FILE SYSTEM HAS NO PLACE FOR. A partitioned data set keeps more
---  about a member than a file system does: the ISPF statistics (created,
---  changed, version, lines), the record format and length, the code page,
---  the numbering, and how much space the data set was given. None of that
---  fits in a directory entry, so it is kept in one text file in the library
---  itself, named PDSDIR -- upper case and without an extension, so that it
+--  So the mapping is part for part. Given the path of a directory, this
+--  package presents:
+--
+--    the data set  = that directory together with the files it names, which
+--      is what a caller means by C:\work\MYLIB or /home/me/mylib;
+--    the members    = those files, one to a member. MYLIB\PARSER names the
+--      member PARSER, so any tool on the machine can read, edit or copy it:
+--      nothing is packed, encoded or hidden, which is the point of this form
+--      and the reason the editor and the utilities work in it
+--      (framework.md 4.1);
+--    the data set's directory = the file system's directory entries, which
+--      carry the names, plus the entry file described next, which carries
+--      everything else a PDS directory entry holds.
+--
+--  WHAT A DIRECTORY ENTRY HAS NO ROOM FOR. A file system's entry keeps a
+--  name, a size and a few dates. A PDS directory entry keeps the ISPF
+--  statistics (created, changed, version, lines), the record format and
+--  length, the code page, the numbering, and the data set keeps its
+--  allocation. None of that fits, so it is kept in one text file among the
+--  members, named PDSDIR -- upper case and without an extension, so that it
 --  is found alike on a caseless file system. This package reads that file
---  whole and rewrites it whole; it is the directory of the data set in the
---  mainframe sense, and the only thing in the library that is not a member.
+--  whole and rewrites it whole. It is the rest of the data set's directory,
+--  and the only file in the library that is not a member.
 --
 --  A member may also carry its record format, length and code page in its
 --  own extended attribute, which is how a member arrives on its own, copied

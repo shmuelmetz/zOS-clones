@@ -94,8 +94,9 @@ procedure Pdsutil is
       else
          Diagnostics.Fail
            (Libraries.Not_A_Library'Identity,
-            Path & " is not a library: a library is a directory (pds) or a" &
-            " packed file (tar, and in time zip, gz, iebcopy)");
+            Path & " is not a library: a library is either a directory"
+            & " whose files are the members (pds) or one file holding the"
+            & " members inside it (tar, and in time zip, gz, iebcopy)");
          return null;
       end if;
    end Open_Library;
