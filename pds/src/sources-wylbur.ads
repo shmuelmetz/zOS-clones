@@ -8,15 +8,15 @@
 --  2026, after G. Postpischil's (z"l) WDCOM and compression routines in
 --  @SERVICE, CBT tape file 860):
 --
---    a block: a halfword, the bytes used, the halfword included; its high
+--    a block: a halfword, the octets used, the halfword included; its high
 --    bit on marks NIH format. Then the lines, none split across blocks:
 --
 --      +0  4  the line number; in NIH format the high five bits of the first
---             byte are flags: X'08' a 2-byte length, X'10' the text stored
+--             octet are flags: X'08' a 2-octet length, X'10' the text stored
 --             raw, uncompressed
---      +4  1  the length of the stored text (2 bytes with the NIH X'08')
---      +5     the stored text: groups of a byte bbbbnnnn, then n non-blank
---             bytes, standing for b blanks and then those bytes
+--      +4  1  the length of the stored text (2 octets with the NIH X'08')
+--      +5     the stored text: groups of a octet bbbbnnnn, then n non-blank
+--             octets, standing for b blanks and then those octets
 --
 --    The number has two forms. As a fullword it is the number times 1000:
 --    12.345 is 12345. As a halfword pair it is the whole part, then the
@@ -25,9 +25,9 @@
 --    whole part; else as fullwords. The two agree below 1.000.
 --
 --  On a data set the blocks come from the data set; in a file they follow
---  one another, each delimited by its own used-bytes halfword, which is what
+--  one another, each delimited by its own used-octets halfword, which is what
 --  this kind reads. The blanks are EBCDIC X'40', because the format is a
---  mainframe format and the bytes are carried in as they were: translating
+--  mainframe format and the octets are carried in as they were: translating
 --  them is the code page service's work, not this kind's.
 --
 --  Written by Claude (Opus 5) for the zOS-clones project, 27 December 2026.
@@ -47,12 +47,12 @@ package Sources.Wylbur is
    --  the end of its block, or a compression group that does not close.
    function Open (Path : String) return Handle;
 
-   --  The same over a member's bytes: a PDS member in WYLBUR edit format,
+   --  The same over a member's octets: a PDS member in WYLBUR edit format,
    --  which is how WYLBUR's own members are stored. From names the library,
    --  for the diagnostics.
    function Open_Member
      (Name  : String;
-      Bytes : String;
+      Octets : String;
       Attr  : Members.Member_Attributes;
       From  : String) return Handle;
 

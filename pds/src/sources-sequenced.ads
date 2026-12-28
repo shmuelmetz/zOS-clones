@@ -3,7 +3,7 @@
 --  (sources.ads).
 --
 --  The number is part of the record image, as ISPF, IEBUPDTE and the
---  compilers see it: columns 73 to 80 of an 80-byte record, or 1 to 6 in
+--  compilers see it: columns 73 to 80 of an 80-octet record, or 1 to 6 in
 --  COBOL's old form. So two things follow, and this kind does both:
 --
 --    * the number is taken OUT of the text. A caller asking for a line gets
@@ -15,7 +15,7 @@
 --      stream's 12.345 uses.
 --
 --  Which columns hold the number is the caller's to say, because nothing in
---  the bytes can tell: 73 to 80 is the default, being what a FB 80 data set
+--  the octets can tell: 73 to 80 is the default, being what a FB 80 data set
 --  with sequence numbers has. A record shorter than the field is numberless,
 --  not an error, since the last record of a file is often short. A field
 --  that is not digits, and not all blank, raises Malformed naming the line:
@@ -52,11 +52,11 @@ package Sources.Sequenced is
    function Open (Path : String; First : Column; Last : Column)
       return Handle;
 
-   --  The same over a member's bytes: a member whose records carry a
+   --  The same over a member's octets: a member whose records carry a
    --  sequence field. From names the library, for the diagnostics.
    function Open_Member
      (Name  : String;
-      Bytes : String;
+      Octets : String;
       Attr  : Members.Member_Attributes;
       From  : String;
       First : Column;

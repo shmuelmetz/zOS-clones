@@ -215,10 +215,10 @@ procedure Pdsutil is
       Put_Line ("attribute-page  " &
                 (if A.Attribute_Length = 0 then "none"
                  else A.Attribute_Page (1 .. A.Attribute_Length)));
-      Put_Line ("bytes           " &
-                (if A.Byte_Length = 0 then "unknown"
+      Put_Line ("octets           " &
+                (if A.Octet_Length = 0 then "unknown"
                  else Ada.Strings.Fixed.Trim
-                        (Natural'Image (A.Byte_Length), Ada.Strings.Both)));
+                        (Natural'Image (A.Octet_Length), Ada.Strings.Both)));
       if Datum in Sources.Member.Handle'Class
         and then Sources.Member.Held_By
                    (Sources.Member.Handle (Datum)).all in
@@ -418,7 +418,7 @@ begin
          end if;
          declare
             --  An option says which stream kind to read the file as: nothing
-            --  in the bytes can say whether columns 73 to 80 are a sequence
+            --  in the octets can say whether columns 73 to 80 are a sequence
             --  number or data, so the caller says (sources-sequenced.ads).
             Second : constant String :=
               (if Ada.Command_Line.Argument_Count >= 3
@@ -461,7 +461,7 @@ begin
                --  A library and a member. The four kinds stand side by side,
                --  so a member stored in WYLBUR edit format or with a
                --  sequence field is read as that stream kind over the
-               --  member's bytes; with no option it is the member itself.
+               --  member's octets; with no option it is the member itself.
                declare
                   Chain : constant Concatenations.Chain_Access :=
                     new Concatenations.Chain;

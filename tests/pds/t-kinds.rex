@@ -73,7 +73,7 @@ call check 'a record too short for the field has no number', ,
 call check 'and keeps its text', textOf(lines, 3)~strip, 'THIRD, UNNUMBERED'
 
 /* The same file read as unsequenced keeps the number in the text: which
-   columns hold a number is the caller's to say, since nothing in the bytes
+   columns hold a number is the caller's to say, since nothing in the octets
    can tell. */
 lines = run(exe, '--lines' quoted(work || sep || 'SEQ.TXT'))
 call check 'read unsequenced, the field is data', ,
@@ -113,8 +113,8 @@ end
 
 /* The four kinds stand side by side, so a member stored in WYLBUR edit
    format or with a sequence field is read as that stream kind over the
-   member's bytes: the numbering is the stream kind's, the member is where
-   the bytes came from, and the library's attributes come with it. */
+   member's octets: the numbering is the stream kind's, the member is where
+   the octets came from, and the library's attributes come with it. */
 if made \== 0 then do
     lib = work || sep || 'WYLLIB'
     call SysMkDir lib
@@ -133,7 +133,7 @@ if made \== 0 then do
     call check 'and its number comes out of the text', ,
         textOf(lines, 1)~strip, 'STATEMENT ONE'
     lines = run(exe, '--lines' quoted(lib) 'REPORT')
-    call check 'read as the member itself, the bytes are undivided', ,
+    call check 'read as the member itself, the octets are undivided', ,
         lines~pos('C6C9D9'x) > 0, .true      /* "FIR" inside the blocks */
 end
 

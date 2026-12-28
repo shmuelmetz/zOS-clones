@@ -188,7 +188,7 @@ TSPFDM.DOC, 31 October 1994; not yet decided):
   delimiter), an initial macro (`/I`), and Rexx exits run at start-up and
   shutdown.
 - Environment variables (`%name%`) substituted in file names and paths.
-- Panels: FIRSTPOS(DATA), so a field's attribute byte doesn't take a screen
+- Panels: FIRSTPOS(DATA), so a field's attribute octet doesn't take a screen
   position; MAXLEN(n), an input field that scrolls past its width.
 - HELP with a command name and command group (edit, file list, browse ...).
 - MONITOR (MONITOR.DOC): up to ten rows pinned under the header, outside
@@ -378,7 +378,7 @@ log, services, traces and breakpoints, plus the panel and file tailoring traces.
 | 3.6 | Hardcopy | print or PDF |
 | 3.8 | Outlist | replaced by the job output viewer |
 | 3.9 | Command tables | yes |
-| 3.11 | Formats (for double-byte data) | later |
+| 3.11 | Formats (for double-octet data) | later |
 | 3.12, 3.13 | SuperC and SuperCE | yes |
 | 3.14, 3.15 | Search-For and Search-ForE | yes |
 | 3.16 | Tables | yes |

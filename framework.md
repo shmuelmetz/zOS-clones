@@ -34,13 +34,13 @@ won't use the header at all: it declares the same records and function tables wi
 `Interfaces.C`, or calls a thin C layer. Source: [c-api-test](c-api-test/).
 
 **Quality of GNAT's code.** GNAT uses the same GCC optimizer and code generator as
-C++. A small test on 100,000 80-byte records (GCC 16.2, x86-64, on a shared public
+C++. A small test on 100,000 80-octet records (GCC 16.2, x86-64, on a shared public
 server, best of three runs, seconds for 60 passes):
 
 | Test | C++ -O3 | Ada -O3, checks on | Ada -O3, checks off |
 |---|---|---|---|
 | Find a string in columns 1-72 | 0.33 | 0.32 | 0.31 |
-| Translate through a 256-byte table | 0.18 | 0.17 | 0.18 |
+| Translate through a 256-octet table | 0.18 | 0.17 | 0.18 |
 
 The server is noisy: some runs took two to four times as long. It shows no
 penalty for Ada in simple loops, and says nothing about strings, memory
@@ -101,10 +101,10 @@ language.
   and the test corpus carries a file in each.  Latin-9 differs from
   Latin-1 in eight positions, the euro sign among them, so a file in one
   read as the other is damaged without an error, as 037 and 1047 are.
-- Double-byte text: shift-out and shift-in take up columns.
+- Double-octet text: shift-out and shift-in take up columns.
 - Line ends: LF, CR LF and EBCDIC NEL, and record files with no line-end
   character at all.
-- An unchanged file must be written back byte for byte, including bytes the
+- An unchanged file must be written back octet for octet, including octets the
   code page doesn't define.
 
 ## 3. Unicode issues
@@ -113,7 +113,7 @@ language.
 Its one advantage is fixed-width indexing, and section 3 gives that up anyway by
 counting grapheme clusters for columns and code points for commands; widening it
 to UTF-16 to reach the astral planes buys variable width and surrogate pairs
-together. Section 2's rule that an unchanged file is written back byte for byte
+together. Section 2's rule that an unchanged file is written back octet for octet
 cannot be kept in a form that cannot represent U+10000 and above. DCF needs plane
 1 for Mathematical Alphanumeric Symbols, and names need plane 2 for the later CJK
 extensions. Hebrew is the one argument the other way -- the letters, the points
@@ -123,7 +123,7 @@ choice costs nothing: `Wide_Wide_Character` and `Wide_Wide_String`,
 standard since Ada 2005 and 2012, so `Wide_Character`, which is the 16-bit BMP
 type, is simply the wrong one to use.
 
-- **Columns, characters and bytes.** RECFM=FB, column bounds, sequence fields
+- **Columns, characters and octets.** RECFM=FB, column bounds, sequence fields
   and block operations assume these are the same. In UTF-8 they are not, so the
   documentation of each command must say which it uses: commands count code
   points, column numbers count grapheme clusters, and octets are the storage
@@ -151,7 +151,7 @@ In the language and the standard library:
 
 - `Wide_Wide_Character` and `Wide_Wide_String` (Ada 2005) for the full code-point
   range; identifiers may hold Unicode letters, and the RM defines program text in
-  ISO/IEC 10646 characters rather than in bytes.
+  ISO/IEC 10646 characters rather than in octets.
 - `Ada.Strings.UTF_Encoding` and its children `.Strings`, `.Wide_Strings` and
   `.Wide_Wide_Strings` (Ada 2012): conversion among UTF-8, UTF-16 and the three
   string types, with BOM handling. Note that `UTF_8_String` is a subtype of
@@ -238,7 +238,7 @@ day):
   library. The first part holding a name wins, as on z/OS; a member's
   attributes come from the part it was found in; a part may itself be a
   concatenation.
-* a **stream** is a sequential byte stream -- the sequential data set,
+* a **stream** is a sequential octet stream -- the sequential data set,
   the file on its own. It has no members, so it is not a library and
   never a part of a concatenation.
 * a **source** is what a program actually reads, and it comes in four
@@ -266,8 +266,8 @@ and that is reported as no number, not as zero.
 
 The four kinds stand side by side, not crossed: a member stored in WYLBUR
 edit format, or with a sequence field, is not a fifth kind but that stream
-kind read over the member's bytes. The numbering is the stream kind's, the
-member is where the bytes came from, and the library's attributes come with
+kind read over the member's octets. The numbering is the stream kind's, the
+member is where the octets came from, and the library's attributes come with
 them, so a member's code page is not lost by reading it that way. WYLBUR's
 own members are stored exactly so, which is why this is the ordinary case
 and not a corner of it.
@@ -301,12 +301,12 @@ would tell them.
 
 A reader does not work out which kind to open: it asks for the member and
 gets the source the numbering implies -- a sequenced stream over the
-member's bytes for the ISPF kinds, the WYLBUR kind for WYLBUR's. In every
+member's octets for the ISPF kinds, the WYLBUR kind for WYLBUR's. In every
 case the number comes **out** of the text, so renumbering cannot change
 what a line says.
 
 Where a sequence number sits is recorded, never inferred, because nothing
-in the bytes can tell: the same file read unsequenced has the field as
+in the octets can tell: the same file read unsequenced has the field as
 data, and that is not an error but a different reading. A member records
 it; a stream is told it; neither is guessed from the usual columns.
 
@@ -361,7 +361,7 @@ are marked in the issue as needing a decision.
 **A library is a directory; a member is a file in it.** The alternative, one
 container file holding every member, buys compaction and nothing else: it
 would put our own format between the user and every tool on the machine, and a
-member could not be opened by anything but us. A directory loses the 8-byte
+member could not be opened by anything but us. A directory loses the 8-octet
 name limit, which is a loss worth having, and it costs the directory entry,
 which is why the entry is kept explicitly.
 
@@ -460,7 +460,7 @@ program, and a zero there would be a lie a user cannot tell from a fact.
 open a library, list it, read a member, write a member, rename, delete, alias,
 and read or set statistics. Reading and writing records goes through the record
 I/O service of this section, so RECFM and LRECL are handled in one place, and
-the code page conversion service handles the bytes.
+the code page conversion service handles the octets.
 
 **Concurrency.** ENQ has no equivalent here, so the package locks: a member
 being written is locked for the write, and a library whose directory is being
@@ -525,7 +525,7 @@ Restated and then settled by him, both turned out to be design, not scope.
    order over libraries, and nothing about it requires the parts to agree.
    Each member is read through the code page service of 4.1 and delivered in
    the caller's code page, so a member found in an 8859-1 library and one
-   found in a 1047 library reach the caller alike; a byte with no mapping is
+   found in a 1047 library reach the caller alike; a octet with no mapping is
    reported by the service, naming the member, its library and the offset, and
    is not silently replaced. A member's record attributes come from the
    library it was found in, not from the first part of the concatenation,
@@ -533,7 +533,7 @@ Restated and then settled by him, both turned out to be design, not scope.
    two parts hold the same member name is unchanged: the first part wins, as
    on z/OS.
 
-### 4.2 Workspace is not one requirement
+### 4.2 Workspace: one for the editors, open for DCF
 
 DCF needs an internal workspace, "but it is not clear that there is much
 overlap with what the editors require" (Shmuel, 27 December 2026). A document
@@ -543,11 +543,25 @@ its undo history and its pending prefix commands. The order of work is
 therefore: write each requirement down separately, then look for primitives
 they share. No common workspace abstraction is adopted before that comparison.
 
+**The editors share one workspace** (Shmuel, 28 December 2026: "workspace
+needed for both ispf and wylbur, but still need space management for
+added/deleted/replaced members"). So for ISPF and Wylbur the question of this
+section is settled: one workspace package serves both, and it is written for
+those two callers. DCF's own workspace is still to be compared, since a
+document processor holds what it is formatting rather than what is being
+edited; that comparison decides only whether DCF joins, not whether the
+editors' workspace exists.
+
+His sentence also keeps the library's half of the work in view: a workspace
+holding lines does not relieve the simulated PDS of space management for
+members added, deleted and replaced. The two are separate pieces of work and
+both are needed.
+
 **Line operations are a workspace's, not the library's** (Shmuel, 28 December
 2026: "Operations on lines [are] needed for workspaces but they need not be
 [in the] simulated pds"). Inserting, deleting and replacing lines, and
 renumbering after them, are what an editing session does to the data it holds;
-the simulated PDS hands over a member's bytes and takes new bytes back, and
+the simulated PDS hands over a member's octets and takes new octets back, and
 its own operations are at the member level -- add, delete, replace a member,
 and reuse the space. This settles where that structure goes without settling
 4.2's question: the editors need it, and whether DCF's workspace shares any of
@@ -638,7 +652,7 @@ A port to a platform outside that list is welcome, and these are the terms
    cannot do what the specification says, document the difference in the
    inventory (section 6, rule 2) rather than quietly doing something else.
    A file written on one platform must read identically on another: code
-   pages, line ends, record length and the byte-for-byte write-back of
+   pages, line ends, record length and the octet-for-octet write-back of
    section 2 hold everywhere.
 4. **The test suite must pass.** A port that does not run the tests is not
    a port. A test that cannot apply is skipped by name, with the reason
@@ -811,7 +825,7 @@ platform are separate, in section 5.1.
     another part can call them; a program is a thin wrapper over them. Carve
     the bird at its joints rather than generalizing at the third caller.
 11. **The data rules are not negotiable in a hurry.** Code pages (section
-    2), Unicode (section 3) and the byte-for-byte write-back of an unchanged
+    2), Unicode (section 3) and the octet-for-octet write-back of an unchanged
     file hold in every contribution, including a quick fix. A contribution
     that cannot keep them is a specification question, not a shortcut.
 
@@ -855,6 +869,15 @@ exists for.
 
 ### 8.2 Documentation conventions
 
+- **Octet, not byte** (Shmuel, 28 December 2026: "use nomenclature octet").
+  An octet is eight bits by definition; a byte is whatever a machine
+  addresses, and on the machines this work descends from it has been six,
+  seven, eight and nine bits. The data these projects carry are counted in
+  octets -- a record length, a file size, a tar header field, a code page
+  table entry -- so that is the word, in the specification, in the code's
+  identifiers and comments, and in what a program prints. "Byte" stays only
+  where it names something somebody else named: a vendor's field, a manual's
+  wording being cited, an Ada or operating-system identifier.
 - **Our own words, always.** No vendor text, panels, messages or help text in
   the specification or the documentation, and nothing of SSI's in the Wylbur
   manual. Command and service names are kept for compatibility; what is said

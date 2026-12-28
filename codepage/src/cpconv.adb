@@ -5,11 +5,11 @@
 --  Written with LLM assistance from Claude (Opus 5), 27 December 2026.
 --
 --  cpconv --show <page> <tabledir>
---      one line per byte: the byte, and its code point or "undefined".
+--      one line per octet: the octet, and its code point or "undefined".
 --  cpconv --convert <from> <to> <tabledir> <infile> <outfile>
---      every byte translated through the two tables. A byte the source page
+--      every octet translated through the two tables. A octet the source page
 --      leaves undefined is written unchanged; a character the target page
---      cannot hold stops the run and names the byte, the code point and the
+--      cannot hold stops the run and names the octet, the code point and the
 --      position, rather than substituting anything.
 
 with Ada.Command_Line;
@@ -22,7 +22,7 @@ procedure Cpconv is
    use Ada.Command_Line;
    use Ada.Text_IO;
 
-   function Hex2 (B : Code_Pages.Byte) return String is
+   function Hex2 (B : Code_Pages.Octet) return String is
       Digits_Set : constant String := "0123456789ABCDEF";
       V : constant Natural := Natural (B);
    begin
@@ -52,7 +52,7 @@ begin
          P : constant Code_Pages.Page_Access :=
            Code_Pages.Load (Argument (2), Argument (3));
       begin
-         for B in Code_Pages.Byte'Range loop
+         for B in Code_Pages.Octet'Range loop
             if Code_Pages.Is_Undefined (P.all, B) then
                Put_Line (Hex2 (B) & " undefined");
             else
@@ -87,17 +87,17 @@ begin
             exit when Last < Buffer'First;
             Pos := Pos + 1;
             declare
-               B : constant Code_Pages.Byte :=
-                 Code_Pages.Byte (Buffer (Buffer'First));
+               B : constant Code_Pages.Octet :=
+                 Code_Pages.Octet (Buffer (Buffer'First));
                C : constant Code_Pages.Code_Point :=
                  Code_Pages.To_Code_Point (From.all, B);
-               Result : Code_Pages.Byte;
+               Result : Code_Pages.Octet;
             begin
                if C = Code_Pages.No_Code_Point then
                   Result := B;          --  undefined: carried as itself
                elsif not Code_Pages.Is_Represented (To.all, C) then
                   Put_Line (Standard_Error,
-                            "cpconv: byte " & Hex2 (B) & " at offset"
+                            "cpconv: octet " & Hex2 (B) & " at offset"
                             & Natural'Image (Pos) & " of " & Argument (5)
                             & " is U+" & Hex4 (C) & " in code page "
                             & Argument (2) & ", which code page "
@@ -107,7 +107,7 @@ begin
                   Set_Exit_Status (1);
                   return;
                else
-                  Result := Code_Pages.To_Byte (To.all, C);
+                  Result := Code_Pages.To_Octet (To.all, C);
                end if;
                Stream_IO.Write (Out_File,
                                 Stream_Element_Array'

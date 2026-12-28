@@ -8,7 +8,7 @@
 --  ISPF numbering, from ISPF Edit's NUMBER command:
 --
 --    STD    the standard field. For records of fixed length it is the LAST
---           eight columns of the record -- 73 to 80 of an 80-byte record --
+--           eight columns of the record -- 73 to 80 of an 80-octet record --
 --           and for records of variable length the FIRST eight. That is why
 --           the record format is needed to answer where the field is: the
 --           same NUM STD means different columns on a FB and a VB data set.

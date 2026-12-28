@@ -87,7 +87,7 @@ package body Libraries.Tar is
             Ada.Exceptions.Raise_Exception
               (Malformed'Identity,
                Path & ": the file ends after" & Natural'Image (Offset) &
-               " bytes, inside a header");
+               " octets, inside a header");
          end if;
          for I in 1 .. Block loop
             Text (I) := Character'Val (Header (Stream_Element_Offset (I)));
@@ -108,7 +108,7 @@ package body Libraries.Tar is
             --  that cannot be read as members is reported rather than
             --  guessed at.
             if Flag = '0' or else Flag = Character'Val (0) then
-               Attr.Byte_Length := Size;
+               Attr.Octet_Length := Size;
                Libraries.Filed.Add (A, Base_Name (Name),
                     Offset + Block, Size, Attr);
             end if;

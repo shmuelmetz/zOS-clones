@@ -7,7 +7,7 @@
 --  no caller works out which kind to open and none of them disagree:
 --
 --    none    the member itself, read as records with no numbers
---    std     a sequenced stream over the member's bytes, numbers in the
+--    std     a sequenced stream over the member's octets, numbers in the
 --            standard field -- the last eight columns of a fixed-length
 --            record, the first eight of a variable-length one
 --    cob     the same, numbers in columns 1 to 6

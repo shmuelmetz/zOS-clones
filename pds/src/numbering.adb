@@ -20,7 +20,7 @@ package body Numbering is
                  (Unknown_Placement'Identity,
                   "the standard field is the last eight columns, and a" &
                   " record of" & Natural'Image (Length) &
-                  " bytes has no room for it beside data");
+                  " octets has no room for it beside data");
             end if;
             return Field'(First => Length - 7, Last => Length);
 

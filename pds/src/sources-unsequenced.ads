@@ -20,11 +20,11 @@ package Sources.Unsequenced is
    --  Sources.Streamed.Not_A_Stream when the path is not an ordinary file.
    function Open (Path : String) return Handle;
 
-   --  The same over a member's bytes: a member read as records with no
+   --  The same over a member's octets: a member read as records with no
    --  numbers. From names the library, for the diagnostics.
    function Open_Member
      (Name  : String;
-      Bytes : String;
+      Octets : String;
       Attr  : Members.Member_Attributes;
       From  : String) return Handle;
 

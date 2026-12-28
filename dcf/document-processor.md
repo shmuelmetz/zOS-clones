@@ -21,7 +21,7 @@ SCRIPT-to-Markdown converter.
 | BookMaster | Manual needed |
 | BookManager BUILD | Manual needed |
 | **Added:** SCRIPT Mathematical Formula Formatter | S544-3306-00 |
-| **Added:** double-byte feature | S544-3795-01 |
+| **Added:** double-octet feature | S544-3795-01 |
 | **Added, later and optional:** Waterloo SCRIPT, a separate dialect | Manuals of 1979 and 1983 |
 
 **IBM DCF comes first.**
@@ -178,7 +178,7 @@ and SGML considered separately. It must not shape the design.
 2. Tags: user-defined, then GML Starter Set, then BookMaster
 3. PDF
 4. DocBook and Markdown
-5. BookManager BUILD, formulas, double-byte, and perhaps Waterloo SCRIPT
+5. BookManager BUILD, formulas, double-octet, and perhaps Waterloo SCRIPT
 
 ## 8. Sources
 
@@ -228,7 +228,7 @@ None are open.
   not. Where the original's behavior is genuinely wanted at the page level --
   a document whose pagination is part of its meaning, such as a manual with an
   index built by page -- that is handled as its own requirement when it comes
-  up, not by promising the whole formatter is byte-exact. This also sets what
+  up, not by promising the whole formatter is octet-exact. This also sets what
   the renderer interface of section 4 must carry: enough of the original's
   page model to place things sensibly, not enough to reproduce a 3800's
   output line for line.
@@ -239,7 +239,7 @@ None are open.
   `[`, `]`, `{`, `}`, `\` and `` ` `` with letters of another language. Input
   and output are 8-bit code pages and Unicode, as section 2 of framework.md
   says. The variants matter only as a reason not to write those positions into
-  anything: a control word delimiter or a GML tag character must not be a byte
+  anything: a control word delimiter or a GML tag character must not be a octet
   whose meaning moves between 7-bit sets.
 - *AFP* -- it is relevant in one way only, and it is not the output format.
   **Advanced Function Presentation** is IBM's printing architecture, and

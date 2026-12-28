@@ -49,7 +49,7 @@ show = run(exe, '--show' quoted(work || sep || 'NOTES.TXT'))
 call check 'a plain file is an unsequenced stream', field(show, 'kind'), ,
     'unsequenced stream'
 call check 'named by the file itself', field(show, 'member'), 'NOTES.TXT'
-call check 'a stream knows its length', field(show, 'bytes') \== 'unknown', .true
+call check 'a stream knows its length', field(show, 'octets') \== 'unknown', .true
 call check 'and it is in no concatenation', show~caselessPos('part ') = 0, .true
 
 /* A stream is not a library, so it cannot be a part of a concatenation.
@@ -83,7 +83,7 @@ else do
     call check 'a tar archive lists its members', countLines(list), 2
     show = run(exe, '--show' quoted(tarfile) 'GAMMA')
     call check 'a tar archive is a source of its own kind', field(show, 'kind'), 'tar'
-    call check 'it knows a member size', field(show, 'bytes') \== 'unknown', .true
+    call check 'it knows a member size', field(show, 'octets') \== 'unknown', .true
     call check 'and says it carries no statistics or code pages', ,
         show~caselessPos('statistics') > 0, .true
 

@@ -39,9 +39,9 @@ beside the default record length.
 | Library carries statistics | done | the entry file, per member (`Members.Statistics`) |
 | Member carries record length | done | `Members.Member_Attributes.Length` |
 | Member may have 8-character sequence number | done, with nothing assumed | `Numbering`, `Members.Numbering_Kind` |
-| Data structure for deleting, inserting, replacing **lines** | not here: a workspace holds it | -- |
-| Deleting, inserting, replacing **members** | not yet | -- |
-| Space reuse | not yet | -- |
+| Data structure for deleting, inserting, replacing **lines** | not here: the editors' shared workspace holds it (framework.md 4.2) | -- |
+| Deleting, inserting, replacing **members** | not yet; next | -- |
+| Space management and reuse | not yet; next, with the above | -- |
 | Use case: ISPF | numbering, statistics, record format and length done | `Numbering`, `Libraries.PDS` |
 | Use case: Wylbur | the edit format is read, numbers and all | `Sources.Wylbur` |
 
@@ -55,11 +55,16 @@ belong here. A workspace is what an editing session works in -- ISPF's edit
 work data set, WYLBUR's active file -- and it is the thing that holds lines in
 an order, renumbers them, remembers which were changed, and can be abandoned
 without touching what it was read from. The library's part is to hand over a
-member's bytes and to take new bytes back.
+member's octets and to take new octets back.
 
 What the library does keep is the member-level form of those operations:
 deleting, inserting and replacing a **member**, and the space reuse that
-follows, because a library that is only ever read never frees anything.
+follows, because a library that is only ever read never frees anything. A
+workspace does not relieve it of that (Shmuel, 28 December 2026: "workspace
+needed for both ispf and wylbur, but still need space management for
+added/deleted/replaced members"); the two are separate pieces of work, and
+both are needed. The workspace is one package for both editors, by the same
+ruling.
 
 That division also decides where the two numbers live. A physical line number
 is the workspace's, since it is position in the workspace as it stands; a
@@ -70,7 +75,7 @@ when the workspace is saved.
 
 ## What is not magic
 
-Nothing about a member is inferred from its bytes or its name:
+Nothing about a member is inferred from its octets or its name:
 
 - a member has a sequence number only if its entry says so;
 - where that number sits follows from the numbering the entry records and the

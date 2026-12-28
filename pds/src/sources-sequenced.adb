@@ -25,7 +25,7 @@ package body Sources.Sequenced is
 
    function Open_Member
      (Name  : String;
-      Bytes : String;
+      Octets : String;
       Attr  : Members.Member_Attributes;
       From  : String;
       First : Column;
@@ -36,7 +36,7 @@ package body Sources.Sequenced is
       return S : Handle do
          S.From := First;
          S.To   := Last;
-         Streamed.Read_Member (S, Name, Bytes, Attr, From);
+         Streamed.Read_Member (S, Name, Octets, Attr, From);
       end return;
    end Open_Member;
 
@@ -58,7 +58,7 @@ package body Sources.Sequenced is
    overriding procedure Parse (S : in out Handle) is
    begin
       Streamed.Split_Numbered
-        (S, Streamed.Bytes (S), S.From, S.To,
+        (S, Streamed.Octets (S), S.From, S.To,
          Streamed.Path (Streamed.Base (S)));
    end Parse;
 

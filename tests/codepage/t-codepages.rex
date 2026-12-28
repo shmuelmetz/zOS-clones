@@ -31,17 +31,17 @@ call check 'the euro is one of them', euro, 1
 call check 'the euro sits at A4 in Latin-9', nine['A4'], '20AC'
 call check 'A4 is the currency sign in Latin-1', one['A4'], '00A4'
 
-/* A page with undefined bytes reports them as undefined, not as a
+/* A page with undefined octets reports them as undefined, not as a
    substitute character. */
 hebrew = show(exe, '8859-8', tables)
 undef = 0
 do b over hebrew~allIndexes
     if hebrew[b] == 'undefined' then undef = undef + 1
 end
-call check 'ISO 8859-8 leaves 36 bytes undefined', undef, 36
+call check 'ISO 8859-8 leaves 36 octets undefined', undef, 36
 
-/* Round trip: every byte of a file through EBCDIC 037 to Latin-1 and back
-   must come out byte for byte (section 2: an unchanged file is written back
+/* Round trip: every octet of a file through EBCDIC 037 to Latin-1 and back
+   must come out octet for octet (section 2: an unchanged file is written back
    unchanged). */
 src = 'rt-src.bin'; mid = 'rt-mid.bin'; back = 'rt-back.bin'
 s = .Stream~new(src)
@@ -52,8 +52,8 @@ end
 s~close
 call runTool exe '--convert 037 8859-1' tables src mid
 call runTool exe '--convert 8859-1 037' tables mid back
-call check 'a 256-byte file round trips through 037 and Latin-1 unchanged',,
-    bytesOf(src), bytesOf(back)
+call check 'a 256-octet file round trips through 037 and Latin-1 unchanged',,
+    octetsOf(src), octetsOf(back)
 
 /* EBCDIC 037 and 1047 differ in six positions, and the brackets are the
    reason section 2 says the wrong choice damages source code with no error
@@ -110,7 +110,7 @@ runTool: procedure
     end
     return rc
 
-bytesOf: procedure
+octetsOf: procedure
     use strict arg name
     s = .Stream~new(name)
     s~open('read')

@@ -3,7 +3,7 @@
 --  Shmuel, 25 December 2026: "Member names may use any Unicode alphanumeric,
 --  #, $, @, _".
 --
---  So this is wider than a z/OS member name, which is eight bytes of upper
+--  So this is wider than a z/OS member name, which is eight octets of upper
 --  case A-Z, 0-9, #, $, @ with a letter or one of those three first. The
 --  reasons for taking the wider rule are his to give; the ones that follow
 --  from it are these:
@@ -17,7 +17,7 @@
 --    * the three mainframe characters and the underscore are allowed
 --      anywhere, including first, since nothing he wrote says otherwise;
 --    * no length limit is imposed here. A length limit belongs to the format
---      a member is written to -- eight bytes in an IEBCOPY unload, as many as
+--      a member is written to -- eight octets in an IEBCOPY unload, as many as
 --      the file system allows in the working form -- and that is the writing
 --      library's to enforce and report, not this package's to assume.
 --

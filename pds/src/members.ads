@@ -68,8 +68,8 @@ package Members is
       Page_Disagrees   : Boolean          := False;
       Attribute_Length : Natural          := 0;
       Attribute_Page   : String (1 .. 16) := [others => ' '];
-      --  The size in bytes where the holder knows it; 0 where it does not.
-      Byte_Length      : Natural          := 0;
+      --  The size in octets where the holder knows it; 0 where it does not.
+      Octet_Length      : Natural          := 0;
    end record;
 
    --  A member known to its holder and to nothing else: every field not

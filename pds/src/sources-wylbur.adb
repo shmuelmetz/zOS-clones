@@ -25,13 +25,13 @@ package body Sources.Wylbur is
 
    function Open_Member
      (Name  : String;
-      Bytes : String;
+      Octets : String;
       Attr  : Members.Member_Attributes;
       From  : String) return Handle
    is
    begin
       return S : Handle do
-         Streamed.Read_Member (S, Name, Bytes, Attr, From);
+         Streamed.Read_Member (S, Name, Octets, Attr, From);
       end return;
    end Open_Member;
 
@@ -49,7 +49,7 @@ package body Sources.Wylbur is
    function Nih (S : Handle) return Boolean is (S.Is_Nih);
 
    overriding procedure Parse (S : in out Handle) is
-      Data  : constant String := Streamed.Bytes (S);
+      Data  : constant String := Streamed.Octets (S);
       Where : Natural := Data'First;
 
       --  Grown as the blocks are read; a stream is parsed once.
@@ -57,11 +57,11 @@ package body Sources.Wylbur is
       Texts : Text_Array_Access := new Text_Array (1 .. 256);
       Count : Natural := 0;
 
-      function Byte (At_Index : Natural) return Natural is
+      function Octet (At_Index : Natural) return Natural is
         (Character'Pos (Data (At_Index)));
 
       function Halfword (At_Index : Natural) return Natural is
-        (Byte (At_Index) * 256 + Byte (At_Index + 1));
+        (Octet (At_Index) * 256 + Octet (At_Index + 1));
 
       procedure Wrong (Why : String; At_Index : Natural) is
       begin
@@ -120,17 +120,17 @@ package body Sources.Wylbur is
 
                declare
                   Flags  : constant Natural :=
-                    (if Nih_Here then Byte (At_Line) else 0);
-                  --  In NIH format the number's top byte carries flags, so
+                    (if Nih_Here then Octet (At_Line) else 0);
+                  --  In NIH format the number's top octet carries flags, so
                   --  only its low three bits belong to the number.
                   Top    : constant Natural :=
-                    (if Nih_Here then Byte (At_Line) mod 8
-                     else Byte (At_Line));
+                    (if Nih_Here then Octet (At_Line) mod 8
+                     else Octet (At_Line));
                   Number : constant Raw_Number :=
                     Raw_Number (Top) * 2 ** 24 +
-                    Raw_Number (Byte (At_Line + 1)) * 2 ** 16 +
-                    Raw_Number (Byte (At_Line + 2)) * 256 +
-                    Raw_Number (Byte (At_Line + 3));
+                    Raw_Number (Octet (At_Line + 1)) * 2 ** 16 +
+                    Raw_Number (Octet (At_Line + 2)) * 256 +
+                    Raw_Number (Octet (At_Line + 3));
                   Long   : constant Boolean :=
                     Nih_Here and then (Flags / 8) mod 2 = 1;   --  X'08'
                   Plain  : constant Boolean :=
@@ -140,19 +140,19 @@ package body Sources.Wylbur is
                begin
                   if Long then
                      if At_Line + 5 > Stop then
-                        Wrong ("a two-byte length that runs past its block",
+                        Wrong ("a two-octet length that runs past its block",
                                At_Line);
                      end if;
                      Length := Halfword (At_Line + 4);
                      At_Text := At_Line + 6;
                   else
-                     Length := Byte (At_Line + 4);
+                     Length := Octet (At_Line + 4);
                      At_Text := At_Line + 5;
                   end if;
 
                   if At_Text + Length - 1 > Stop then
                      Wrong ("a line of" & Natural'Image (Length) &
-                            " bytes that runs past its block", At_Line);
+                            " octets that runs past its block", At_Line);
                   end if;
 
                   declare
@@ -162,7 +162,7 @@ package body Sources.Wylbur is
                      if Plain then
                         Remember (Number, Stored);      --  stored raw
                      else
-                        --  Groups of bbbbnnnn: b blanks, then n bytes.
+                        --  Groups of bbbbnnnn: b blanks, then n octets.
                         declare
                            Line : String (1 .. 32_767);
                            Len  : Natural := 0;
@@ -173,9 +173,9 @@ package body Sources.Wylbur is
                                  Group  : constant Natural :=
                                    Character'Pos (Stored (Q));
                                  Blanks : constant Natural := Group / 16;
-                                 Bytes  : constant Natural := Group mod 16;
+                                 Octets  : constant Natural := Group mod 16;
                               begin
-                                 if Q + Bytes > Stored'Last then
+                                 if Q + Octets > Stored'Last then
                                     Wrong ("a compression group that does" &
                                            " not close", At_Text);
                                  end if;
@@ -183,11 +183,11 @@ package body Sources.Wylbur is
                                     Len := Len + 1;
                                     Line (Len) := EBCDIC_Blank;
                                  end loop;
-                                 for I in 1 .. Bytes loop
+                                 for I in 1 .. Octets loop
                                     Len := Len + 1;
                                     Line (Len) := Stored (Q + I);
                                  end loop;
-                                 Q := Q + 1 + Bytes;
+                                 Q := Q + 1 + Octets;
                               end;
                            end loop;
                            Remember (Number, Line (1 .. Len));

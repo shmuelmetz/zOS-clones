@@ -3,7 +3,7 @@
 --  Shmuel's four kinds of source (sources.ads) include three streams:
 --  unsequenced, sequenced and WYLBUR. All three are one file, read whole,
 --  with whatever its extended attribute says about its code page; they
---  differ only in how the bytes divide into lines and where the numbers
+--  differ only in how the octets divide into lines and where the numbers
 --  come from. That difference is the whole of each kind, so everything else
 --  is here.
 --
@@ -22,7 +22,7 @@ package Sources.Streamed is
 
    type Base is abstract limited new Source with private;
 
-   --  Divide the bytes into lines, and take the numbers where the kind has
+   --  Divide the octets into lines, and take the numbers where the kind has
    --  them. Each kind's own Open calls this after the file is read.
    procedure Parse (S : in out Base) is abstract;
 
@@ -36,7 +36,7 @@ package Sources.Streamed is
       return Line_Number;
 
    --  Where it was read from: the file's path, or "member X of a pds" for a
-   --  stream read over a member's bytes. It appears in the diagnostics, so
+   --  stream read over a member's octets. It appears in the diagnostics, so
    --  it says which of the two it was.
    function Path (S : Base) return String;
 
@@ -45,24 +45,24 @@ package Sources.Streamed is
    --  not an ordinary file.
    procedure Read_File (S : in out Base'Class; Path : String);
 
-   --  For the kinds: the same over a member's bytes instead of a file.
+   --  For the kinds: the same over a member's octets instead of a file.
    --  Shmuel's taxonomy puts the four kinds of source side by side, so a
    --  member stored in WYLBUR edit format, or with a sequence field, reaches
-   --  a program as that stream kind read over the member's bytes -- the
-   --  numbering is the stream kind's, and the member is where the bytes came
+   --  a program as that stream kind read over the member's octets -- the
+   --  numbering is the stream kind's, and the member is where the octets came
    --  from. The attributes are the library's, so a member's code page is not
    --  lost by reading it this way.
    procedure Read_Member
      (S     : in out Base'Class;
       Name  : String;
-      Bytes : String;
+      Octets : String;
       Attr  : Members.Member_Attributes;
       From  : String);
 
-   --  For the kinds, while parsing: the bytes as read, and the two ways to
+   --  For the kinds, while parsing: the octets as read, and the two ways to
    --  put lines in -- one at a time, with its number, or by splitting text
    --  on line ends with no numbers.
-   function Bytes (S : Base'Class) return String;
+   function Octets (S : Base'Class) return String;
 
    procedure Add_Line (S : in out Base'Class; Text : String;
                        Number : Line_Number := No_Number);
@@ -84,13 +84,13 @@ package Sources.Streamed is
 
 private
 
-   type Byte_Access is access String;
+   type Octet_Access is access String;
    type Name_Access is access String;
 
    type Base is abstract limited new Source with record
       File_Path : Name_Access;
       Base_Name : Name_Access;
-      Data      : Byte_Access;
+      Data      : Octet_Access;
       Attr      : Members.Member_Attributes;
       Store     : Line_Stores.Store;
    end record;

@@ -429,7 +429,7 @@ package body Libraries.PDS is
                      begin
                         --  The size is the one thing the file system does
                         --  know about a member.
-                        Known.Byte_Length := Natural (Size (Item));
+                        Known.Octet_Length := Natural (Size (Item));
                         Add (L, Name, Known,
                              In_Entry => False, On_Disk => True);
                      end;

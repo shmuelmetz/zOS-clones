@@ -6,7 +6,7 @@
 --
 --  Every archive is a file holding a set of named members with their
 --  attributes, so everything that does not depend on the format lives here:
---  the member table, the caseless lookup, and reading a member's bytes from
+--  the member table, the caseless lookup, and reading a member's octets from
 --  the offset and length the table records. A subclass supplies three things
 --  and no more --
 --
@@ -14,7 +14,7 @@
 --    Cannot_Represent   what the format cannot hold, named plainly
 --    Load               fill the member table from the file
 --
---  and overrides Content only where the bytes are not simply there, as a zip
+--  and overrides Content only where the octets are not simply there, as a zip
 --  member's are not.
 --
 --  Subclasses live in Libraries.Tar and its siblings. Adding a format adds a
@@ -42,9 +42,9 @@ package Libraries.Filed is
    overriding function Attributes (A : Base; Name : String)
       return Members.Member_Attributes;
 
-   --  The bytes a member occupies in the archive file. A format that stores
+   --  The octets a member occupies in the archive file. A format that stores
    --  its members as they are needs nothing more; one that packs them
-   --  overrides this and uses Raw_Content to get at the stored bytes.
+   --  overrides this and uses Raw_Content to get at the stored octets.
    overriding function Content (A : Base; Name : String) return String;
 
    --  The file the library is held in.
@@ -52,7 +52,7 @@ package Libraries.Filed is
 
    --  For the subclasses -- Libraries.Tar and its siblings, which are not
    --  children of this package, since a tar is a library and not a kind of
-   --  "filed": name the file, add a member to the table, read stored bytes,
+   --  "filed": name the file, add a member to the table, read stored octets,
    --  and find a member by name (0 when there is none).
    procedure Set_File (A : in out Base'Class; Path : String);
 
@@ -76,8 +76,8 @@ private
 
    type Filed_Entry is record
       Name   : Name_Access;
-      Offset : Natural := 0;   --  bytes from the start of the file
-      Length : Natural := 0;   --  bytes of the member as stored
+      Offset : Natural := 0;   --  octets from the start of the file
+      Length : Natural := 0;   --  octets of the member as stored
       Attr   : Members.Member_Attributes;
    end record;
 

@@ -120,7 +120,7 @@ package body Libraries.Filed is
            (Malformed'Identity,
             Path (A) & ": member """ & A.Entries (Index).Name.all &
             """ says it is" & Natural'Image (Length) &
-            " bytes but the file ends after" & Stream_Element_Offset'Image (Last));
+            " octets but the file ends after" & Stream_Element_Offset'Image (Last));
       end if;
       for I in 1 .. Length loop
          Text (I) := Character'Val (Buffer (Stream_Element_Offset (I)));

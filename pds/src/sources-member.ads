@@ -6,7 +6,7 @@
 --  attributes are the ones that library keeps. A concatenation of one part is
 --  how one library is read, which is what a DD naming one data set is.
 --
---  Lines come from splitting the member's bytes on line ends, which is right
+--  Lines come from splitting the member's octets on line ends, which is right
 --  for the working form of framework.md 4.1 (a directory, one member to a
 --  file) and for a tar. A member stored with a record format of its own, or
 --  in WYLBUR edit format, is the record I/O service's business, and that

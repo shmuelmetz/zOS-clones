@@ -62,7 +62,7 @@ package Libraries is
    function Attributes (L : Library; Name : String)
       return Members.Member_Attributes is abstract;
 
-   --  The member's bytes, as the holder has them: no code page conversion
+   --  The member's octets, as the holder has them: no code page conversion
    --  here, which is the record I/O service's work.
    function Content (L : Library; Name : String) return String is abstract;
 

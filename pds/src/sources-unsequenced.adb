@@ -11,13 +11,13 @@ package body Sources.Unsequenced is
 
    function Open_Member
      (Name  : String;
-      Bytes : String;
+      Octets : String;
       Attr  : Members.Member_Attributes;
       From  : String) return Handle
    is
    begin
       return S : Handle do
-         Streamed.Read_Member (S, Name, Bytes, Attr, From);
+         Streamed.Read_Member (S, Name, Octets, Attr, From);
       end return;
    end Open_Member;
 
@@ -34,7 +34,7 @@ package body Sources.Unsequenced is
    begin
       --  Nothing to take out and nothing to number: the lines are the
       --  records as they stand.
-      Streamed.Split_Lines (S, Streamed.Bytes (S));
+      Streamed.Split_Lines (S, Streamed.Octets (S));
    end Parse;
 
 end Sources.Unsequenced;

@@ -70,7 +70,7 @@ package Sources is
    function Attributes (S : Source) return Members.Member_Attributes
      is abstract;
 
-   --  The bytes as its storage has them, undivided and unconverted: no code
+   --  The octets as its storage has them, undivided and unconverted: no code
    --  page conversion here, that being the record I/O service's work.
    function Content (S : Source) return String is abstract;
 

@@ -41,7 +41,7 @@ package body Code_Pages is
                   Page_Name   => Name,
                   Forward     => [others => No_Code_Point],
                   Reverse_Map => [others => (0, False)]);
-      Seen      : array (Byte) of Boolean := [others => False];
+      Seen      : array (Octet) of Boolean := [others => False];
       Line_No   : Natural := 0;
    begin
       if not Ada.Directories.Exists (File_Name) then
@@ -66,7 +66,7 @@ package body Code_Pages is
             Space := Ada.Strings.Fixed.Index (Trimmed, " ");
             if Space = 0 then
                raise Malformed with
-                 Where & ": expected a byte and a code point, found """
+                 Where & ": expected a octet and a code point, found """
                  & Trimmed & """";
             end if;
             declare
@@ -76,16 +76,16 @@ package body Code_Pages is
                  Ada.Strings.Fixed.Trim (Trimmed (Space + 1 .. Trimmed'Last),
                                          Ada.Strings.Both);
                B_Val  : constant Code_Point := Hex_Value (B_Text, Where);
-               B      : Byte;
+               B      : Octet;
             begin
                if B_Val > 16#FF# then
                   raise Malformed with
-                    Where & ": " & B_Text & " is not a byte";
+                    Where & ": " & B_Text & " is not a octet";
                end if;
-               B := Byte (B_Val);
+               B := Octet (B_Val);
                if Seen (B) then
                   raise Malformed with
-                    Where & ": byte " & B_Text & " appears twice";
+                    Where & ": octet " & B_Text & " appears twice";
                end if;
                Seen (B) := True;
                if C_Text = "undefined" then
@@ -107,11 +107,11 @@ package body Code_Pages is
       end loop;
       Ada.Text_IO.Close (File);
 
-      for B in Byte'Range loop
+      for B in Octet'Range loop
          if not Seen (B) then
             raise Malformed with
-              File_Name & ": the table has no line for byte "
-              & Byte'Image (B);
+              File_Name & ": the table has no line for octet "
+              & Octet'Image (B);
          end if;
       end loop;
 
@@ -120,23 +120,23 @@ package body Code_Pages is
 
    function Name (Of_Page : Page) return String is (Of_Page.Page_Name);
 
-   function To_Code_Point (Of_Page : Page; B : Byte) return Code_Point is
+   function To_Code_Point (Of_Page : Page; B : Octet) return Code_Point is
      (Of_Page.Forward (B));
 
-   function Is_Undefined (Of_Page : Page; B : Byte) return Boolean is
+   function Is_Undefined (Of_Page : Page; B : Octet) return Boolean is
      (Of_Page.Forward (B) = No_Code_Point);
 
    function Is_Represented (Of_Page : Page; C : Code_Point) return Boolean is
      (C <= 16#FFFF# and then Of_Page.Reverse_Map (C).Present);
 
-   function To_Byte (Of_Page : Page; C : Code_Point) return Byte is
+   function To_Octet (Of_Page : Page; C : Code_Point) return Octet is
    begin
       if not Is_Represented (Of_Page, C) then
          raise Not_Represented with
            "code point U+" & Code_Point'Image (C)
-           & " has no byte in code page " & Of_Page.Page_Name;
+           & " has no octet in code page " & Of_Page.Page_Name;
       end if;
       return Of_Page.Reverse_Map (C).B;
-   end To_Byte;
+   end To_Octet;
 
 end Code_Pages;

@@ -9,7 +9,7 @@ package body Sources.Streamed is
 
    use type Ada.Directories.File_Kind;
 
-   --  The whole file, as bytes, one Character to a byte: a stream may be in
+   --  The whole file, as octets, one Character to a octet: a stream may be in
    --  any code page, so nothing here reads it as text.
    function Read_Whole (Path : String) return String is
       use Ada.Streams;
@@ -58,7 +58,7 @@ package body Sources.Streamed is
       S.Base_Name := new String'(Ada.Directories.Simple_Name (Path));
       S.Data      := new String'(Read_Whole (Path));
       S.Attr      := Members.No_Attributes;
-      S.Attr.Byte_Length := S.Data'Length;
+      S.Attr.Octet_Length := S.Data'Length;
 
       --  Whatever the stream itself knows: its code page, where the file
       --  system carries the attribute. No test for support first -- an
@@ -85,18 +85,18 @@ package body Sources.Streamed is
    procedure Read_Member
      (S     : in out Base'Class;
       Name  : String;
-      Bytes : String;
+      Octets : String;
       Attr  : Members.Member_Attributes;
       From  : String)
    is
    begin
       S.File_Path := new String'("member " & Name & " of " & From);
       S.Base_Name := new String'(Name);
-      S.Data      := new String'(Bytes);
+      S.Data      := new String'(Octets);
       S.Attr      := Attr;
-      --  The library knows the length; where it does not, the bytes do.
-      if S.Attr.Byte_Length = 0 then
-         S.Attr.Byte_Length := Bytes'Length;
+      --  The library knows the length; where it does not, the octets do.
+      if S.Attr.Octet_Length = 0 then
+         S.Attr.Octet_Length := Octets'Length;
       end if;
       Parse (S);
    end Read_Member;
@@ -119,7 +119,7 @@ package body Sources.Streamed is
 
    function Path (S : Base) return String is (S.File_Path.all);
 
-   function Bytes (S : Base'Class) return String is (S.Data.all);
+   function Octets (S : Base'Class) return String is (S.Data.all);
 
    procedure Add_Line (S : in out Base'Class; Text : String;
                        Number : Line_Number := No_Number) is
