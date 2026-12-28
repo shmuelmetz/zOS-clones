@@ -55,6 +55,22 @@ call runTool exe '--convert 8859-1 037' tables mid back
 call check 'a 256-byte file round trips through 037 and Latin-1 unchanged',,
     bytesOf(src), bytesOf(back)
 
+/* EBCDIC 037 and 1047 differ in six positions, and the brackets are the
+   reason section 2 says the wrong choice damages source code with no error
+   message. The 1047 table comes from ICU's ibm-1047_P100-1995, made by IBM
+   from 34B00417.RPMAP100. */
+p037 = show(exe, '037', tables); p1047 = show(exe, '1047', tables)
+differ = 0
+do b over p037~allIndexes
+    if p037[b] \== p1047[b] then differ = differ + 1
+end
+call check '037 and 1047 differ in six positions', differ, 6
+call check 'left bracket is BA in 037', p037['BA'], '005B'
+call check 'left bracket is AD in 1047', p1047['AD'], '005B'
+call check 'right bracket is BB in 037', p037['BB'], '005D'
+call check 'right bracket is BD in 1047', p1047['BD'], '005D'
+call check 'AD is eth in 037, not a bracket', p037['AD'], '00DD'
+
 /* A table that is not there is an error naming the page, never a silent
    default (section 2: never guess silently). */
 out = .array~new

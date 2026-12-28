@@ -28,17 +28,28 @@ also what the test suite drives.
 code point in hex or `undefined`. Every byte has a line; a table missing one is
 rejected.
 
-**Provenance.** Generated 27 December 2026 from the tables in Python's own
-codecs (`cp037`, `cp437`, `cp850`, `iso8859_1`, `iso8859_15`, `cp862`,
-`iso8859_8`, `cp1255`), which follow the Unicode Consortium mapping files.
-Each file carries the same note in its header. **They have not been verified
-against the vendors' own tables** -- IBM CDRA for the EBCDIC and PC pages, the
-ISO standards for the 8859 pages -- and must be before they are used on
-anyone's data.
+**Provenance, and what is still owed.**
 
-**EBCDIC 1047 is missing.** Section 2 names 037 and 1047 together, because
-they differ in the brackets and a few other characters and the wrong choice
-damages source code without any error message. Python has no 1047 codec, and
-the table is not reconstructed from memory here: the service refuses a page it
-has no table for, which is the correct behavior, and the table has to come from
-an authoritative source. Issue #8.
+`1047.tbl` is made from `ucm/ibm-1047_P100-1995.ucm` by `mktable.rex`, this
+directory's ooRexx generator, which inverts the ICU charset file's round-trip
+mappings and rejects a byte claimed twice. That file is ICU's, built by IBM's
+own `rptp2ucm` from the registration source files 34B00417.RPMAP100 and
+041734B0.TPMAP100, so the mapping is the vendor's. Fallback mappings in it are
+dropped: a fallback puts a second character on a byte already used, which is a
+substitution.
+
+    rexx codepage\mktable.rex ucm\ibm-1047_P100-1995.ucm 1047 tables\1047.tbl
+
+**037 and 1047 differ in six positions** -- 5F, AD, B0, BA, BB and BD -- and
+the brackets are among them: `[` is BA in 037 and AD in 1047, `]` is BB and BD.
+That is what section 2 means by damage without an error message, and
+`tests/codepage` asserts all six.
+
+The other eight tables -- 037, 437, 850, 8859-1, 8859-15, 862, 8859-8, 1255 --
+were generated on 27 December 2026 from the tables in Python's codecs, which
+follow the Unicode Consortium mapping files. **That is a convenience, not an
+authority, and they are owed the same treatment as 1047**: the vendor's own
+file (ICU's `ibm-*.ucm`, IBM CDRA) or the ISO standard, run through
+`mktable.rex`. Each file says so in its header. Issue #8 tracks it. The 037
+table's six differing positions do agree with the authoritative 1047 file,
+which is one check passed, not a verification.
