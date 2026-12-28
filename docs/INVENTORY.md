@@ -174,10 +174,12 @@ original's own layout, read as it stands, for an IEBCOPY unload.
 Met today by the directory form, which keeps every statistic in its entry file,
 and by tar, which keeps none and says so. The other formats are drafted and not
 built (`pds/src/draft/`): the byte-stream library, IEBCOPY, XMIT, AWS tape,
-zip, 7z, TERSE, and the compressed wrappers. The wrappers nest -- a `.trs` of
-an XMIT of an unload is the usual way mainframe material arrives -- and each
-class answers for what it found inside rather than for what its own format
-allows.
+zip, 7z, TERSE, and the compressed wrappers. Two of those carry a library
+because they were built to: an IEBCOPY unload, and a TERSE of a partitioned
+data set, which packs the directory with the members (*z/OS MVS Diagnosis:
+Tools and Service Aids*, "AMATERSE: Pack and unpack a data set"). A wrapper --
+a tape image, a compressed stream -- answers for what it found inside rather
+than for what its own format allows.
 
 ### The directory is indexed, not searched from one end
 

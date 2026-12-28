@@ -41,7 +41,7 @@ current and modified line counts, and the userid.
 | gz of an archive (`.tar.gz`, an unload) | one compressed stream | **Inherited** from the archive inside | what the inner format loses |
 | gz of one member (`PARSER.gz`) | one compressed stream | **By_Extension**: a gz extra subfield (section 5.1) | record format and length, code page, unless the keywords carry them |
 | bz2, xz, Z | one compressed stream | **Inherited**, or **None** for a single member | what the inner format loses; these three have no header field of their own |
-| TERSE (`.trs`, TRSMAIN and AMATERSE) | one compressed stream, written on the original | **Inherited** from what was tersed | what the inner format loses; the data set's own attributes survive (section 5.2) |
+| TERSE (`.trs`, TRSMAIN and AMATERSE) | one compressed data set, written on the original | **Native** where a PDS was tersed: its directory comes with it. **None** where a sequential data set was | nothing of a tersed PDS; the data set's own attributes survive either way (section 5.2) |
 | ar | one file, members with a short header | **None** | as 7z, and the names are short |
 
 Two notes on the table. A **directory** is two cases, not one: this project's
@@ -204,39 +204,57 @@ the subfield layout are **to be verified against RFC 1952** before code is
 written; this section is marked unverified until then, by the same rule as
 section 4.2.
 
-### 5.2 TERSE, the one the material actually arrives in
+### 5.2 TERSE packs a data set, and a PDS is a data set
 
-TERSE is the mainframe's own compressed stream -- written by TRSMAIN, and by
-AMATERSE after it -- and it matters here out of proportion to its elegance,
-because it is how mainframe material is actually shipped: a file from the CBT
-tape, a vendor's package or a dump sent for diagnosis arrives as `.trs`, and
-very often as a terse of an XMIT of an unload. So the wrappers nest, and this
-project handles them by composing rather than by special cases:
+TERSE -- TRSMAIN, and AMATERSE after it -- packs a data set for transfer,
+typically by FTP, and unpacks it at the other end. The first draft of this
+section called it a wrapper around an XMIT and was wrong twice over, as Shmuel
+pointed out on 28 December 2026 ("When did they start tersing XMIT? Doesn't
+AMATERSE have PDS support?"). Checked against the manual rather than argued:
 
-    SOMEFILE.trs  ->  terse      ->  XMIT     ->  unload   ->  the members
-                      (5.2)          (4.2)        (4.2)
+**AMATERSE packs a partitioned data set directly.** The z/OS 3.1
+documentation lists what it supports -- sequential data sets, which VM TERSE
+can unpack; partitioned data sets, and PDSEs that hold no program objects;
+large format data sets; fixed and variable, blocked and unblocked, spanned and
+unspanned records; and records carrying printer control characters.
 
-**Statistics: Inherited**, like any wrapper -- the compression records none
-and loses none, and the answer is whatever the unload inside carries, which is
-everything.
+So TERSE is **not only a wrapper**, and it is the one archive format here
+besides the unload that was built to carry a library:
 
-What sets it apart from gz is the other half of the directory entry. A terse
-stream carries **the data set's own attributes** -- its record format, record
-length and block size -- because it was written to restore a data set and not
-merely a file. So a tersed *sequential* data set, which holds no directory at
-all and therefore no statistics, still yields a member that knows its record
-format and length, where the same data in a gz would know neither. That is
-worth having and is reported through the ordinary attributes, not through the
-statistics.
+- **A tersed PDS is a library.** Its directory is packed with it, so the ISPF
+  statistics come across as the original kept them, which is `Native` -- the
+  mapping is the original's own, as section 4.2 describes for an unload, and
+  not a scheme of ours. Statistics are lost only to the extent the original
+  had already lost them.
+- **A tersed sequential data set is one member**, because there is no
+  directory in it to hold anything: `None` for statistics, and the member
+  named by the data set.
+- **Either way the data set's attributes survive** -- record format, record
+  length, block size -- because a terse was written to restore a data set, not
+  merely a file. That is what sets it apart from gz, where the same data would
+  arrive knowing neither its format nor its length, and it comes through the
+  ordinary member attributes rather than the statistics.
+- **A PDSE holding program objects is out of scope**, by the manual's own
+  list, and is refused by name rather than half read.
 
-Two methods have to be told apart (TRSMAIN's and AMATERSE's PACK and SPACK),
-and a stream whose method this build cannot decompress is refused with the
-method named, never read as though it were another.
+**Nothing here claims that an XMIT is usually tersed.** An XMIT file is itself
+a sequential data set, so a terse of one is possible and would nest -- terse,
+then XMIT, then the unload inside it -- and the classes compose if it turns up.
+But the usual forms are the two the manual describes: a data set tersed
+directly, or a data set transmitted. No source was found for the chain the
+first draft asserted, and the assertion is withdrawn.
 
-As with the other wrappers, the exact header layout, the method flags and the
-attribute fields are **to be verified against the documentation** -- *z/OS MVS
-Diagnosis: Tools and Service Aids* for AMATERSE, with the FORM code filled in
-from the edition used -- and this section is unverified until then.
+Two methods still have to be told apart (TRSMAIN's and AMATERSE's PACK and
+SPACK), and a stream whose method this build cannot decompress is refused with
+the method named, never read as though it were the other.
+
+Source: *z/OS MVS Diagnosis: Tools and Service Aids*, "AMATERSE: Pack and
+unpack a data set", z/OS 3.1 edition, read 28 December 2026
+(<https://www.ibm.com/docs/en/zos/3.1.0?topic=aids-amaterse-pack-unpack-data-set>);
+the FORM code of the 2.4 edition is GA32-0905-40 and the 3.1 edition's was not
+confirmed. The supported data set kinds above are from that page. The header
+layout, the method flags and the attribute fields are **not** on it and remain
+to be found before code is written.
 
 Whatever is inside, there is no reading one member out of the middle of a
 compressed stream: it is decompressed from its start, so listing a compressed
