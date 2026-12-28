@@ -121,13 +121,25 @@ call SysMkDir work
 call SysMkDir lib
 call writeFile v1, copies('a', 90) || '0A'x
 call writeFile v2, copies('b', 90) || '0A'x
+/* The volume's units, read rather than stated: a member of a few octets
+   occupies a whole cluster, so the member and its generation occupy two. */
+geo = run(exe, '--space' quoted(lib))
+sectorOctets = field(geo, 'sector-octets')
+clusterOctets = field(geo, 'cluster-octets')
+if \ sectorOctets~dataType('W') | \ clusterOctets~dataType('W') ,
+   | sectorOctets = 0 then do
+    say 'skip: the volume holding' work 'did not report its geometry'
+    call cleanUp work
+    return 0
+end
+perCluster = clusterOctets % sectorOctets
 call run exe, '--set-library' quoted(lib) ,
-    'maxgens=2 sectorsize=100 allocated=4 dirblocks=1'
+    'maxgens=2 allocated=' || (4 * perCluster) 'dirblocks=1'
 call run exe, '--add' quoted(lib) 'MEM' quoted(v1)
 call run exe, '--replace' quoted(lib) 'MEM' quoted(v2)
 space = run(exe, '--space' quoted(lib))
-call check 'a generation is a copy, and takes a sector', ,
-    field(space, 'used'), '2'
+call check 'a generation is a copy, and takes its own cluster', ,
+    field(space, 'used'), 2 * perCluster
 
 call cleanUp work
 return 0

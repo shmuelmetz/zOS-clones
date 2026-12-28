@@ -3,6 +3,7 @@
 with Ada.Streams.Stream_IO;
 with Ada.Strings.Fixed;
 with Ada.Exceptions;
+with Diagnostics;
 
 package body Libraries.Tar is
 
@@ -31,7 +32,7 @@ package body Libraries.Tar is
       for C of S loop
          exit when C = Character'Val (0) or else C = ' ';
          if C not in '0' .. '7' then
-            Ada.Exceptions.Raise_Exception
+            Diagnostics.Fail
               (Malformed'Identity,
                Path & ": the header at offset" & Natural'Image (Offset) &
                " has """ & S & """ where an octal number was expected");
@@ -84,7 +85,7 @@ package body Libraries.Tar is
          Stream_IO.Read (File, Header, Last);
          exit when Last = 0;
          if Natural (Last) < Block then
-            Ada.Exceptions.Raise_Exception
+            Diagnostics.Fail
               (Malformed'Identity,
                Path & ": the file ends after" & Natural'Image (Offset) &
                " octets, inside a header");
@@ -130,7 +131,7 @@ package body Libraries.Tar is
          if Stream_IO.Is_Open (File) then
             Stream_IO.Close (File);
          end if;
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Malformed'Identity,
             Path & ": cannot be read as a tar archive: " &
             Ada.Exceptions.Exception_Message (E));

@@ -6,10 +6,11 @@ with Ada.Text_IO;
 with Ada.Calendar.Formatting;
 with Ada.Characters.Handling;
 with Ada.Strings.Fixed;
-with Ada.Exceptions;
+with Diagnostics;
 with Ada.Unchecked_Deallocation;
 with Ada.Streams.Stream_IO;
 with File_Attributes;
+with Volume_Geometry;
 with Members; use Members;
 
 with Numbering;
@@ -203,7 +204,7 @@ package body Libraries.PDS is
    procedure Complain
      (Path : String; Line_No : Natural; Text : String) is
    begin
-      Ada.Exceptions.Raise_Exception
+      Diagnostics.Fail
         (Malformed'Identity,
          Path & " line" & Natural'Image (Line_No) & ": " & Text);
    end Complain;
@@ -276,8 +277,6 @@ package body Libraries.PDS is
                     Natural'Value (Item (Eq + 1 .. Item'Last));
                elsif Item (Item'First .. Eq - 1) = "maxgens" then
                   L.Max_Gens := Natural'Value (Item (Eq + 1 .. Item'Last));
-               elsif Item (Item'First .. Eq - 1) = "sectorsize" then
-                  L.Sector_Size := Natural'Value (Item (Eq + 1 .. Item'Last));
                elsif Item (Item'First .. Eq - 1) = "allocated" then
                   L.Allocation := Natural'Value (Item (Eq + 1 .. Item'Last));
                elsif Item (Item'First .. Eq - 1) = "dirblocks" then
@@ -298,13 +297,31 @@ package body Libraries.PDS is
                                   Value & """");
                      end if;
                   end;
+               elsif Item (Item'First .. Eq - 1) = "sectorsize"
+                 or else Item (Item'First .. Eq - 1) = "blocksize"
+               then
+                  --  Headers written by earlier versions of this package
+                  --  stated the unit. It is the volume's: read, not stated,
+                  --  and reinterpreting the stated number would charge
+                  --  members by a size no device has.
+                  Complain (Path, Line_No,
+                            "the header states " &
+                            Item (Item'First .. Eq - 1) &
+                            ", which is the volume's and not the library's:" &
+                            " the sector and cluster are read from the file" &
+                            " system, which here reports" &
+                            Natural'Image (L.Sector_Size) &
+                            " octets to the sector and" &
+                            Natural'Image (L.Cluster_Size) &
+                            " to the cluster. Take the word out of the" &
+                            " header; allocated= is still the library's");
                else
                   Complain (Path, Line_No,
                             "the header names """ &
                             Item (Item'First .. Eq - 1) &
                             """, which this version does not know; it knows" &
-                            " lrecl, maxgens, sectorsize, allocated," &
-                            " dirblocks, wasted and reuse");
+                            " lrecl, maxgens, allocated, dirblocks, wasted" &
+                            " and reuse");
                end if;
             exception
                when Malformed =>
@@ -492,7 +509,7 @@ package body Libraries.PDS is
       use Ada.Directories;
    begin
       if not Exists (Path) or else Kind (Path) /= Directory then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_A_Library'Identity, Path & " is not a directory");
       end if;
 
@@ -500,6 +517,24 @@ package body Libraries.PDS is
          L.Path    := Path;
          L.Entries := null;
          L.Used    := 0;
+
+         --  The volume's own units, not anybody's statement of them. A
+         --  volume that cannot be asked leaves both 0, which reads as "space
+         --  not modelled" -- the same answer as a library with no allocation,
+         --  and for the same reason: nothing to measure against.
+         begin
+            declare
+               U : constant Volume_Geometry.Units :=
+                 Volume_Geometry.Of_Path (Path);
+            begin
+               L.Sector_Size  := U.Sector_Octets;
+               L.Cluster_Size := U.Cluster_Octets;
+            end;
+         exception
+            when Volume_Geometry.Unknown =>
+               L.Sector_Size  := 0;
+               L.Cluster_Size := 0;
+         end;
 
          Read_Entry_File (L);
 
@@ -605,7 +640,7 @@ package body Libraries.PDS is
       return String is
    begin
       if Index > L.Used then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_Found'Identity,
             L.Path & ": there is no member number" & Positive'Image (Index) &
             "; the library holds" & Natural'Image (L.Used));
@@ -621,7 +656,7 @@ package body Libraries.PDS is
       I : constant Natural := Find (L, Name);
    begin
       if I = 0 then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_Found'Identity,
             L.Path & " has no member named """ & Name & """");
       end if;
@@ -633,7 +668,7 @@ package body Libraries.PDS is
       I : constant Natural := Find (L, Name);
    begin
       if I = 0 then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_Found'Identity,
             L.Path & " has no member named """ & Name & """");
       end if;
@@ -644,7 +679,7 @@ package body Libraries.PDS is
       I : constant Natural := Find (L, Name);
    begin
       if I = 0 then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_Found'Identity,
             L.Path & " has no member named """ & Name & """");
       end if;
@@ -663,7 +698,7 @@ package body Libraries.PDS is
       I : constant Natural := Find (L, Name);
    begin
       if I = 0 then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_Found'Identity,
             L.Path & " has no member named """ & Name & """");
       end if;
@@ -711,18 +746,14 @@ package body Libraries.PDS is
    --  cannot drift apart from Member_Path's.
    procedure Not_There (L : Handle; Name : String) is
    begin
-      Ada.Exceptions.Raise_Exception
+      Diagnostics.Fail
         (Not_Found'Identity,
          L.Path & " has no member named """ & Name & """");
    end Not_There;
 
    function Sector_Octets (L : Handle) return Natural is (L.Sector_Size);
 
-   procedure Set_Sector_Octets (L : in out Handle; Octets : Natural) is
-   begin
-      L.Sector_Size := Octets;
-      L.Dirty := True;
-   end Set_Sector_Octets;
+   function Cluster_Octets (L : Handle) return Natural is (L.Cluster_Size);
 
    function Allocated_Sectors (L : Handle) return Natural is (L.Allocation);
 
@@ -748,18 +779,27 @@ package body Libraries.PDS is
       L.Dirty := True;
    end Set_Reuse;
 
-   --  Simulated only when the library states both: a sector size alone says
-   --  nothing about how much room there is.
+   --  Simulated only where the volume answered with its units AND the library
+   --  states an allocation: the geometry alone says nothing about how much
+   --  room this library is to have.
    function Space_Modelled (L : Handle) return Boolean is
-     (L.Sector_Size /= 0 and then L.Allocation /= 0);
+     (L.Cluster_Size /= 0 and then L.Allocation /= 0);
 
+   --  What a member of this many octets occupies. A file occupies whole
+   --  clusters -- that is what the file system takes away from the volume --
+   --  and the count is given in sectors, the unit of transfer, which is what
+   --  the allocation is stated in. An empty member occupies nothing.
    function Sectors_For (L : Handle; Octets : Natural) return Natural is
+      Clusters : Natural;
    begin
-      if L.Sector_Size = 0 then
+      if L.Cluster_Size = 0 or else L.Sector_Size = 0 then
          return 0;
       end if;
-      --  A part-used sector is a used sector, as on the real thing.
-      return (Octets + L.Sector_Size - 1) / L.Sector_Size;
+      if Octets = 0 then
+         return 0;
+      end if;
+      Clusters := (Octets + L.Cluster_Size - 1) / L.Cluster_Size;
+      return Clusters * (L.Cluster_Size / L.Sector_Size);
    end Sectors_For;
 
    --  Derived, from the sizes of the members that are there.
@@ -830,10 +870,12 @@ package body Libraries.PDS is
       --  Only a library emulating the original can be short of room while
       --  holding sectors it has already freed, so only there can a compress
       --  be the answer; under the free list there is nothing to compact.
-      Ada.Exceptions.Raise_Exception
+      Diagnostics.Fail
         (Out_Of_Space'Identity,
          "writing member " & Name & " needs" & Natural'Image (Needed) &
-         " sectors of" & Natural'Image (L.Sector_Size) & " octets;" &
+         " sectors of" & Natural'Image (L.Sector_Size) & " octets (the" &
+         " volume allocates in clusters of" &
+         Natural'Image (L.Cluster_Size) & ");" &
          Natural'Image (Free_Sectors (L)) & " free and" &
          Natural'Image (Wasted_Sectors (L)) & " wasted in" &
          Natural'Image (L.Allocation) & " allocated" &
@@ -855,7 +897,7 @@ package body Libraries.PDS is
       then
          return;
       end if;
-      Ada.Exceptions.Raise_Exception
+      Diagnostics.Fail
         (Directory_Full'Identity,
          "the directory of " & L.Path & " holds" &
          Natural'Image (Directory_Octets (L)) & " octets in" &
@@ -934,7 +976,7 @@ package body Libraries.PDS is
 
    procedure No_Generation (L : Handle; Name : String; Back : Positive) is
    begin
-      Ada.Exceptions.Raise_Exception
+      Diagnostics.Fail
         (No_Such_Generation'Identity,
          "member " & Name & " of " & L.Path & " has" &
          Natural'Image (Generation_Count (L, Name)) &
@@ -1046,7 +1088,7 @@ package body Libraries.PDS is
    begin
       Member_Names.Check (Name);
       if Has_Member (L, Name) then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Already_Exists'Identity,
             "the library " & L.Path & " already holds a member " &
             Canonical_Name (L, Name) & "; replacing it is Replace_Member");
@@ -1177,8 +1219,7 @@ package body Libraries.PDS is
                  then " lrecl=" & Image (L.Default_Len) else "") &
                 (if L.Max_Gens /= 0
                  then " maxgens=" & Image (L.Max_Gens) else "") &
-                (if L.Sector_Size /= 0
-                 then " sectorsize=" & Image (L.Sector_Size) else "") &
+
                 (if L.Allocation /= 0
                  then " allocated=" & Image (L.Allocation) else "") &
                 (if L.Dir_Blocks /= 0

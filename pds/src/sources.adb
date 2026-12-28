@@ -1,7 +1,7 @@
 --  Sources -- body. See sources.ads. Only what the class settles for every
 --  kind lives here: the number form, and the code page questions.
 
-with Ada.Exceptions;
+with Diagnostics;
 with Ada.Strings.Fixed;
 with Ada.Characters.Handling;
 
@@ -42,7 +42,7 @@ package body Sources is
 
       procedure Reject is
       begin
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_A_Number'Identity,
             """" & S & """ is not a line number (iiii.fff or iiii)");
       end Reject;
@@ -74,7 +74,7 @@ package body Sources is
       end if;
 
       if Whole > 99_999 then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_A_Number'Identity,
             """" & S & """ is over 99999.999, the largest line number");
       end if;
@@ -87,7 +87,7 @@ package body Sources is
    is
    begin
       if Index > S.Line_Count then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (No_Such_Line'Identity,
             "this source has" & Natural'Image (S.Line_Count) &
             " lines; there is no number" & Positive'Image (Index));

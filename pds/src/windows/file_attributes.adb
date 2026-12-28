@@ -12,6 +12,7 @@ with Ada.Text_IO;
 with Ada.Characters.Handling;
 with Ada.Strings.Fixed;
 with Ada.Exceptions;
+with Diagnostics;
 
 package body File_Attributes is
 
@@ -43,7 +44,7 @@ package body File_Attributes is
          if Is_Open (File) then
             Close (File);
          end if;
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Attribute_Error'Identity,
             Path & ": cannot read the " & Name & " stream: " &
             Ada.Exceptions.Exception_Message (E));

@@ -1,6 +1,6 @@
 --  Numbering -- body. See numbering.ads.
 
-with Ada.Exceptions;
+with Diagnostics;
 with Ada.Characters.Handling;
 
 package body Numbering is
@@ -16,7 +16,7 @@ package body Numbering is
             --  The last eight columns of the record. A record shorter than
             --  the field has nowhere to put a number.
             if Length < 9 then
-               Ada.Exceptions.Raise_Exception
+               Diagnostics.Fail
                  (Unknown_Placement'Identity,
                   "the standard field is the last eight columns, and a" &
                   " record of" & Natural'Image (Length) &
@@ -30,7 +30,7 @@ package body Numbering is
             return Field'(First => 1, Last => 8);
 
          when Members.Unspecified | Members.Undefined =>
-            Ada.Exceptions.Raise_Exception
+            Diagnostics.Fail
               (Unknown_Placement'Identity,
                "the standard field is the last eight columns of a" &
                " fixed-length record and the first eight of a" &
@@ -77,7 +77,7 @@ package body Numbering is
       elsif Lower = "wylbur" then
          return Wylbur;
       else
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Unknown_Numbering'Identity,
             """" & S & """ is not a numbering; it is one of none, std," &
             " cob, stdcob, wylbur");

@@ -111,24 +111,33 @@ package Libraries.PDS is
      (Reuse_At_Once,       --  the structure: a free list, reused at once
       Emulate_Compress);   --  the original's behavior, for fidelity only
 
-   --  Octets in a sector, 0 where the library states none.
+   --  THE UNIT IS THE SECTOR, AND IT IS THE VOLUME'S (Shmuel, 28 December
+   --  2026: "BLKSIZE has no relevance on PC, and the natural unit for DASD
+   --  I/O on a PC is a sector"; then, when the first attempt renamed the
+   --  words and left the model alone, "You did *NOT* change to sectors. Look
+   --  up sector in a PC context").
    --
-   --  THE UNIT IS THE SECTOR, not the block (Shmuel, 28 December 2026:
-   --  "unit=sector?"). The two had been one word here, and they are two
-   --  things: a block is a record-blocking unit -- BLKSIZE, how many records
-   --  go into one physical write -- while the space a data set occupies is
-   --  measured in what the device allocates under it. Blocking belongs to
-   --  the record I/O service, which is where BLKSIZE now lives; what this
-   --  package accounts for is space, so it counts sectors. The directory is
-   --  still counted in directory blocks, because a partitioned data set's
-   --  directory really is allocated in 256-octet blocks.
+   --  Two corrections, and only the first was about a word. A block is a
+   --  record-blocking unit -- BLKSIZE, how many records go into one physical
+   --  write -- which has no relevance on a PC and no input to this software;
+   --  space is what the device and its file system allocate. And a sector is
+   --  not a number anybody states: it is the smallest unit the device reads
+   --  or writes, 512 octets or 4096, fixed by the device, with the file
+   --  system allocating in clusters of whole sectors and a file occupying
+   --  whole clusters however few octets it holds. So the geometry is READ
+   --  from the volume the library sits on (volume_geometry.ads), and what a
+   --  library may state is its allocation, which is a simulated quota and
+   --  nobody's device property. The directory is still counted in directory
+   --  blocks, because a partitioned data set's directory really is allocated
+   --  in 256-octet blocks.
    function Sector_Octets (L : Handle) return Natural;
-   procedure Set_Sector_Octets (L : in out Handle; Octets : Natural);
+   function Cluster_Octets (L : Handle) return Natural;
 
-   --  Sectors allocated to the data, 0 where the library states none. A
-   --  real allocation is in tracks and cylinders above the sector, and a
-   --  caller that cares about those converts: this package will not pretend
-   --  to a geometry no file system has.
+   --  Sectors allocated to the data, 0 where the library states none, which
+   --  means "unlimited here" rather than "no room". A real allocation on the
+   --  original is in tracks and cylinders above the sector, and a caller that
+   --  cares converts: this package will not pretend to a geometry no file
+   --  system has.
    function Allocated_Sectors (L : Handle) return Natural;
    procedure Set_Allocated_Sectors (L : in out Handle; Sectors : Natural);
 
@@ -154,7 +163,8 @@ package Libraries.PDS is
    function Directory_Octets_Used (L : Handle) return Natural;
    function Directory_Octets (L : Handle) return Natural;
 
-   --  Sectors a member of this many octets would take.
+   --  Sectors a member of this many octets would take: whole clusters, as on
+   --  the volume, expressed in the sectors they come to.
    function Sectors_For (L : Handle; Octets : Natural) return Natural;
 
    --  Add a member. The name must be a member name (member_names.ads) and
@@ -267,7 +277,8 @@ private
       Default_Len : Natural := 0;
       Max_Gens    : Natural := 0;
       --  The space (see "Space, and the members that use it" above).
-      Sector_Size  : Natural := 0;
+      Sector_Size  : Natural := 0;   --  read from the volume, never stated
+      Cluster_Size : Natural := 0;   --  likewise: the allocation unit
       Allocation  : Natural := 0;
       Dir_Blocks  : Natural := 0;
       Waste       : Natural := 0;   --  recorded: deletion leaves no trace

@@ -85,7 +85,7 @@ reclaims it; a member that will not fit is refused with what is needed, what is
 free, what is wasted and whether a compress would make room, leaving the
 library as it was; a member replaced leaves its old space behind under a
 partitioned data set's rules and reuses it at once under a PDSE's; the
-directory is counted in octets; and a library that states no block size and
+directory is counted in octets; and a library that states no
 allocation has no space simulated and refuses nothing.
 
 `t-generations.rex` drives the number of generations as part of the library's

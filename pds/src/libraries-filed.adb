@@ -2,7 +2,7 @@
 
 with Ada.Streams.Stream_IO;
 with Ada.Characters.Handling;
-with Ada.Exceptions;
+with Diagnostics;
 
 package body Libraries.Filed is
 
@@ -61,7 +61,7 @@ package body Libraries.Filed is
       return String is
    begin
       if Index > A.Used then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_Found'Identity,
             Path (A) & ": there is no member number" &
             Positive'Image (Index) & "; the archive holds" &
@@ -79,7 +79,7 @@ package body Libraries.Filed is
       I : constant Natural := Find (Base'Class (A), Name);
    begin
       if I = 0 then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_Found'Identity,
             Path (A) & " has no member named """ & Name & """");
       end if;
@@ -92,7 +92,7 @@ package body Libraries.Filed is
       I : constant Natural := Find (Base'Class (A), Name);
    begin
       if I = 0 then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_Found'Identity,
             Path (A) & " has no member named """ & Name & """");
       end if;
@@ -116,7 +116,7 @@ package body Libraries.Filed is
       Stream_IO.Read (File, Buffer, Last);
       Stream_IO.Close (File);
       if Natural (Last) < Length then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Malformed'Identity,
             Path (A) & ": member """ & A.Entries (Index).Name.all &
             """ says it is" & Natural'Image (Length) &
@@ -140,7 +140,7 @@ package body Libraries.Filed is
       I : constant Natural := Find (Base'Class (A), Name);
    begin
       if I = 0 then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_Found'Identity,
             Path (A) & " has no member named """ & Name & """");
       end if;

@@ -22,6 +22,7 @@ with Ada.Text_IO;            use Ada.Text_IO;
 with Ada.Exceptions;
 with Code_Pages;
 with Record_IO;
+with Diagnostics;
 
 procedure Recio is
 
@@ -272,6 +273,6 @@ exception
    when E : others =>
       Put_Line (Standard_Error,
                 Ada.Exceptions.Exception_Name (E) & ": " &
-                Ada.Exceptions.Exception_Message (E));
+                Diagnostics.Text_Of (E));
       Ada.Command_Line.Set_Exit_Status (1);
 end Recio;

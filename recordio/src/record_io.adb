@@ -1,6 +1,6 @@
 --  record_io.adb -- body. See record_io.ads for the design and its reasons.
 
-with Ada.Exceptions;
+with Diagnostics;
 with Ada.Strings.Fixed;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 
@@ -52,13 +52,13 @@ package body Record_IO is
 
          when Fixed =>
             if Length = 0 then
-               Ada.Exceptions.Raise_Exception
+               Diagnostics.Fail
                  (No_Length'Identity,
                   "a fixed-length member's records are as long as its record" &
                   " length, and no record length is recorded for this one");
             end if;
             if Data'Length mod Length /= 0 then
-               Ada.Exceptions.Raise_Exception
+               Diagnostics.Fail
                  (Short_Record'Identity,
                   "a fixed-length member of" & Natural'Image (Length) &
                   "-octet records cannot hold " &
@@ -70,14 +70,14 @@ package body Record_IO is
 
          when Variable =>
             if Length = 0 then
-               Ada.Exceptions.Raise_Exception
+               Diagnostics.Fail
                  (No_Length'Identity,
                   "a variable-length member's record length is the longest" &
                   " record allowed, and none is recorded for this one");
             end if;
             while At_Octet <= Data'Last loop
                if At_Octet + Descriptor_Octets - 1 > Data'Last then
-                  Ada.Exceptions.Raise_Exception
+                  Diagnostics.Fail
                     (Short_Record'Identity,
                      "the record at octet" & Natural'Image (At_Octet) &
                      " has" &
@@ -93,7 +93,7 @@ package body Record_IO is
                   if Data (At_Octet + 2) /= 0
                     or else Data (At_Octet + 3) /= 0
                   then
-                     Ada.Exceptions.Raise_Exception
+                     Diagnostics.Fail
                        (Not_Supported'Identity,
                         "the record at octet" & Natural'Image (At_Octet) &
                         " has segment flags " &
@@ -104,7 +104,7 @@ package body Record_IO is
                         " truncate it");
                   end if;
                   if Stated < Descriptor_Octets then
-                     Ada.Exceptions.Raise_Exception
+                     Diagnostics.Fail
                        (Malformed'Identity,
                         "the record descriptor word at octet" &
                         Natural'Image (At_Octet) & " says" &
@@ -113,7 +113,7 @@ package body Record_IO is
                         " own four-octet descriptor");
                   end if;
                   if Stated > Length then
-                     Ada.Exceptions.Raise_Exception
+                     Diagnostics.Fail
                        (Too_Long'Identity,
                         "the record at octet" & Natural'Image (At_Octet) &
                         " is" & Natural'Image (Stated) &
@@ -121,7 +121,7 @@ package body Record_IO is
                         Natural'Image (Length));
                   end if;
                   if At_Octet + Stated - 1 > Data'Last then
-                     Ada.Exceptions.Raise_Exception
+                     Diagnostics.Fail
                        (Short_Record'Identity,
                         "the record at octet" & Natural'Image (At_Octet) &
                         " says it is" & Natural'Image (Stated) &
@@ -187,7 +187,7 @@ package body Record_IO is
    procedure Check_Index (R : Reader; Index : Positive) is
    begin
       if Index > R.Records then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (No_Such_Record'Identity,
             "this member holds" & Natural'Image (R.Records) &
             " records; there is no record" & Positive'Image (Index));
@@ -237,7 +237,7 @@ package body Record_IO is
             Given := Given + Size;
          end loop;
          if Given /= Items'Length then
-            Ada.Exceptions.Raise_Exception
+            Diagnostics.Fail
               (Inconsistent'Identity,
                "the" & Natural'Image (Sizes'Length) & " records given add up" &
                " to" & Natural'Image (Given) & " octets, and" &
@@ -250,7 +250,7 @@ package body Record_IO is
                case F is
                   when Fixed =>
                      if This > Length then
-                        Ada.Exceptions.Raise_Exception
+                        Diagnostics.Fail
                           (Too_Long'Identity,
                            "record" & Positive'Image (I - Sizes'First + 1) &
                            " is" & Natural'Image (This) &
@@ -261,7 +261,7 @@ package body Record_IO is
                      Total := Total + Length;
                   when Variable =>
                      if This + Descriptor_Octets > Length then
-                        Ada.Exceptions.Raise_Exception
+                        Diagnostics.Fail
                           (Too_Long'Identity,
                            "record" & Positive'Image (I - Sizes'First + 1) &
                            " is" & Natural'Image (This) &
@@ -280,7 +280,7 @@ package body Record_IO is
 
    begin
       if Length = 0 and then F /= Undefined then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (No_Length'Identity,
             "writing " &
             (if F = Fixed then "fixed" else "variable") &
@@ -363,7 +363,7 @@ package body Record_IO is
               Code_Pages.To_Code_Point (P.all, Data (I));
          begin
             if Point = Code_Pages.No_Code_Point then
-               Ada.Exceptions.Raise_Exception
+               Diagnostics.Fail
                  (Undefined_Octet'Identity,
                   "octet" & Natural'Image (I - Data'First + 1) &
                   " of this record is " & Hex (Data (I)) &

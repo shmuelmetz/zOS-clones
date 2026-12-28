@@ -83,3 +83,48 @@ define, and nothing else. Three differences a user may meet:
 Where a user meets each: a member with RECFM=VBS, a conversion of a member
 holding octets its code page does not define, and any place BLKSIZE is
 expected to change what is read.
+
+### Space: the sector is the volume's
+
+A partitioned data set on the original is allocated in tracks and cylinders of
+a device whose geometry the user states, and a block size says how many
+records go into one physical write. On a PC neither applies: BLKSIZE has no
+relevance, the device's unit of transfer is the sector (512 octets, or 4096 on
+an Advanced Format drive), and the file system allocates in clusters of whole
+sectors. So the simulation reads the sector and cluster from the volume the
+library sits on and charges a member whole clusters, reporting the count in
+sectors; what a library states is its allocation, a simulated quota.
+
+Three differences a user may meet:
+
+1. **A member of a few octets costs a whole cluster.** On a volume with 4 KiB
+   clusters, a seven-octet member occupies 4096 octets, as it does for any
+   other file on that volume. The original charged by its own block size, so
+   the same member cost a different amount there.
+2. **The library cannot state its unit.** `sectorsize=` in a header, or as a
+   field of `--set-library`, is refused with what the volume reports, rather
+   than obeyed: a stated unit would charge members by arithmetic no device
+   performs. Libraries written before 28 December 2026 carry the word and are
+   refused until it is taken out; `allocated=` is unaffected.
+3. **The same library reports different numbers on different volumes.** Move
+   it from a 4 KiB-cluster NTFS volume to a FAT32 stick with 32 KiB clusters
+   and every member costs more. That is what the file system does to any
+   directory of files, and the simulation does not hide it.
+
+Met in `pdsutil --space`, in `--add` and `--replace` when they run out of
+room, and in the refusals above.
+
+### Diagnostics: the whole text of a message
+
+An Ada exception message holds 200 characters on this compiler and drops the
+rest without a word. Diagnostics here carry identifying details -- the value,
+the column, the count, the list of what is accepted -- and those sit at the
+end of the sentence, so truncation removed exactly what
+`docs\PERSONAL-RULES.md` requires a message to carry. Every diagnostic in the
+repository is raised through `Diagnostics.Fail`, which keeps the whole text
+and fills the exception message with as much of it as fits; a handler calls
+`Diagnostics.Text_Of` and prints all of it. A caller that knows nothing of the
+package still gets the beginning from `Exception_Message`.
+
+Met wherever a message runs long: the header refusal that names the volume's
+units is 316 characters, and arrives whole.

@@ -1,6 +1,6 @@
 --  Sources.Line_Stores -- body. See sources-line_stores.ads.
 
-with Ada.Exceptions;
+with Diagnostics;
 with Ada.Characters.Handling;
 
 package body Sources.Line_Stores is
@@ -96,7 +96,7 @@ package body Sources.Line_Stores is
                   if C /= ' ' then
                      Blank := False;
                      if not Ada.Characters.Handling.Is_Digit (C) then
-                        Ada.Exceptions.Raise_Exception
+                        Diagnostics.Fail
                           (Malformed'Identity,
                            "line" & Positive'Image (I) & " of " & From &
                            " has " & Quoted (Digits_Field) & " in columns" &
@@ -143,7 +143,7 @@ package body Sources.Line_Stores is
    procedure Check (S : Store; Index : Positive) is
    begin
       if Index > S.Used then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (No_Such_Line'Identity,
             "this source has" & Natural'Image (S.Used) &
             " lines; there is no number" & Positive'Image (Index));

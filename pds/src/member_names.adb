@@ -1,6 +1,6 @@
 --  Member_Names -- body. See member_names.ads.
 
-with Ada.Exceptions;
+with Diagnostics;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Ada.Strings.Fixed;
 with Ada.Wide_Wide_Characters.Handling;
@@ -78,7 +78,7 @@ package body Member_Names is
       Why : constant String := Why_Invalid (Name);
    begin
       if Why /= "" then
-         Ada.Exceptions.Raise_Exception (Bad_Name'Identity, Why);
+         Diagnostics.Fail (Bad_Name'Identity, Why);
       end if;
    end Check;
 

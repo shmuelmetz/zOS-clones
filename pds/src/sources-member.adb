@@ -1,6 +1,6 @@
 --  Sources.Member -- body. See sources-member.ads.
 
-with Ada.Exceptions;
+with Diagnostics;
 
 package body Sources.Member is
 
@@ -11,7 +11,7 @@ package body Sources.Member is
       Part : constant Natural := Concatenations.Part_Holding (From.all, Name);
    begin
       if Part = 0 then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Libraries.Not_Found'Identity,
             "no part of this concatenation has a member named """ &
             Name & """");

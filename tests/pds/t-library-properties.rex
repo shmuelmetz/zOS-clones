@@ -84,19 +84,33 @@ call check 'and its members are still all there', ,
 
 /* A property the version does not know is a complaint, not something to
    pass over: a reader that ignored it would drop what a writer meant. */
-/* A header word this version does not know, with the words it does know, so
-   a reader of the message has somewhere to go. The words it names are tried
-   in t-space.rex, which holds the message to the program's behaviour; the
-   check here is that the message carries them at all, since a bare refusal
-   leaves a user of a library written by another version stuck. */
+/* A header that states the unit, as every header written before 28 December
+   2026 does. It is refused rather than read: the sector and the cluster are
+   the volume's, and reinterpreting a stated number would charge members by a
+   size no device has. The message says so, says what this volume reports,
+   and says what to do -- and it runs past 200 characters, which is the whole
+   point of the next case. */
 old = work || sep || 'OLDHDR'
 call SysMkDir old
 call writeFile old || sep || 'PDSDIR', 'PDSDIR 1 blocksize=512 allocated=10' || '0D0A'x
 refused = run(exe, '--space' quoted(old))
-call check 'an unknown header word is named', ,
+call check 'a header that states the unit is refused', ,
     refused~caselessPos('blocksize') > 0, .true
-call check 'and the words it knows are given', ,
-    refused~caselessPos('sectorsize') > 0, .true
+call check 'the message says whose the unit is', ,
+    refused~caselessPos("the volume's") > 0, .true
+call check 'and what to do instead', ,
+    refused~caselessPos('allocated=') > 0, .true
+
+/* A diagnostic arrives whole, however long. An Ada exception message holds
+   200 characters here and drops the rest without a word, which cut the tail
+   off this very message -- and the tail is where the identifying details sit.
+   Shortening the sentence was the bandage; diagnostics.ads is the fix, and
+   this is the case that keeps it fixed. A message that silently loses its
+   end is worse than a short one, because the reader cannot tell. */
+call check 'a diagnostic longer than 200 characters is not cut', ,
+    refused~strip~length > 200, .true
+call check 'and its last clause is there', ,
+    refused~caselessPos("is still the library's") > 0, .true
 
 out = run(exe, '--set-library' quoted(lib) 'trackspercyl=15')
 call check 'a library property this version does not know is refused', ,

@@ -1,6 +1,6 @@
 --  Sources.Wylbur -- body. See sources-wylbur.ads.
 
-with Ada.Exceptions;
+with Diagnostics;
 
 package body Sources.Wylbur is
 
@@ -65,7 +65,7 @@ package body Sources.Wylbur is
 
       procedure Wrong (Why : String; At_Index : Natural) is
       begin
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Malformed'Identity,
             Streamed.Path (Streamed.Base (S)) & " is not WYLBUR edit format: " & Why &
             " at offset" & Natural'Image (At_Index - Data'First));

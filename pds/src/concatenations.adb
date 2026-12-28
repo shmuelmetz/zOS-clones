@@ -1,6 +1,6 @@
 --  Concatenations -- body. See concatenations.ads.
 
-with Ada.Exceptions;
+with Diagnostics;
 with System; use type System.Address;
 
 package body Concatenations is
@@ -8,7 +8,7 @@ package body Concatenations is
    procedure Check_Room (C : Chain) is
    begin
       if C.Used = Maximum_Parts then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Too_Many_Parts'Identity,
             "a concatenation takes at most" & Natural'Image (Maximum_Parts) &
             " parts");
@@ -26,7 +26,7 @@ package body Concatenations is
    begin
       Check_Room (C);
       if Part.all'Address = C'Address then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Circular'Identity, "a concatenation cannot contain itself");
       end if;
       C.Used := C.Used + 1;
@@ -38,7 +38,7 @@ package body Concatenations is
    procedure Check_Index (C : Chain; Index : Positive) is
    begin
       if Index > C.Used then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Libraries.Not_Found'Identity,
             "this concatenation has" & Natural'Image (C.Used) &
             " parts; there is no number" & Positive'Image (Index));
@@ -86,7 +86,7 @@ package body Concatenations is
       I : constant Natural := Part_Holding (C, Name);
    begin
       if I = 0 then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Libraries.Not_Found'Identity,
             "no part of this concatenation has a member named """ &
             Name & """");
@@ -169,7 +169,7 @@ package body Concatenations is
             end;
          end loop;
       end loop;
-      Ada.Exceptions.Raise_Exception
+      Diagnostics.Fail
         (Libraries.Not_Found'Identity,
          "this concatenation holds" & Natural'Image (Member_Count (C)) &
          " members; there is no number" & Positive'Image (Index));

@@ -2,7 +2,7 @@
 
 with Ada.Directories;
 with Ada.Streams.Stream_IO;
-with Ada.Exceptions;
+with Diagnostics;
 with File_Attributes;
 
 package body Sources.Streamed is
@@ -44,10 +44,10 @@ package body Sources.Streamed is
    procedure Read_File (S : in out Base'Class; Path : String) is
    begin
       if not Ada.Directories.Exists (Path) then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_A_Stream'Identity, Path & " does not exist");
       elsif Ada.Directories.Kind (Path) /= Ada.Directories.Ordinary_File then
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Not_A_Stream'Identity,
             Path & " is a " &
             Ada.Directories.File_Kind'Image (Ada.Directories.Kind (Path)) &

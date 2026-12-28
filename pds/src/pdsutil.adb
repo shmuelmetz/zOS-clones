@@ -20,6 +20,7 @@ with Ada.Command_Line;
 with Ada.Streams.Stream_IO;
 with Ada.Text_IO;
 with Ada.Exceptions;
+with Diagnostics;
 with Ada.Strings.Fixed;
 with Ada.Characters.Handling;
 with Ada.Calendar.Formatting;
@@ -76,7 +77,7 @@ procedure Pdsutil is
       then
          return new Libraries.Tar.Handle'(Libraries.Tar.Open (Path));
       else
-         Ada.Exceptions.Raise_Exception
+         Diagnostics.Fail
            (Libraries.Not_A_Library'Identity,
             Path & " is not a library: a library is a directory (pds) or a" &
             " packed file (tar, and in time zip, gz, iebcopy)");
@@ -169,7 +170,7 @@ procedure Pdsutil is
                 "  pdsutil --set  <library> <member> <field>=<value> ...");
       Put_Line (Standard_Error,
                 "  pdsutil --set-library <library> lrecl=<n> maxgens=<n>" &
-                " sectorsize=<n> allocated=<n> dirblocks=<n>" &
+                " allocated=<sectors> dirblocks=<n>" &
                 " reuse=compress|atonce");
       Put_Line (Standard_Error,
                 "  pdsutil --space <library>");
@@ -476,7 +477,7 @@ begin
                   when E : Numbering.Unknown_Placement =>
                      Put_Line (Standard_Error,
                                "cannot read it as numbered: " &
-                               Ada.Exceptions.Exception_Message (E));
+                               Diagnostics.Text_Of (E));
                      declare
                         Chain : constant Concatenations.Chain_Access :=
                           new Concatenations.Chain;
@@ -782,14 +783,21 @@ begin
             function Count (N : Natural) return String is
               (Ada.Strings.Fixed.Trim (Natural'Image (N), Ada.Strings.Both));
          begin
-            if Libraries.PDS.Sector_Octets (L) = 0
-              or else Libraries.PDS.Allocated_Sectors (L) = 0
-            then
+            if Libraries.PDS.Cluster_Octets (L) = 0 then
+               Put_Line ("space           not modelled: the volume did not" &
+                         " report its sector and cluster size");
+            elsif Libraries.PDS.Allocated_Sectors (L) = 0 then
                Put_Line ("space           not modelled: the library states" &
-                         " no sector size and allocation");
-            else
-               Put_Line ("sectorsize      " &
+                         " no allocation");
+               Put_Line ("sector-octets   " &
                          Count (Libraries.PDS.Sector_Octets (L)));
+               Put_Line ("cluster-octets  " &
+                         Count (Libraries.PDS.Cluster_Octets (L)));
+            else
+               Put_Line ("sector-octets   " &
+                         Count (Libraries.PDS.Sector_Octets (L)));
+               Put_Line ("cluster-octets  " &
+                         Count (Libraries.PDS.Cluster_Octets (L)));
                Put_Line ("allocated       " &
                          Count (Libraries.PDS.Allocated_Sectors (L)));
                Put_Line ("used            " &
@@ -891,8 +899,14 @@ begin
                         Libraries.PDS.Set_Maximum_Generations
                           (L, Natural'Value (Value));
                      elsif Field = "sectorsize" then
-                        Libraries.PDS.Set_Sector_Octets
-                          (L, Natural'Value (Value));
+                        raise Constraint_Error
+                          with "the sector size is the volume's, not the" &
+                               " library's: it is read from the file system," &
+                               " which here reports" &
+                               Natural'Image (Libraries.PDS.Sector_Octets (L)) &
+                               " octets to the sector and" &
+                               Natural'Image (Libraries.PDS.Cluster_Octets (L)) &
+                               " to the cluster";
                      elsif Field = "allocated" then
                         Libraries.PDS.Set_Allocated_Sectors
                           (L, Natural'Value (Value));
@@ -912,8 +926,8 @@ begin
                         end if;
                      else
                         raise Constraint_Error
-                          with "a library carries lrecl, maxgens, sectorsize," &
-                               " allocated, dirblocks and reuse, not " & Field;
+                          with "a library carries lrecl, maxgens, allocated," &
+                               " dirblocks and reuse, not " & Field;
                      end if;
                   end;
                end;
@@ -960,11 +974,11 @@ begin
 exception
    when E : Libraries.Not_Found | Libraries.Malformed
           | Libraries.Not_A_Library =>
-      Put_Line (Standard_Error, Ada.Exceptions.Exception_Message (E));
+      Put_Line (Standard_Error, Diagnostics.Text_Of (E));
       Ada.Command_Line.Set_Exit_Status (1);
    when E : others =>
       Put_Line (Standard_Error,
                 Ada.Exceptions.Exception_Name (E) & ": " &
-                Ada.Exceptions.Exception_Message (E));
+                Diagnostics.Text_Of (E));
       Ada.Command_Line.Set_Exit_Status (1);
 end Pdsutil;

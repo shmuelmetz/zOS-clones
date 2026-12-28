@@ -13,7 +13,8 @@ project Pds is
    --  of it: there is one code_pages.ads and one record_io.ads in the
    --  repository, and every project compiles those, so no two can drift.
    for Source_Dirs use ("src", "src/" & TARGET_OS,
-                        "../codepage/src", "../recordio/src");
+                        "../codepage/src", "../recordio/src",
+                        "../diagnostics/src");
    --  Each shared project's own main belongs to that project.
    for Excluded_Source_Files use ("cpconv.adb", "recio.adb");
    case TARGET_OS is

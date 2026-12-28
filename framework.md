@@ -433,9 +433,32 @@ where the member carries ISPF statistics -- so a library of members with
 statistics holds fewer of them in the same directory, which is the arithmetic
 users meet.
 
-Space is simulated only where the library states both a block size and an
-allocation. A library that states neither is unlimited, and the counts answer
-0, meaning "not modelled" rather than "none".
+**A sector is the volume's, not the library's** (Shmuel, 28 December 2026:
+"You did *NOT* change to sectors. Look up sector in a PC context", after a
+first attempt renamed every block to a sector and left the model alone). On a
+PC a sector is the smallest unit the device reads or writes -- 512 octets, or
+4096 on an Advanced Format drive, which may present 512 to the operating
+system while writing 4096 underneath -- and it is fixed by the device. The
+file system allocates in clusters, each a whole number of sectors, and a file
+occupies whole clusters however few octets it holds. None of that is anybody's
+to state: a library that stated its own sector size was a block size wearing
+the word sector, and charged members by arithmetic no device performs.
+
+So the geometry is read from the volume the library sits on
+(`pds/src/volume_geometry.ads`, one body per operating system:
+GetDiskFreeSpace on Windows, statvfs on POSIX), a member is charged whole
+clusters, and the counts are given in sectors because that is the unit of
+transfer. What a library states is its allocation -- how much room it is to
+have -- which is a simulated quota and no device's property. Space is
+simulated only where the volume answered and the library states an
+allocation; otherwise the counts answer 0, meaning "not modelled" rather than
+"none".
+
+On the machine this was written on: 512-octet sectors, 4096-octet clusters,
+so eight sectors to the cluster and a seven-octet member costing 4096 octets.
+Tests compute what they expect from what the volume reports, never from a
+number of their own, since a test that states a sector size tests arithmetic
+the real thing does not do.
 
 Both checks -- directory and data -- happen before anything is written, so a
 refusal leaves the library as it was, and the member's file is written through
@@ -476,6 +499,7 @@ invented before anyone needs it.
 | Code page conversion | all three | Section 2 already makes it one service |
 | Unicode services | all three | Section 3; the comparison question is shared |
 | Record I/O (RECFM, LRECL, line ends) | all three | **Written**, 28 December 2026: `recordio/`, with the PDS as its first caller |
+| Diagnostics: an exception's whole text, past the 200 characters a message holds | all three | **Written**, 28 December 2026: `diagnostics/`, compiled into every project |
 | Execution services (submit, host commands) | ISPF, Wylbur, perhaps DCF | See 4.3 |
 | Workspace (lines: insert, delete, replace) | ISPF, Wylbur; DCF unclear | Where line operations belong, not the PDS; see 4.2 |
 
