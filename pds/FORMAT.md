@@ -50,8 +50,9 @@ Fixed length, one cluster, holding:
   level);
 - the cluster size in octets, the one figure that cannot be deduced from
   anything else in the stream;
-- the number of clusters the library has, and the number of the directory's
-  root cluster;
+- the number of clusters the library has, and the directory's own extents
+  (first cluster and count, as a member's are), so that the directory grows
+  from the free list exactly as a member does;
 - the code page the members' octets are in, by name, for the shared code page
   service;
 - the default record format and length, which a member may override;
@@ -90,34 +91,64 @@ reproduced: nothing here has to be decided when the library is created.
 
 ### How the directory is found and kept in order
 
-Expandable does not mean chained, and a lookup need not be a walk. Four ways
-to arrange the directory clusters, with what each costs:
+The first question is not which structure, but **what the access actually
+is**. For this format it is:
+
+- a library is opened, and then asked for many names: the editor's member
+  list, a concatenation's search, a copy of everything;
+- the whole directory is small. At one cluster of 4096 octets and an entry of
+  about 128 octets, a cluster holds some thirty entries, so a thousand-member
+  library has a directory of about 33 clusters, 132 KiB. Reading all of it
+  costs one sequential read of a few dozen clusters;
+- a member's statistics change on every save, which rewrites one entry in
+  place and moves nothing;
+- members are added and deleted far less often than they are read.
+
+With that, the structure follows: **the directory is a stream inside the
+library**, allocated exactly as a member is -- an extent list in the
+metadata, clusters from the free list -- holding fixed-length entries in name
+order. It is read whole when the library is opened and indexed in memory;
+a lookup is then a search in memory, not a read; a listing is the directory
+as it sits; an entry's statistics are rewritten in the one cluster that holds
+it; and adding or deleting a member shifts entries within the stream and
+rewrites the clusters from the insertion point on.
+
+**[proposed]** That shift is the cost, and it is bounded: a thousand-member
+directory is 33 clusters, so the worst insertion rewrites 132 KiB, in a
+library that is being written to anyway. An insertion is rare against the
+reads it pays for, and nothing else in the format needs code of its own:
+the extent list, the free list and the paged read are already there for
+members.
+
+Where it stops being right: when the directory is too large to read whole --
+tens of thousands of members, or a library opened only to fetch one member --
+the shift and the read both tell. The answer then is not a different
+structure but one more thing on the front of the same stream: a page index,
+the highest name in each cluster, which makes a lookup two reads and an
+insertion a rewrite of one cluster and the index. That is one level of a
+B-tree without the machinery, and it can be added without changing anything
+written here, since the directory's own extents already say where its
+clusters are.
+
+The four arrangements, for the record, with what each costs:
 
 | Arrangement | A lookup | Names in order | What it costs |
 |---|---|---|---|
-| a chain: each cluster names the next | every cluster read until the name is found | not kept; a caller sorts | nothing to build, and the worst lookup of the four |
-| an index of the directory clusters, in the metadata | read the index, then one cluster | kept, if the index carries each cluster's range of names | the index is fixed in size, so it caps the directory after all |
-| a tree keyed on the name | read as many clusters as the tree is deep | kept, and a listing is a scan of the leaves | splitting a node, and the code to split and merge |
-| a hash of the name to a cluster | one cluster, usually | not kept at all | rehashing as it grows, and no ordered listing |
+| the directory as a sorted stream, read whole | in memory, after one sequential read | kept, and already sorted | shifting entries when a member is added or deleted |
+| the same, with a page index of highest names | two reads, without reading it all | kept | the index is rewritten with the page |
+| a B+-tree keyed on the name | one read per level | kept; a listing scans the leaves | splitting and merging nodes, and the code for both |
+| a hash of the name to a cluster | one read, usually | not kept at all | rehashing as it grows, and no ordered listing |
 
-**[proposed]** The tree. A B+-tree keyed on the member name: the metadata
-names the root; an interior cluster holds separating names and the numbers of
-the clusters below it; a leaf cluster holds directory entries in name order.
-A lookup reads one cluster per level, three or four for any library this will
-see. A listing is a scan of the leaves, in order, with no sorting anywhere. A
-new cluster for a split comes from the free cluster list, like any other, so
-the directory grows as he asked and nothing caps it; entries move only within
-the leaf that splits.
+A B-tree is the familiar answer, and it is the right one when a directory
+cannot be read whole and must be searched where it lies. That is not this
+case: a library's directory is read whole at the point the library is opened,
+which is what the code does today with its entry file, and a structure for
+searching on disk would buy nothing that a sequential read has not already
+bought. The tree stays in the table because the page index is its first level
+and the road from one to the other is open.
 
-Why not the others: the chain is the worst lookup and loses the order for no
-saving in space; the index in the metadata is a fixed field, which puts back
-the limit that expandability was meant to remove; the hash gives up the
-ordered listing that `--list` and the editors' member lists want, and buys
-only the difference between one read and three.
-
-Entries are fixed length within a leaf, so a leaf holds a known number of
-them, and a name longer than the fixed field spills into a continuation
-entry.
+Entries are fixed length, so a cluster holds a known number of them, and a
+name longer than the fixed field spills into a continuation entry.
 
 ## 4. Region 3: the members
 
@@ -177,9 +208,9 @@ emulation that does nothing but report.
 - How many extents an entry holds before a map cluster is needed: too few
   wastes a cluster on a map, too many wastes directory space on members that
   are never split.
-- Whether a leaf that empties is merged with its neighbour at once, or left
-  until a rebuild, which trades writes on delete against clusters held by
-  nearly empty leaves.
+- At what number of members the page index earns its place, which is a
+  measurement to make once there is something to measure rather than a guess
+  to write down now.
 
 ---
 
@@ -187,7 +218,7 @@ The requirement ("design a library format", with space reuse and a structure
 for deleting, inserting and replacing), the structure of the three regions,
 the expandable directory and the splitting of members are Seymour J. Metz's
 (H: Shmuel שמואל בן לייביש ולאה), given on 24 and 28 December 2026.
-Everything else here -- the B+-tree the directory is kept in, the extents and
-the map cluster, the free list and how it is allocated from, and every item
+Everything else here -- the directory as a sorted stream with its own
+extents, the extents and the map cluster, the free list and how it is allocated from, and every item
 marked [proposed] -- was drafted by Claude (Opus 5) on 28 December 2026 and
 is not his until he approves it.

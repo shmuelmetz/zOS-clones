@@ -1011,6 +1011,21 @@ platform are separate, in section 5.1.
    wrong date, from memory rather than from the text. The requirement said
    "design a library format"; a directory of files is not a format.
 
+0a. **Look for the best solution, not the most familiar one** (Shmuel,
+   28 December 2026). A design starts from what the program actually does --
+   how large the data is, what is read and how often, what is written and
+   when -- and the structure follows from that. A structure that comes to
+   mind first because it is famous is a candidate, not an answer: say what it
+   would cost here, beside the others, and choose on the costs. Where a
+   familiar structure is chosen, the specification says which of the facts
+   above made it the right one.
+
+   This rule was added after a B+-tree was proposed for the library directory
+   without first asking whether the directory is ever searched where it lies.
+   It is not: it is read whole when the library is opened, which makes a
+   sorted stream and an in-memory index the better structure and the tree
+   machinery dead weight (pds/FORMAT.md 3).
+
 1. **The specification comes first, and stays true.** Code is written from a
    written specification, never from a memory of how the original behaved.
    A change in behavior changes the specification in the same series of
