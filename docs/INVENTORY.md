@@ -57,7 +57,7 @@ specification settles it but no code exists yet -- framework.md section 4.1,
 | Partitioned data set | A directory of members in one data set; a member is addressed by name, and the directory holds an entry per member and per alias | Allocation attributes (RECFM, LRECL, BLKSIZE, directory blocks); members opened by name | *z/OS DFSMS Using Data Sets*, chapter on partitioned data sets | **different**, planned: a library is a directory and a member a file in it, so there is no 8-octet name limit and no compaction; the directory entry is kept as a file of its own |
 | Member statistics (SPF statistics) | Version and modification level, creation and last-change date and time, current, initial and modified line counts, and userid, kept in the directory entry; optional, and absent for a member never edited under ISPF | ISPF library access services (LMMSTATS, LMMLIST), and the member list | *ISPF Services Guide*, LMMSTATS and LMMLIST | **same**, planned: the same fields, in our own directory entry; a member without them reports blanks, and statistics a PC editor cannot maintain are recorded as unknown rather than as zero |
 | Member generations | A member may keep earlier generations, retrieved by a relative number | ISPF library access services; the generation operand on EDIT and member list commands | *ISPF Services Guide*; *ISPF User's Guide Volume II* | **same**, planned: numbered relative to the current generation, 0 for current and negative backwards, with the count a property of the library and reached only through the package, never by naming a file. The original's physical organization is not promised |
-| Alias | A second name in the directory for an existing member | Directory entry; ISPF member list shows the alias | *z/OS DFSMS Using Data Sets* | **same**, planned: the entry names the member it is an alias of |
+| Alias | A second name in the directory for an existing member | Directory entry; ISPF member list shows the alias | *z/OS DFSMS Using Data Sets* | **same**, planned: the entry names the member it is an alias of. Deleting the member deletes its aliases, and says which (Shmuel, 28 December 2026; [pds/FORMAT.md](../pds/FORMAT.md) 3.6). How the original treats them is still to be checked in the manual |
 | Concatenation | Several libraries searched in order for a member | ISPF library access services (LMINIT with a list); DD concatenation | *ISPF Services Guide*, LMINIT | **different**, planned in part -- what a concatenation means when the parts carry different code pages is section 4.1, "Still to decide", item 3 |
 | ENQ serialization | A member or data set is serialized across the system | ISPF does the ENQ; a conflict is reported to the user | *ISPF Services Guide* | **different**: no system-wide ENQ exists here, so the package locks, and a lock that cannot be taken is reported with the name of the library or member and what holds it |
 
@@ -171,6 +171,18 @@ adding a member writes one cluster rather than the whole directory.
 Met wherever a library is opened, searched or listed. Not built yet: what is
 in the code keeps each member as a file of the file system
 ([pds/REQUIREMENTS.md](../pds/REQUIREMENTS.md)).
+
+### Member lists are in code point order
+
+The original lists members in EBCDIC order: letters before digits. Ours lists
+them in the order of their Unicode code points, without regard to case
+(Shmuel, 28 December 2026: "Code point order"), so digits come before letters:
+`A1` is listed before `AB`, where z/OS lists `AB` first. A member name here may
+use any script, and EBCDIC gives most of them no order at all.
+
+Met in every member list, and by any program that expects one in EBCDIC
+order. Specified in [pds/FORMAT.md](../pds/FORMAT.md) section 3.1; not built
+yet.
 
 ### Diagnostics: the whole text of a message
 
