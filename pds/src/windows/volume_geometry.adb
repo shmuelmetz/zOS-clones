@@ -2,15 +2,24 @@
 --
 --  GetDiskFreeSpaceW answers, for the volume holding a path, the sectors to
 --  the cluster and the octets to the sector, which is exactly the pair this
---  package exists to report. It wants a root -- "C:\" or "\\server\share\" --
---  so the path is cut back to one.
+--  package exists to report.
 --
---  The wide entry, not the ANSI one: a root is usually a drive letter and so
---  ASCII whatever the path below it holds, but a UNC root carries a server
---  and share name, and those may be anything Unicode allows. The ANSI entry
---  would fail on such a root, and the failure would arrive here as "the
---  volume did not answer", which reads as a volume without geometry rather
---  than as a name this program could not spell.
+--  It wants the volume's mount point rather than a path, and the system is
+--  asked for that too, with GetVolumePathNameW, instead of this body cutting
+--  the path back to "C:\" itself. A volume need not be mounted on a drive
+--  letter: Windows mounts one on a directory as well, so a library at
+--  C:\mnt\data\LIB may sit on a different volume from C:\, and a body that
+--  trimmed to the drive letter would report the geometry of the wrong volume
+--  -- a wrong number, silently, which is the one failure this service exists
+--  to prevent. The call handles the lettered, mounted and UNC cases alike,
+--  and knows which is which better than a parser here could.
+--
+--  The wide entries, not the ANSI ones: a drive-letter root is ASCII whatever
+--  the path below it holds, but a mount point or a UNC share carries names
+--  that may be anything Unicode allows, and the ANSI entry would fail on one
+--  -- the failure arriving here as "the volume did not answer", which reads
+--  as a volume without geometry rather than as a name this program could not
+--  spell.
 --
 --  Written by Claude (Opus 5) for the zOS-clones project, 28 December 2026.
 
@@ -25,8 +34,12 @@ package body Volume_Geometry is
 
    subtype DWORD is Interfaces.C.unsigned_long;
 
+   --  Long enough for a path Windows will accept here, and for the mount
+   --  point of any volume on it.
+   Longest_Path : constant := 32_768;
+
    --  The parameter names are the vendor's, as its documentation has them:
-   --  what GetDiskFreeSpaceW calls bytes this package calls octets, but the
+   --  what these calls name in bytes this package names in octets, but the
    --  name of somebody else's field is theirs (framework.md 8.2).
    function Get_Disk_Free_Space
      (Root_Path_Name      : Interfaces.C.wchar_array;
@@ -36,62 +49,42 @@ package body Volume_Geometry is
       Total_Clusters      : access DWORD) return Interfaces.C.int
    with Import, Convention => Stdcall, External_Name => "GetDiskFreeSpaceW";
 
-   Separator : constant Character := '\';
+   function Get_Volume_Path_Name
+     (File_Name        : Interfaces.C.wchar_array;
+      Volume_Path_Name : out Interfaces.C.wchar_array;
+      Buffer_Length    : DWORD) return Interfaces.C.int
+   with Import, Convention => Stdcall, External_Name => "GetVolumePathNameW";
 
-   --  A UNC root is "\\server\share\": the fourth separator ends it.
-   Separators_In_UNC_Root : constant := 4;
+   --  The mount point of the volume holding a path: "C:\", "C:\mnt\data\" or
+   --  "\\server\share\", as the system reports it.
+   function Mount_Point_Of (Path : String) return Interfaces.C.wchar_array is
+      Full_Path : constant String := Ada.Directories.Full_Name (Path);
+      Wide_Path : constant Interfaces.C.wchar_array :=
+        Interfaces.C.To_C
+          (Ada.Strings.UTF_Encoding.Wide_Strings.Decode (Full_Path));
 
-   --  The root of the volume a path is on, which is what the system call
-   --  wants: "C:\" for a lettered volume, "\\server\share\" for a share, and
-   --  the path itself where it is neither, so that the call may say what is
-   --  wrong with it rather than this function guessing.
-   function Root_Of (Path : String) return String is
-      Full : constant String := Ada.Directories.Full_Name (Path);
-
-      function Has_Drive_Letter return Boolean is
-        (Full'Length >= 2 and then Full (Full'First + 1) = ':');
-
-      function Is_UNC return Boolean is
-        (Full'Length > 2
-         and then Full (Full'First .. Full'First + 1) = Separator & Separator);
-
-      function End_Of_UNC_Root return Natural is
-         Separators_Seen : Natural := 0;
-      begin
-         for Position in Full'Range loop
-            if Full (Position) = Separator then
-               Separators_Seen := Separators_Seen + 1;
-               if Separators_Seen = Separators_In_UNC_Root then
-                  return Position;
-               end if;
-            end if;
-         end loop;
-         return 0;
-      end End_Of_UNC_Root;
-
+      Mount_Point : Interfaces.C.wchar_array (0 .. Longest_Path) :=
+        [others => Interfaces.C.wide_nul];
+      Answered    : Interfaces.C.int;
    begin
-      if Has_Drive_Letter then
-         return Full (Full'First .. Full'First + 1) & Separator;
+      Answered :=
+        Get_Volume_Path_Name
+          (File_Name        => Wide_Path,
+           Volume_Path_Name => Mount_Point,
+           Buffer_Length    => Mount_Point'Length);
+
+      if Integer (Answered) = 0 then
+         Diagnostics.Fail
+           (Unknown'Identity,
+            "Windows would not say which volume holds " & Full_Path &
+            ", so its sector and cluster size could not be asked for");
       end if;
 
-      if Is_UNC then
-         declare
-            Last : constant Natural := End_Of_UNC_Root;
-         begin
-            --  A share named without its trailing separator is still a root
-            --  once one is added.
-            if Last = 0 then
-               return Full & Separator;
-            end if;
-            return Full (Full'First .. Last);
-         end;
-      end if;
-
-      return Full;
-   end Root_Of;
+      return Mount_Point;
+   end Mount_Point_Of;
 
    function Of_Path (Path : String) return Units is
-      Root : constant String := Root_Of (Path);
+      Mount_Point : constant Interfaces.C.wchar_array := Mount_Point_Of (Path);
 
       Sectors_Per_Cluster : aliased DWORD := 0;
       Octets_Per_Sector   : aliased DWORD := 0;
@@ -100,14 +93,9 @@ package body Volume_Geometry is
 
       Answered : Interfaces.C.int;
    begin
-      --  GNAT hands file names over as UTF-8 here, so the root is decoded
-      --  rather than widened character by character: a name outside Latin-1
-      --  would otherwise arrive at the system as mojibake.
       Answered :=
         Get_Disk_Free_Space
-          (Root_Path_Name      =>
-             Interfaces.C.To_C
-               (Ada.Strings.UTF_Encoding.Wide_Strings.Decode (Root)),
+          (Root_Path_Name      => Mount_Point,
            Sectors_Per_Cluster => Sectors_Per_Cluster'Access,
            Bytes_Per_Sector    => Octets_Per_Sector'Access,
            Free_Clusters       => Free_Clusters'Access,
@@ -119,8 +107,8 @@ package body Volume_Geometry is
       then
          Diagnostics.Fail
            (Unknown'Identity,
-            "the volume at " & Root & " did not answer with its sector and" &
-            " cluster size");
+            "the volume holding " & Path & " did not answer with its sector" &
+            " and cluster size");
       end if;
 
       return (Sector_Octets  => Positive (Octets_Per_Sector),
@@ -130,9 +118,9 @@ package body Volume_Geometry is
       when Ada.Strings.UTF_Encoding.Encoding_Error =>
          Diagnostics.Fail
            (Unknown'Identity,
-            "the name of the volume root " & Root & " is not the UTF-8 this" &
-            " build expects of a file name, so the file system could not be" &
-            " asked for its sector and cluster size");
+            "the name " & Path & " is not the UTF-8 this build expects of a" &
+            " file name, so the file system could not be asked for its" &
+            " sector and cluster size");
    end Of_Path;
 
 end Volume_Geometry;
