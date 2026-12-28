@@ -1020,11 +1020,15 @@ platform are separate, in section 5.1.
    familiar structure is chosen, the specification says which of the facts
    above made it the right one.
 
-   This rule was added after a B+-tree was proposed for the library directory
-   without first asking whether the directory is ever searched where it lies.
-   It is not: it is read whole when the library is opened, which makes a
-   sorted stream and an in-memory index the better structure and the tree
-   machinery dead weight (pds/FORMAT.md 3).
+   This rule was added after the library directory was first specified as a
+   chain of clusters to be searched from one end, and then as one sorted
+   stream read whole and rewritten from the insertion point: both of them
+   linear, and neither reasoned to. What the access asks for is a lookup that
+   reads a few clusters, a listing in name order, a statistics rewrite that
+   touches one cluster, and an insertion that writes one -- which is an
+   ordered, paged directory whose clusters split and merge (pds/FORMAT.md 3).
+   The familiar answer to avoid was the linear search, not the structure that
+   the facts pointed at.
 
 1. **The specification comes first, and stays true.** Code is written from a
    written specification, never from a memory of how the original behaved.

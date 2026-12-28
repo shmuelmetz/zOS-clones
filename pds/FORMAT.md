@@ -50,9 +50,9 @@ Fixed length, one cluster, holding:
   level);
 - the cluster size in octets, the one figure that cannot be deduced from
   anything else in the stream;
-- the number of clusters the library has, and the directory's own extents
-  (first cluster and count, as a member's are), so that the directory grows
-  from the free list exactly as a member does;
+- the number of clusters the library has, and the number of the directory's
+  root cluster, which is an entry cluster until the first split makes it an
+  index;
 - the code page the members' octets are in, by name, for the shared code page
   service;
 - the default record format and length, which a member may override;
@@ -91,61 +91,61 @@ reproduced: nothing here has to be decided when the library is created.
 
 ### How the directory is found and kept in order
 
-The first question is not which structure, but **what the access actually
-is**. For this format it is:
+What the access is, first:
 
-- a library is opened, and then asked for many names: the editor's member
+- a library is opened and then asked for many names: the editor's member
   list, a concatenation's search, a copy of everything;
-- the whole directory is small. At one cluster of 4096 octets and an entry of
-  about 128 octets, a cluster holds some thirty entries, so a thousand-member
-  library has a directory of about 33 clusters, 132 KiB. Reading all of it
-  costs one sequential read of a few dozen clusters;
-- a member's statistics change on every save, which rewrites one entry in
-  place and moves nothing;
-- members are added and deleted far less often than they are read.
+- a member's statistics change on every save, which rewrites one entry and
+  must move nothing else;
+- members are added and deleted far less often than they are read, but a
+  library is built one member at a time, so adding must not cost the whole
+  directory;
+- the names are wanted in order, for every member list there is.
 
-With that, the structure follows: **the directory is a stream inside the
-library**, allocated exactly as a member is -- an extent list in the
-metadata, clusters from the free list -- holding fixed-length entries in name
-order. It is read whole when the library is opened and indexed in memory;
-a lookup is then a search in memory, not a read; a listing is the directory
-as it sits; an entry's statistics are rewritten in the one cluster that holds
-it; and adding or deleting a member shifts entries within the stream and
-rewrites the clusters from the insertion point on.
+A **linear search** answers none of this well, and that is the familiar
+answer to avoid (Shmuel, 28 December 2026): a chain of clusters read until
+the name is found, or one sorted stream read whole and rewritten from the
+insertion point on. The first gives up the order and reads everything; the
+second rewrites every cluster after the insertion -- 132 KiB for a
+thousand-member directory on each new member, when one cluster should have
+sufficed.
 
-**[proposed]** That shift is the cost, and it is bounded: a thousand-member
-directory is 33 clusters, so the worst insertion rewrites 132 KiB, in a
-library that is being written to anyway. An insertion is rare against the
-reads it pays for, and nothing else in the format needs code of its own:
-the extent list, the free list and the paged read are already there for
-members.
+So the directory is **paged and ordered, and the pages split and merge**
+(Shmuel, 28 December 2026: "the splitting and merging seem necessary"):
 
-Where it stops being right: when the directory is too large to read whole --
-tens of thousands of members, or a library opened only to fetch one member --
-the shift and the read both tell. The answer then is not a different
-structure but one more thing on the front of the same stream: a page index,
-the highest name in each cluster, which makes a lookup two reads and an
-insertion a rewrite of one cluster and the index. That is one level of a
-B-tree without the machinery, and it can be added without changing anything
-written here, since the directory's own extents already say where its
-clusters are.
+- entries live in clusters, in name order within a cluster;
+- a cluster that overflows **splits**: a new cluster comes from the free
+  list, half the entries move to it, and the separating name goes to the
+  level above. An insertion therefore writes one cluster, or two and an index
+  cluster when it splits, and never the whole directory;
+- a cluster that falls empty, or that can be joined with its neighbour,
+  **merges**, and the freed cluster goes back to the free list. That is the
+  space reuse of the requirement, applied to the directory itself;
+- above the entry clusters is an index of separating names and the clusters
+  below them, one level while a level holds, another when it does not. The
+  metadata names the root.
 
-The four arrangements, for the record, with what each costs:
+That is a B+-tree, which is the obvious category for an ordered, paged,
+growing directory, and it is here because the access asks for exactly what it
+does: a lookup reads one cluster per level, three or four for any library
+this will see; a listing walks the entry clusters in order, no sorting
+anywhere; a statistics rewrite touches the single cluster holding the entry;
+and growth and shrinkage are a cluster at a time, from and to the free list.
 
-| Arrangement | A lookup | Names in order | What it costs |
+The alternatives, with what each costs here:
+
+| Arrangement | A lookup | Add a member | Names in order |
 |---|---|---|---|
-| the directory as a sorted stream, read whole | in memory, after one sequential read | kept, and already sorted | shifting entries when a member is added or deleted |
-| the same, with a page index of highest names | two reads, without reading it all | kept | the index is rewritten with the page |
-| a B+-tree keyed on the name | one read per level | kept; a listing scans the leaves | splitting and merging nodes, and the code for both |
-| a hash of the name to a cluster | one read, usually | not kept at all | rehashing as it grows, and no ordered listing |
+| chain of clusters, searched | every cluster until found | one cluster, appended | not kept |
+| one sorted stream, read whole | in memory, after reading it all | every cluster after the insertion | kept |
+| **ordered pages that split and merge** | one cluster per level | one cluster, or two and an index on a split | kept |
+| hash of the name to a cluster | one cluster, usually | one cluster, until it rehashes | not kept |
 
-A B-tree is the familiar answer, and it is the right one when a directory
-cannot be read whole and must be searched where it lies. That is not this
-case: a library's directory is read whole at the point the library is opened,
-which is what the code does today with its entry file, and a structure for
-searching on disk would buy nothing that a sequential read has not already
-bought. The tree stays in the table because the page index is its first level
-and the road from one to the other is open.
+**[proposed]** The entry clusters are linked to their neighbours as well as
+reached through the index, so that a listing is one pass without returning to
+the index between clusters. A library small enough that the whole directory
+is one cluster has no index level at all: the metadata names that cluster,
+and the first split is what creates the index.
 
 Entries are fixed length, so a cluster holds a known number of them, and a
 name longer than the fixed field spills into a continuation entry.
@@ -208,9 +208,9 @@ emulation that does nothing but report.
 - How many extents an entry holds before a map cluster is needed: too few
   wastes a cluster on a map, too many wastes directory space on members that
   are never split.
-- At what number of members the page index earns its place, which is a
-  measurement to make once there is something to measure rather than a guess
-  to write down now.
+- How full a cluster must fall before it is merged with its neighbour: at
+  once when it empties is simplest, half-full is the textbook rule, and the
+  difference is writes on delete against clusters held half idle.
 
 ---
 
@@ -218,7 +218,7 @@ The requirement ("design a library format", with space reuse and a structure
 for deleting, inserting and replacing), the structure of the three regions,
 the expandable directory and the splitting of members are Seymour J. Metz's
 (H: Shmuel שמואל בן לייביש ולאה), given on 24 and 28 December 2026.
-Everything else here -- the directory as a sorted stream with its own
-extents, the extents and the map cluster, the free list and how it is allocated from, and every item
+Everything else here -- the B+-tree the ordered pages make, the extents and
+the map cluster, the free list and how it is allocated from, and every item
 marked [proposed] -- was drafted by Claude (Opus 5) on 28 December 2026 and
 is not his until he approves it.
