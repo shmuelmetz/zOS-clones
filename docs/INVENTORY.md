@@ -164,5 +164,21 @@ and fills the exception message with as much of it as fits; a handler calls
 `Diagnostics.Text_Of` and prints all of it. A caller that knows nothing of the
 package still gets the beginning from `Exception_Message`.
 
+The 200 are octets, not letters. Member names may hold any Unicode letter or
+digit, so a diagnostic can be Hebrew, Greek, Cyrillic or Han, and a cut at
+octet 200 can fall inside a letter. `Fail` cuts between characters instead:
+it steps back to the leading octet of the character the limit fell in, keeps
+that character if it ends at or before the limit and gives it back entire if
+it does not. A message therefore loses at most three octets to the boundary,
+and the whole text keeps them. The reason is not tidiness: octets that are
+not UTF-8 make a console print a replacement character, can make a log
+pipeline reject the line and lose the diagnostic altogether, and raise
+`Ada.Strings.UTF_Encoding.Encoding_Error` in a handler that decodes the
+message to display it -- a second fault, in place of a diagnostic, while the
+first is being reported.
+
 Met wherever a message runs long: the header refusal that names the volume's
-units is 316 characters, and arrives whole.
+units is 316 characters, and arrives whole. `dgtext` (`make diagnostics`) is
+the service's own main and reports what a message kept;
+`tests/diagnostics/t-diagnostics.rex` drives it for ASCII, two-octet and
+three-octet text.

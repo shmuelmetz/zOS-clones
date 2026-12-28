@@ -1,0 +1,21 @@
+--  diagnostics.gpr -- the diagnostics service and its main.
+--
+--  The service is compiled into every project that uses it (pds.gpr names
+--  ../diagnostics/src among its source directories), so this project exists
+--  to build dgtext, which is how the service is tested on its own.
+
+project Diagnostics is
+   for Source_Dirs use (".", "src");
+   for Object_Dir use "../build/diagnostics/obj";
+   for Exec_Dir use "../build/diagnostics";
+   for Main use ("dgtext.adb");
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        ("-gnat2022", "-gnatwa", "-gnatyy", "-O2");
+   end Compiler;
+
+   package Builder is
+      for Default_Switches ("Ada") use ("-j0");
+   end Builder;
+end Diagnostics;

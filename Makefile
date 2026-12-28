@@ -51,11 +51,11 @@ ALIRE_PATH := $(ALIRE_BIN)
 TARGET_OS ?= $(if $(filter Windows_NT,$(OS)),windows,posix)
 WITH_GNAT   = PATH="$(ALIRE_PATH):$$PATH"
 
-PROJECTS = framework codepage recordio pds dcf ispf wylbur
+PROJECTS = framework codepage recordio diagnostics pds dcf ispf wylbur
 
-.PHONY: all test tools clean codepage recordio pds $(addprefix test-,$(PROJECTS))
+.PHONY: all test tools clean codepage recordio diagnostics pds $(addprefix test-,$(PROJECTS))
 
-all: codepage recordio pds
+all: codepage recordio diagnostics pds
 
 # The shared code page service and its first caller (framework.md section 2
 # and 4.1). Needs GNAT; the test suite reports it as skipped without it.
@@ -66,6 +66,12 @@ codepage:
 # written back, through the code page service (framework.md section 4.1).
 recordio:
 	$(WITH_GNAT) $(GPRBUILD) -P recordio/recio.gpr
+
+# The diagnostics service and its main. Every project compiles the service
+# from diagnostics/src; this target builds dgtext, which is how the service
+# is tested on its own (tests/diagnostics).
+diagnostics:
+	$(WITH_GNAT) $(GPRBUILD) -P diagnostics/diagnostics.gpr
 
 # The simulated partitioned data set: the library, the directory entry and
 # the pdsutil command the tests drive (framework.md section 4.1).

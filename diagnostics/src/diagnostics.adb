@@ -26,10 +26,72 @@ package body Diagnostics is
    --  exception message.
    Kept_Message : Unbounded_String := Null_Unbounded_String;
 
+   --  Where to end a message of Message_Limit characters so that it does not
+   --  end in the middle of a UTF-8 sequence. Member names may hold any
+   --  Unicode letter or digit (member_names.ads), so a diagnostic naming a
+   --  member can carry Hebrew, Greek or Cyrillic, and the limit counts
+   --  Character, which here is an octet.
+   --
+   --  Cutting mid-sequence would put octets that are not UTF-8 into the
+   --  exception message. The damage is not to this package -- the whole text
+   --  is kept whatever happens -- but to whoever reads the message: a
+   --  console shows a replacement character or worse, a log pipeline that
+   --  validates its input can reject the line and lose the diagnostic
+   --  altogether, and a handler that decodes the message for display raises
+   --  Ada.Strings.UTF_Encoding.Encoding_Error while handling an exception,
+   --  which turns a diagnostic into a second fault with no text at all.
+   --
+   --  A continuation octet is 2#10xxxxxx#, and a leading octet says how
+   --  many octets its character has: 2#110xxxxx# two, 2#1110xxxx# three,
+   --  2#11110xxx# four. So the end moves back to the leading octet of the
+   --  character it fell in, and then keeps that character if it ends at or
+   --  before the limit and drops it if it does not. The message loses at
+   --  most three octets, and the whole text keeps them.
+   function End_Of_Message (Text : String) return Natural is
+      Limit : constant Natural := Text'First + Message_Limit - 1;
+      Leading : Natural := Limit;
+   begin
+      if Text'Length <= Message_Limit then
+         return Text'Last;
+      end if;
+
+      --  Back to the leading octet of the character the limit fell in.
+      while Leading >= Text'First
+        and then Character'Pos (Text (Leading)) in 16#80# .. 16#BF#
+      loop
+         Leading := Leading - 1;
+      end loop;
+
+      if Leading < Text'First then
+         --  Continuation octets all the way back: the text is not UTF-8 at
+         --  all, and nothing here can make it so. Cut at the limit and let
+         --  whoever reads it see what it is.
+         return Limit;
+      end if;
+
+      declare
+         Lead : constant Natural := Character'Pos (Text (Leading));
+         Octets : constant Natural :=
+           (if Lead < 16#80# then 1          --  ASCII
+            elsif Lead < 16#C0# then 1       --  not a leading octet
+            elsif Lead < 16#E0# then 2
+            elsif Lead < 16#F0# then 3
+            else 4);
+      begin
+         --  The character ends here. It is whole if it ends at or before the
+         --  limit, which is so of an ASCII character at the limit and of a
+         --  longer one whose last octet is the limit.
+         if Leading + Octets - 1 <= Limit then
+            return Leading + Octets - 1;
+         else
+            return Leading - 1;
+         end if;
+      end;
+   end End_Of_Message;
+
    procedure Fail (Id : Ada.Exceptions.Exception_Id; Text : String) is
       Message : constant String :=
-        (if Text'Length <= Message_Limit then Text
-         else Text (Text'First .. Text'First + Message_Limit - 1));
+        Text (Text'First .. End_Of_Message (Text));
    begin
       Kept_Whole_Text := To_Unbounded_String (Text);
       Kept_Message    := To_Unbounded_String (Message);
