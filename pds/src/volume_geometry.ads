@@ -1,10 +1,21 @@
 --  Volume_Geometry -- the operating-system layer for a volume's units of
 --  space.
 --
---  Shmuel, 28 December 2026: "BLKSIZE has no relevance on PC, and the natural
---  unit for DASD I/O on a PC is a sector", and then, when the first attempt
---  renamed the words and left the model alone: "You did *NOT* change to
---  sectors. Look up sector in a PC context."
+--  WHAT THIS IS. One function, Of_Path, which answers with the two numbers
+--  a volume has: the cluster the file system allocates in, and the sector
+--  the device reads and writes. Both are read from the system, never stated
+--  by a caller. There is a body for each platform, chosen when the program
+--  is built (BUILD.md), and nothing above this layer is conditional.
+--
+--  WHO USES IT. Libraries.PDS, when a library is created: the cluster it
+--  reads then becomes that library's own allocation unit, recorded in the
+--  library and carried with it thereafter.
+--
+--  WHY THE TWO NUMBERS ARE WHAT THEY ARE (Shmuel, 28 December 2026):
+--  "BLKSIZE has no relevance on PC, and the natural unit for DASD I/O on a
+--  PC is a sector", and then, when the first attempt renamed the words and
+--  left the model alone: "You did *NOT* change to sectors. Look up sector in
+--  a PC context."
 --
 --  He was right. A sector is not a number a caller states. It is the smallest
 --  unit the device reads or writes, fixed by the device: 512 octets, or 4096

@@ -1,6 +1,13 @@
 --  Concatenations -- an ordered list of containers, searched in turn.
 --
---  Shmuel, 27 December 2026: "support concatenating different archive types",
+--  WHAT THIS IS. What a DD statement naming several data sets is on the
+--  original: a list of libraries read as one, the first part holding a name
+--  winning. A chain reports its parts, what the parts cannot represent, and
+--  each part's own space; it holds no members of its own and allocates
+--  nothing of its own.
+--
+--  WHY IT TAKES PARTS OF ANY KIND (Shmuel, 27 December 2026): "support
+--  concatenating different archive types",
 --  then "don't conflate container with concatenation".
 --
 --  So a concatenation is NOT a container, and this package no longer pretends

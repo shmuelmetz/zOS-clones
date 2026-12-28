@@ -1,6 +1,13 @@
 --  Numbering -- which numbering a member or stream carries, and where.
 --
---  Shmuel, 28 December 2026: "part of the original simulated pds requirements
+--  WHAT THIS IS. The kinds of line number a member may carry -- none, in
+--  columns of the record, or standard sequence numbers -- and where in the
+--  record each kind sits, so that a reader can strip them and a writer can
+--  keep them. The kind is recorded with the member, never guessed from the
+--  octets.
+--
+--  WHY IT IS PART OF THIS PROJECT (Shmuel, 28 December 2026): "part of the
+--  original simulated pds requirements
 --  was support ispf and wylbur numbering." This package is that requirement's
 --  one home: everything either system knows about where a number lives is
 --  here, so that no reader works it out again and none of them disagree.

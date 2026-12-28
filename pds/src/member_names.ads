@@ -1,6 +1,11 @@
 --  Member_Names -- what a member may be called.
 --
---  Shmuel, 25 December 2026: "Member names may use any Unicode alphanumeric,
+--  WHAT THIS IS. The one place that decides whether a string is a member
+--  name, and the one place that refuses one, so that every holder of
+--  members refuses alike and says the same thing when it does.
+--
+--  WHAT A NAME MAY HOLD (Shmuel, 25 December 2026): "Member names may use
+--  any Unicode alphanumeric,
 --  #, $, @, _".
 --
 --  So this is wider than a z/OS member name, which is eight octets of upper

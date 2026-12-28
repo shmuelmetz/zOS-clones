@@ -1,6 +1,15 @@
---  Archives -- the abstract archive, with one concrete subclass per format.
+--  Libraries.Filed -- a library held in one file, with a concrete subclass
+--  per format.
 --
---  Shmuel, 27 December 2026: "archives are archives; who creates them is
+--  WHAT THIS IS. The half of a library that is the same whatever the format
+--  is: the file is opened and read once, the members found in it are kept,
+--  and a subclass supplies only what its own format needs -- how to find
+--  the members in the octets, and what the format cannot represent. A filed
+--  library allocates nothing of its own: the room it takes is the file
+--  system's business. Libraries.Tar is the first subclass.
+--
+--  WHY THE FORMATS SHARE THIS (Shmuel, 27 December 2026): "archives are
+--  archives; who creates them is
 --  irrelevant. This is a use case for subclassing", then "abstract class with
 --  a concrete subclass for each archive type".
 --

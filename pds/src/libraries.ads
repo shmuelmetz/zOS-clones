@@ -1,8 +1,16 @@
 --  Libraries -- the abstract class every holder of members implements.
 --
---  Shmuel, 27 December 2026: "how does sources make sense? a library has
---  multiple members with non picked out. a source would be a specific
---  member." Just so, and the first name was wrong. The two ideas are:
+--  WHAT THIS IS. The interface a directory library, a tar, a zip, an
+--  IEBCOPY unload and a concatenation all implement: how many members a
+--  holder has, their names, whether it has a given one, a member's
+--  attributes and its octets, what the format cannot represent, and what
+--  space the holder accounts for. A caller that works on members works
+--  through this and never on a format.
+--
+--  WHY IT IS CALLED A LIBRARY AND NOT A SOURCE (Shmuel, 27 December 2026):
+--  "how does sources make sense? a library has multiple members with non
+--  picked out. a source would be a specific member." Just so, and the first
+--  name was wrong. The two ideas are:
 --
 --    a CONTAINER holds named members with none picked out -- a library, an
 --      archive of any format, a concatenation of them. You search it.

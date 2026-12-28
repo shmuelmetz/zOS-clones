@@ -1,5 +1,11 @@
 # Inventory
 
+This is the list of what the three projects simulate, what each piece does
+here, and every way it differs from the original -- the record formats, the
+space model, the member statistics, the diagnostics. Read an entry before
+using the piece it describes: the differences are the part a user of the
+original will not expect.
+
 Framework section 6, rule 2 asks for an inventory before code, and section 8,
 rule 5 makes an entry part of every change. This file is where the entries go,
 and this page says what an entry is.

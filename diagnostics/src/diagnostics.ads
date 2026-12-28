@@ -1,6 +1,13 @@
 --  Diagnostics -- an exception's whole text, however long.
 --
---  WHY THIS EXISTS (Shmuel, 28 December 2026, on being shown a message
+--  WHAT THIS IS. A small package that every project in the repository uses
+--  in place of Ada.Exceptions.Raise_Exception. A caller raises its exception
+--  through Fail, giving the whole diagnostic text; a handler prints that
+--  text through Text_Of. Four operations and no state a caller manages:
+--  Fail, Text_Of, Whole_Text_Of_Last_Diagnostic and Clear, all declared
+--  below.
+--
+--  WHY IT EXISTS (Shmuel, 28 December 2026, on being shown a message
 --  shortened to fit: "that's a bandage; fix the underlying problem"). An Ada
 --  exception message is bounded -- GNAT holds 200 characters -- and anything
 --  past that is dropped without a word. Every diagnostic in this project was

@@ -1,6 +1,12 @@
 --  Sources -- the abstract class: what a program reads, in its four kinds.
 --
---  Shmuel, 27 December 2026:
+--  WHAT THIS IS. One member or one stream, opened for reading: the thing an
+--  editor or a utility has in front of it. A source says what kind it is,
+--  how many lines it has, what each line holds and what numbering it
+--  carries. A holder of many members is a library (libraries.ads); this is
+--  the one that was picked out of it.
+--
+--  WHY THERE ARE FOUR KINDS (Shmuel, 27 December 2026):
 --
 --    source
 --        concatenation member

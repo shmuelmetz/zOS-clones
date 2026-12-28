@@ -1,7 +1,7 @@
---  Libraries -- a simulated partitioned data set: one concrete kind of
 --  Libraries.PDS -- a library held as a directory: the working form of a
 --  partitioned data set (framework.md 4.1), one member to a file, with the
---  statistics in an entry file beside them.
+--  statistics in an entry file beside them. It is one concrete kind of
+--  Libraries.Library, the abstract holder of members.
 --
 --  A library is a directory; a member is a file in it (framework.md 4.1).
 --  What the file system does not keep -- the ISPF statistics, the record
