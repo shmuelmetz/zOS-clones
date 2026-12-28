@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 
 #if defined(__linux__)
 
@@ -136,3 +137,31 @@ int zc_physical_sector (const char *path)
 }
 
 #endif
+
+/*  The file system's allocation unit, from <sys/statvfs.h>, where the
+    structure is declared.
+
+    The Ada side used to call statvfs itself and read f_frsize and f_bsize by
+    position, with the offsets written down as named constants. Naming an
+    offset does not remove the dependency on the layout -- it only labels it
+    -- and the layout is the system's to change (Shmuel, 28 December 2026:
+    "Wrapping a magic number in a named constant doesn't eliminate the
+    dependency. are there C header files for those structures?"). There are,
+    so the header does the arithmetic and this returns the one number.
+
+    f_frsize is the fundamental block size, the unit the file system
+    allocates in; a system that leaves it 0 reports only f_bsize. Returns 0
+    where statvfs fails, or where neither field holds anything.  */
+
+long zc_cluster_octets (const char *path)
+{
+  struct statvfs info;
+
+  if (path == NULL || statvfs (path, &info) != 0)
+    return 0;
+
+  if (info.f_frsize != 0)
+    return (long) info.f_frsize;
+
+  return (long) info.f_bsize;
+}
