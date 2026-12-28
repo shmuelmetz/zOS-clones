@@ -102,6 +102,58 @@ procedure Pdsutil is
       end if;
    end Open_Library;
 
+   --  One field=value of a library's own definition, applied to an open
+   --  library. Shared by --create and --set-library so that the two cannot
+   --  come to accept different fields (framework.md 8, "Code reuse").
+   --  Raises Constraint_Error, with the pair in the message, for a pair that
+   --  is not field=value, a field a library does not carry, or a value a
+   --  field does not take.
+   procedure Set_Library_Field
+     (L    : in out Libraries.PDS.Handle;
+      Pair : String)
+   is
+      At_Eq : constant Natural := Ada.Strings.Fixed.Index (Pair, "=");
+   begin
+      if At_Eq = 0 then
+         raise Constraint_Error with "expected field=value, not " & Pair;
+      end if;
+      declare
+         Field : constant String := Pair (Pair'First .. At_Eq - 1);
+         Value : constant String := Pair (At_Eq + 1 .. Pair'Last);
+      begin
+         if Field = "lrecl" then
+            Libraries.PDS.Set_Default_Length (L, Natural'Value (Value));
+         elsif Field = "maxgens" then
+            Libraries.PDS.Set_Maximum_Generations (L, Natural'Value (Value));
+         elsif Field = "sectorsize" then
+            raise Constraint_Error
+              with "the sector size is the volume's, not the library's: it" &
+                   " is read from the file system, which here reports" &
+                   Natural'Image (Libraries.PDS.Sector_Octets (L)) &
+                   " octets to the sector and" &
+                   Natural'Image (Libraries.PDS.Cluster_Octets (L)) &
+                   " to the cluster";
+         elsif Field = "allocated" then
+            Libraries.PDS.Set_Allocated_Clusters (L, Natural'Value (Value));
+         elsif Field = "dirblocks" then
+            Libraries.PDS.Set_Directory_Blocks (L, Natural'Value (Value));
+         elsif Field = "reuse" then
+            if Value = "compress" then
+               Libraries.PDS.Set_Reuse (L, Libraries.PDS.Emulate_Compress);
+            elsif Value = "atonce" then
+               Libraries.PDS.Set_Reuse (L, Libraries.PDS.Reuse_At_Once);
+            else
+               raise Constraint_Error
+                 with "reuse is compress or atonce, not " & Value;
+            end if;
+         else
+            raise Constraint_Error
+              with "a library carries lrecl, maxgens, allocated, dirblocks" &
+                   " and reuse, not " & Field;
+         end if;
+      end;
+   end Set_Library_Field;
+
    --  Every line, with its number where the source carries one. A number
    --  is shown as WYLBUR shows it, iiii.fff, whatever the kind.
    procedure List_Lines (Datum : Sources.Source'Class) is
@@ -181,6 +233,12 @@ procedure Pdsutil is
    begin
       Put_Line (Standard_Error, "usage:");
       Put_Line (Standard_Error, "  pdsutil --list <library>");
+      Put_Line (Standard_Error,
+                "  pdsutil --create <library> [lrecl=<n>] [maxgens=<n>]" &
+                " [allocated=<clusters>] [dirblocks=<n>]" &
+                " [reuse=compress|atonce]");
+      Put_Line (Standard_Error,
+                "  pdsutil --copy <library> <library>");
       Put_Line (Standard_Error,
                 "  pdsutil --show <library> <member>   or   --show <stream>");
       Put_Line (Standard_Error,
@@ -445,14 +503,46 @@ begin
                end;
             end if;
 
+            --  One line a member: the name, then what the member list of the
+            --  original shows -- version and modification, when it was last
+            --  changed, how many lines it has now, and who changed it --
+            --  where the library has statistics, and "no-stats" where it has
+            --  none, which a format that cannot keep them answers for every
+            --  member (pds/FORMATS.md).
             for I in 1 .. C.Member_Count loop
                declare
                   Name : constant String := C.Member_Name (I);
                   A    : constant Members.Member_Attributes :=
                     C.Attributes (Name);
+                  function Level return String is
+                    (if A.Stats.Version = Members.Unknown_Count
+                       and then A.Stats.Modification = Members.Unknown_Count
+                     then "" else Image (A.Stats.Version) & "." &
+                                  Image (A.Stats.Modification));
+                  function Changed return String is
+                    (if A.Stats.Has_Changed
+                     then Ada.Calendar.Formatting.Image (A.Stats.Changed)
+                     else "");
+                  function Who return String is
+                    (if A.Stats.Userid_Length = 0 then ""
+                     else A.Stats.Userid (1 .. A.Stats.Userid_Length));
+                  function Lines return String is
+                    (if A.Stats.Current_Lines = Members.Unknown_Count then ""
+                     else Image (A.Stats.Current_Lines) & " lines");
+                  function Joined (Parts : String) return String is
+                    (if Parts = "" then "stats" else Parts);
                begin
-                  Put_Line (Name & " " &
-                            (if A.Has_Stats then "stats" else "no-stats"));
+                  if not A.Has_Stats then
+                     Put_Line (Name & " no-stats");
+                  else
+                     Put_Line
+                       (Name & " " &
+                        Joined (Ada.Strings.Fixed.Trim
+                          (Level & (if Level = "" then "" else " ") &
+                           Changed & (if Changed = "" then "" else " ") &
+                           Lines & (if Lines = "" then "" else " ") & Who,
+                           Ada.Strings.Both)));
+                  end if;
                end;
             end loop;
          end;
@@ -904,6 +994,169 @@ begin
             Put_Line ("members         " & Count (L.Member_Count));
          end;
 
+      elsif Command = "--create" then
+         --  Make a library and state what it carries. A library is a
+         --  directory and an entry file, so creating one is making the
+         --  directory and writing the entry file with the library's own
+         --  fields -- nothing is allocated until a member is added.
+         declare
+            use Ada.Directories;
+         begin
+            if Exists (Path) then
+               raise Constraint_Error
+                 with Path & " exists already, as " &
+                      (case Kind (Path) is
+                          when Directory => "a directory: open it, or" &
+                                            " create the library elsewhere",
+                          when others => "a file, not a library");
+            end if;
+            Create_Path (Path);
+            declare
+               L : Libraries.PDS.Handle := Libraries.PDS.Open (Path);
+            begin
+               for I in 3 .. Ada.Command_Line.Argument_Count loop
+                  Set_Library_Field (L, Ada.Command_Line.Argument (I));
+               end loop;
+               Libraries.PDS.Save (L);
+               Put_Line ("created         " & Path);
+               Put_Line ("kind            " & L.Kind);
+               Put_Line ("members         0");
+            end;
+         end;
+
+      elsif Command = "--copy" then
+         --  Copy every member of one library into another, which is at once
+         --  the answer to three things a caller wants (Shmuel, 28 December
+         --  2026): a copy of a library; a copy that LINEARIZES, each member
+         --  written in one run of clusters so that nothing is left waiting
+         --  for a compress; and a copy from one archive format to another,
+         --  since the source is read through the abstract class and may be
+         --  of any kind this utility opens.
+         --
+         --  What it will cost is said before it is paid: where the target
+         --  cannot keep a statistic the source has, the fields are named
+         --  (pds/FORMATS.md 6) rather than quietly dropped.
+         if Ada.Command_Line.Argument_Count < 3 then
+            Usage;
+            return;
+         end if;
+         declare
+            use Ada.Directories;
+            Target_Path : constant String := Ada.Command_Line.Argument (3);
+            From        : constant Libraries.Library_Access :=
+              Open_Library (Path);
+            Waste_Before : constant Natural :=
+              (if Exists (Path) and then Kind (Path) = Directory
+               then Libraries.PDS.Wasted_Clusters (Libraries.PDS.Open (Path))
+               else 0);
+            Fresh : constant Boolean := not Exists (Target_Path);
+            Lost  : Natural := 0;
+            Copied : Natural := 0;
+
+            function Count (N : Natural) return String is
+              (Ada.Strings.Fixed.Trim (Natural'Image (N), Ada.Strings.Both));
+         begin
+            if Fresh then
+               Create_Path (Target_Path);
+            elsif Kind (Target_Path) /= Directory then
+               raise Constraint_Error
+                 with Target_Path & " is a file: a library is written as a" &
+                      " directory whose files are the members";
+            end if;
+            declare
+               To : Libraries.PDS.Handle := Libraries.PDS.Open (Target_Path);
+               Keeps : constant Libraries.Statistics_Fidelity :=
+                 To.Statistics_Of_Format;
+               --  A library's own definition travels with it: its default
+               --  record length, how many generations it keeps and how it
+               --  reuses space are the library's, not any member's, so a copy
+               --  that left them behind would not be a copy of the library
+               --  (pds/REQUIREMENTS.md, "What the library carries"). Only a
+               --  source that is a library of this kind has them to give; an
+               --  archive states none, and then the target keeps its own.
+               Source_Is_A_PDS : constant Boolean :=
+                 Exists (Path) and then Kind (Path) = Directory;
+            begin
+               if Source_Is_A_PDS then
+                  declare
+                     S : constant Libraries.PDS.Handle :=
+                       Libraries.PDS.Open (Path);
+                  begin
+                     Libraries.PDS.Set_Default_Length
+                       (To, Libraries.PDS.Default_Length (S));
+                     Libraries.PDS.Set_Maximum_Generations
+                       (To, Libraries.PDS.Maximum_Generations (S));
+                     Libraries.PDS.Set_Reuse (To, Libraries.PDS.Reuse (S));
+                     --  The space is carried only into a library this command
+                     --  created. A library that was already there has an
+                     --  allocation of somebody's choosing, and a copy into it
+                     --  is not licence to change it.
+                     if Fresh then
+                        Libraries.PDS.Set_Allocated_Clusters
+                          (To, Libraries.PDS.Allocated_Clusters (S));
+                        Libraries.PDS.Set_Directory_Blocks
+                          (To, Libraries.PDS.Directory_Blocks (S));
+                     end if;
+                  end;
+               end if;
+               --  In the order the source keeps, so that a listing of the
+               --  copy reads as the original did.
+               for I in 1 .. From.Member_Count loop
+                  declare
+                     Name : constant String := From.Member_Name (I);
+                     A    : constant Members.Member_Attributes :=
+                       From.Attributes (Name);
+                     Data : constant String := From.Content (Name);
+                  begin
+                     if To.Has_Member (Name) then
+                        Libraries.PDS.Replace_Member (To, Name, Data, A);
+                     else
+                        Libraries.PDS.Add_Member (To, Name, Data, A);
+                     end if;
+                     Copied := Copied + 1;
+                     if A.Has_Stats then
+                        for F in Libraries.Statistic_Field loop
+                           if Libraries."=" (Keeps (F), Libraries.Absent) then
+                              Lost := Lost + 1;
+                           end if;
+                        end loop;
+                     end if;
+                  end;
+               end loop;
+               Libraries.PDS.Save (To);
+
+               Put_Line ("from            " & Path & " (" & From.Kind & ")");
+               Put_Line ("to              " & Target_Path & " (" & To.Kind &
+                         (if Fresh then ", created)" else ")"));
+               Put_Line ("members         " & Count (Copied));
+               --  The linearization, in the numbers that show it: every
+               --  member is written once, in one run, so the copy starts
+               --  with no waste whatever the source had.
+               Put_Line ("runs            " & Count (Copied) &
+                         ": one for each member");
+               Put_Line ("waste-before    " & Count (Waste_Before) &
+                         (if Waste_Before = 0 then " clusters"
+                          else " clusters, awaiting a compress"));
+               Put_Line ("waste-after     " &
+                         Count (Libraries.PDS.Wasted_Clusters (To)) &
+                         " clusters");
+               Put_Line ("definition      " &
+                         (if Source_Is_A_PDS
+                          then "carried: lrecl, maxgens, reuse" &
+                               (if Fresh then ", allocated, dirblocks"
+                                else " (the target keeps its own space)")
+                          else "the source is a " & From.Kind &
+                               " and states none; the target keeps its own"));
+               Put_Line ("statistics      " &
+                         (if Libraries."=" (From.Statistics_Held,
+                                            Libraries.None)
+                          then "none in the source to carry"
+                          elsif Lost = 0 then "kept: " & To.Statistics_Mapping
+                          else Count (Lost) & " field values dropped: the" &
+                               " target keeps none of them"));
+            end;
+         end;
+
       elsif Command = "--format" then
          --  What this format can and cannot keep, for a caller that is about
          --  to write into it: the kind, what it cannot represent at all, and
@@ -998,59 +1251,7 @@ begin
             L : Libraries.PDS.Handle := Libraries.PDS.Open (Path);
          begin
             for I in 3 .. Ada.Command_Line.Argument_Count loop
-               declare
-                  Pair  : constant String := Ada.Command_Line.Argument (I);
-                  At_Eq : constant Natural :=
-                    Ada.Strings.Fixed.Index (Pair, "=");
-               begin
-                  if At_Eq = 0 then
-                     raise Constraint_Error
-                       with "expected field=value, not " & Pair;
-                  end if;
-                  declare
-                     Field : constant String :=
-                       Pair (Pair'First .. At_Eq - 1);
-                     Value : constant String := Pair (At_Eq + 1 .. Pair'Last);
-                  begin
-                     if Field = "lrecl" then
-                        Libraries.PDS.Set_Default_Length
-                          (L, Natural'Value (Value));
-                     elsif Field = "maxgens" then
-                        Libraries.PDS.Set_Maximum_Generations
-                          (L, Natural'Value (Value));
-                     elsif Field = "sectorsize" then
-                        raise Constraint_Error
-                          with "the sector size is the volume's, not the" &
-                               " library's: it is read from the file system," &
-                               " which here reports" &
-                               Natural'Image (Libraries.PDS.Sector_Octets (L)) &
-                               " octets to the sector and" &
-                               Natural'Image (Libraries.PDS.Cluster_Octets (L)) &
-                               " to the cluster";
-                     elsif Field = "allocated" then
-                        Libraries.PDS.Set_Allocated_Clusters
-                          (L, Natural'Value (Value));
-                     elsif Field = "dirblocks" then
-                        Libraries.PDS.Set_Directory_Blocks
-                          (L, Natural'Value (Value));
-                     elsif Field = "reuse" then
-                        if Value = "compress" then
-                           Libraries.PDS.Set_Reuse
-                             (L, Libraries.PDS.Emulate_Compress);
-                        elsif Value = "atonce" then
-                           Libraries.PDS.Set_Reuse
-                             (L, Libraries.PDS.Reuse_At_Once);
-                        else
-                           raise Constraint_Error
-                             with "reuse is compress or atonce, not " & Value;
-                        end if;
-                     else
-                        raise Constraint_Error
-                          with "a library carries lrecl, maxgens, allocated," &
-                               " dirblocks and reuse, not " & Field;
-                     end if;
-                  end;
-               end;
+               Set_Library_Field (L, Ada.Command_Line.Argument (I));
             end loop;
             Libraries.PDS.Save (L);
          end;

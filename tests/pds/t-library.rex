@@ -74,7 +74,14 @@ call check 'a field never set stays unknown', field(show, 'created'), 'unknown'
    two are still members. */
 list = run(exe, '--list' quoted(lib))
 call check 'the other members are untouched', list~countStr('no-stats'), 2
-call check 'and the one set has statistics', list~countStr(' stats'), 1
+/* The listing shows what the original's member list shows for the member
+   that has statistics: its level, its line count and who changed it. It
+   printed the bare word "stats" until 28 December 2026, when --list was
+   given the columns. */
+call check 'and the one set shows its level', ,
+    list~countStr('1.7') = 1, .true
+call check 'with its line count and userid', ,
+    list~caselessPos('42 lines SHMUEL') > 0, .true
 
 /* Names are matched caselessly, and the case the user gave is kept. */
 show = run(exe, '--show' quoted(lib) 'alpha')

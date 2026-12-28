@@ -152,6 +152,29 @@ Six differences a user may meet:
 Met in `pdsutil --space`, in `--add` and `--replace` when they run out of
 room, and in the refusals above.
 
+### Creating, copying and listing a library
+
+The original's utilities allocate a data set, copy one data set into another
+(IEBCOPY), and list what is in it (ISPF 3.1, or a member list). Ours are four
+commands of `pdsutil`, asked for on 28 December 2026 ("1. create pds / 2. copy
+pds, linearizing runs of clusters / 3. copy from one archive format to another
+/ 4. list"):
+
+| Command | What it does |
+|---|---|
+| `--create <library> [field=value ...]` | makes the directory and the entry file, and states what the library carries: `lrecl`, `maxgens`, `allocated`, `dirblocks`, `reuse`. Nothing is allocated until a member is added, and creating over a path that exists is refused |
+| `--copy <from> <to>` | copies every member in the source's order. Each member is written once, in one run, so the copy starts with no waste whatever the source had -- the linearization. The library's own definition travels with it, and its space too where this command created the target; a library that was already there keeps the space somebody chose for it |
+| `--copy` between kinds | the same command: the source is read through the abstract class, so a tar comes in exactly as a library does, and what the source's format could not keep is reported ("none in the source to carry") rather than invented |
+| `--list <library>` | the library's own fields, then one line a member: version and modification, when it was last changed, the current line count and who changed it, or `no-stats` where the format keeps none |
+
+Differences from the original: a copy is between libraries this program can
+open, which is any format it reads and, so far, only the directory form to
+write; the original's IEBCOPY also selects, excludes and renames members, which
+is not here yet. What a copy costs in statistics is reported before it is paid,
+which the original leaves to the user to know.
+
+Met by `tests/pds/t-commands.rex`.
+
 ### What each archive format can keep of a member
 
 The original keeps the ISPF statistics in a directory entry's user data, so
