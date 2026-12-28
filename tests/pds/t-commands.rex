@@ -157,6 +157,29 @@ call run exe, '--create' quoted(other) 'allocated=20'
 out = run(exe, '--copy' quoted(lib) quoted(other))
 call check 'a copy into an existing library keeps its space', ,
     field(out, 'allocation')~caselessPos('untouched') > 0, .true
+
+/* Least astonishment, twice over. A library that is already there is
+   somebody's: copying members into it does not change its record length,
+   the generations it keeps or how it reuses space. And because such a copy
+   MERGES, as the original's own utility does, it says what it added and
+   what it replaced instead of leaving that to be discovered in a listing. */
+call check 'and keeps its own definition too', ,
+    field(out, 'definition')~caselessPos('untouched') > 0, .true
+kept = run(exe, '--list' quoted(other))
+call check 'its record length is unchanged', ,
+    field(kept, 'library-lrecl'), 'unset'
+
+merged = work || sep || 'MERGED'
+call run exe, '--create' quoted(merged) 'lrecl=133'
+call run exe, '--add' quoted(merged) 'ALPHA' quoted(work || sep || 'b.txt')
+out = run(exe, '--copy' quoted(lib) quoted(merged))
+call check 'a merge says what it added', ,
+    field(out, 'members')~caselessPos('1 added') > 0, .true
+call check 'and what it replaced', ,
+    field(out, 'members')~caselessPos('1 replaced') > 0, .true
+kept = run(exe, '--list' quoted(merged))
+call check 'without taking over the record length', ,
+    field(kept, 'library-lrecl'), '133' 
 after = run(exe, '--space' quoted(other))
 call check 'so its allocation is untouched', field(after, 'allocated'), '20'
 

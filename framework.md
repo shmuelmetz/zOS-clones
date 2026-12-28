@@ -1083,6 +1083,33 @@ platform are separate, in section 5.1.
    size -- in that unit, rounding up, which is every square of the grid and
    not merely the diagonal.
 
+0d. **The principle of least astonishment** (Shmuel, 28 December 2026: "What
+   about the principal of least astonishment?"). A program does what a person
+   reading its name and its arguments would expect, and where it must do
+   something else it says so plainly in its own output. The test is not
+   whether the behavior is defensible; it is whether a user who has read only
+   the command would be surprised by what happened.
+
+   Three things follow for everything here:
+
+     * **Do not change what you were not asked to change.** A library that
+       already exists is somebody's: its record length, the generations it
+       keeps, how it reuses space and how much space it has were decided about
+       it, and a command that writes members into it does not touch those.
+       Only a library the command itself created has nothing of its own yet.
+     * **When a command does more than its name says, the output says it.**
+       `--copy` into a library that already holds members merges, as the
+       original's own utility does, so it reports what it added and what it
+       replaced rather than leaving a user to find out from a listing.
+     * **Where the original's behavior would surprise a user of this program,
+       keep the behavior and say what it is**; where it is ours to choose, the
+       unsurprising choice wins. A difference either way is documented twice,
+       as rule 8.2 requires -- in the inventory, and where the user meets it.
+
+   Both faults this rule caught in `pdsutil --copy` on the day it was written:
+   a copy took the source's record length and generation count even into a
+   library that already had its own, and a merge reported only a total.
+
 1. **The specification comes first, and stays true.** Code is written from a
    written specification, never from a memory of how the original behaved.
    A change in behavior changes the specification in the same series of

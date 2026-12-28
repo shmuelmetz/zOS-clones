@@ -1052,6 +1052,8 @@ begin
             Fresh : constant Boolean := not Exists (Target_Path);
             Lost  : Natural := 0;
             Copied : Natural := 0;
+            Added    : Natural := 0;
+            Replaced : Natural := 0;
 
             function Count (N : Natural) return String is
               (Ada.Strings.Fixed.Trim (Natural'Image (N), Ada.Strings.Both));
@@ -1105,7 +1107,16 @@ begin
                Source_Clusters : Natural := 0;
                Target_Clusters : Natural := 0;
             begin
-               if Source_Is_A_PDS then
+               --  ONLY INTO A LIBRARY THIS COMMAND MADE (the principle of
+               --  least astonishment, Shmuel, 28 December 2026). A library
+               --  that was already there is somebody's: its record length,
+               --  the generations it keeps and how it reuses space are
+               --  decisions that were made about it, and copying members in
+               --  is not licence to change what the library IS. A library
+               --  this command created has no decisions of its own yet, so it
+               --  takes the source's -- which is what a user asking for a
+               --  copy means by one.
+               if Source_Is_A_PDS and then Fresh then
                   declare
                      S : constant Libraries.PDS.Handle :=
                        Libraries.PDS.Open (Path);
@@ -1129,7 +1140,9 @@ begin
                      --  created: one that was already there has an allocation
                      --  of somebody's choosing, and a copy into it is not
                      --  licence to change it.
-                     if Fresh then
+                     --  The room the source was given, restated below in
+                     --  the unit of the volume this copy is on.
+                     begin
                         Source_Cluster := Libraries.PDS.Cluster_Octets (S);
                         Source_Clusters :=
                           Libraries.PDS.Allocated_Clusters (S);
@@ -1151,7 +1164,7 @@ begin
                              (To, Target_Clusters);
                            Converted := True;
                         end if;
-                     end if;
+                     end;
                   end;
                end if;
                --  In the order the source keeps, so that a listing of the
@@ -1165,8 +1178,10 @@ begin
                   begin
                      if To.Has_Member (Name) then
                         Libraries.PDS.Replace_Member (To, Name, Data, A);
+                        Replaced := Replaced + 1;
                      else
                         Libraries.PDS.Add_Member (To, Name, Data, A);
+                        Added := Added + 1;
                      end if;
                      Copied := Copied + 1;
                      if A.Has_Stats then
@@ -1183,7 +1198,17 @@ begin
                Put_Line ("from            " & Path & " (" & From.Kind & ")");
                Put_Line ("to              " & Target_Path & " (" & To.Kind &
                          (if Fresh then ", created)" else ")"));
-               Put_Line ("members         " & Count (Copied));
+               --  What happened to the target, in the words for it: a copy
+               --  into a library that is already there MERGES, which is what
+               --  the original's own utility does, and a user who did not
+               --  mean to merge sees it here rather than discovering it in
+               --  the listing.
+               Put_Line ("members         " & Count (Copied) &
+                         (if Replaced = 0 then ""
+                          else ": " & Count (Added) & " added, " &
+                               Count (Replaced) &
+                               " replaced in a library that was already" &
+                               " there"));
                --  The linearization, in the numbers that show it: every
                --  member is written once, in one run, so the copy starts
                --  with no waste whatever the source had.
@@ -1198,7 +1223,10 @@ begin
                --  The two dimensions are reported apart, because they
                --  travelled differently.
                Put_Line ("definition      " &
-                         (if Source_Is_A_PDS
+                         (if not Fresh
+                          then "untouched: the target was already there, and" &
+                               " its lrecl, maxgens and reuse are its own"
+                          elsif Source_Is_A_PDS
                           then "carried: lrecl, maxgens, reuse, dirblocks"
                           else "the source is a " & From.Kind &
                                " and states none; the target keeps its own"));
