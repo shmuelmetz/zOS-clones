@@ -1,5 +1,6 @@
 --  Sources.Streamed -- body. See sources-streamed.ads.
 
+with Ada.Strings.Unbounded;
 with Ada.Directories;
 with Ada.Streams.Stream_IO;
 with Diagnostics;
@@ -11,28 +12,41 @@ package body Sources.Streamed is
 
    --  The whole file, as octets, one Character to a octet: a stream may be in
    --  any code page, so nothing here reads it as text.
+   --  Every octet of the file, read in chunks until it ends.
+   --
+   --  Not sized from Stream_IO.Size: a device or a pipe answers 0 or a
+   --  figure that means nothing, so a size-shaped read returned nothing for
+   --  "pdsutil --lines /dev/stdin" while reporting success. Reading until
+   --  the end works for both, and for an ordinary file it reads the same
+   --  octets as before (Shmuel, 28 December 2026: "For text file, special
+   --  case nul, stream, tmp?" -- the answer is that a stream is read as a
+   --  stream, with no case for any of the three).
+   Chunk_Octets : constant := 64 * 1024;
+
    function Read_Whole (Path : String) return String is
       use Ada.Streams;
-      File : Stream_IO.File_Type;
+      use Ada.Strings.Unbounded;
+      File   : Stream_IO.File_Type;
+      Whole  : Unbounded_String;
+      Buffer : Stream_Element_Array (1 .. Chunk_Octets);
+      Last   : Stream_Element_Offset;
    begin
       Stream_IO.Open (File, Stream_IO.In_File, Path);
-      declare
-         Length : constant Natural := Natural (Stream_IO.Size (File));
-         Buffer : Stream_Element_Array (1 .. Stream_Element_Offset (Length));
-         Last   : Stream_Element_Offset;
-         Text   : String (1 .. Length);
-      begin
-         if Length = 0 then
-            Stream_IO.Close (File);
-            return "";
-         end if;
+      loop
          Stream_IO.Read (File, Buffer, Last);
-         Stream_IO.Close (File);
-         for I in 1 .. Natural (Last) loop
-            Text (I) := Character'Val (Buffer (Stream_Element_Offset (I)));
-         end loop;
-         return Text (1 .. Natural (Last));
-      end;
+         exit when Last < Buffer'First;
+         declare
+            Text : String (1 .. Natural (Last));
+         begin
+            for I in Text'Range loop
+               Text (I) := Character'Val (Buffer (Stream_Element_Offset (I)));
+            end loop;
+            Append (Whole, Text);
+         end;
+         exit when Last < Buffer'Last;
+      end loop;
+      Stream_IO.Close (File);
+      return To_String (Whole);
    exception
       when others =>
          if Stream_IO.Is_Open (File) then
@@ -46,12 +60,15 @@ package body Sources.Streamed is
       if not Ada.Directories.Exists (Path) then
          Diagnostics.Fail
            (Not_A_Stream'Identity, Path & " does not exist");
-      elsif Ada.Directories.Kind (Path) /= Ada.Directories.Ordinary_File then
+      elsif Ada.Directories.Kind (Path) not in Ada.Directories.Ordinary_File
+                                          | Ada.Directories.Special_File
+      then
          Diagnostics.Fail
            (Not_A_Stream'Identity,
             Path & " is a " &
             Ada.Directories.File_Kind'Image (Ada.Directories.Kind (Path)) &
-            ", not an ordinary file");
+            ", which holds no octets to read: a stream is an ordinary file," &
+            " a device or a pipe");
       end if;
 
       S.File_Path := new String'(Path);

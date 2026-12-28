@@ -53,11 +53,26 @@ procedure Pdsutil is
 
    --  Is this path a stream rather than a library? A stream is an ordinary
    --  file that is not one of the packed library formats.
+   --  A stream is anything whose octets can be read in sequence and that is
+   --  not a library: an ordinary file, and also a device or a pipe.
+   --
+   --  Special_File is in that list because the two platforms disagree about
+   --  what the null device is. Ada.Directories.Kind calls Windows's NUL an
+   --  Ordinary_File and Linux's /dev/null a Special_File, so with
+   --  Ordinary_File alone "pdsutil --lines NUL" read an empty stream while
+   --  "pdsutil --lines /dev/null" was refused with "is not a library" -- the
+   --  same request answered two ways, which framework.md 9, "Ports", rule 3
+   --  does not allow: same behavior, or a documented difference. A character
+   --  device, a pipe and /dev/stdin are all streams by the definition above,
+   --  and reading one that turns out not to be readable fails where it is
+   --  read, with the error the system gives (Shmuel, 28 December 2026: "For
+   --  text file, special case nul, stream, tmp?" -- no special case; the
+   --  classification was simply too narrow).
    function Is_Stream (Path : String) return Boolean is
       use Ada.Directories;
    begin
       return Exists (Path)
-        and then Kind (Path) = Ordinary_File
+        and then Kind (Path) in Ordinary_File | Special_File
         and then not (Path'Length > 4
                       and then Ada.Characters.Handling.To_Lower
                                  (Path (Path'Last - 3 .. Path'Last)) = ".tar");
@@ -441,10 +456,12 @@ begin
       elsif Command = "--show" then
          --  A text file needs no member name: it is its own datum. Anything
          --  else needs one, since a container has nothing picked out.
+         --  Is_Stream, not a test of its own: a device and a pipe are
+         --  streams too, and this branch had its own narrower copy of the
+         --  question, which made "--show /dev/null" print the usage on POSIX
+         --  while "--show NUL" worked on Windows.
          if Ada.Command_Line.Argument_Count < 3
-           and then not (Ada.Directories.Exists (Path)
-                         and then Ada.Directories.Kind (Path) =
-                                  Ada.Directories.Ordinary_File)
+           and then not Is_Stream (Path)
          then
             Usage;
             return;
