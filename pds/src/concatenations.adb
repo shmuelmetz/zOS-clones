@@ -51,6 +51,17 @@ package body Concatenations is
       return C.Parts (Index).Sort;
    end Sort_Of_Part;
 
+   --  A nested concatenation has no space of its own either: its own parts
+   --  are where the allocation lives, and whoever wants those asks it.
+   function Part_Space (C : Chain; Index : Positive) return Libraries.Space is
+   begin
+      Check_Index (C, Index);
+      case C.Parts (Index).Sort is
+         when A_Library       => return C.Parts (Index).Held.Space_Of;
+         when A_Concatenation => return (Modelled => False, others => 0);
+      end case;
+   end Part_Space;
+
    function Part_Kind (C : Chain; Index : Positive) return String is
    begin
       Check_Index (C, Index);

@@ -889,6 +889,15 @@ package body Libraries.PDS is
       return Total;
    end Directory_Octets_Used;
 
+   overriding function Space_Of (L : Handle) return Libraries.Space is
+     (if not Space_Modelled (L) then (Modelled => False, others => 0)
+      else (Modelled         => True,
+            Unit_Octets      => L.Cluster_Size,
+            Allocated_Octets => L.Allocation * L.Cluster_Size,
+            Used_Octets      => Used_Clusters (L) * L.Cluster_Size,
+            Wasted_Octets    => Wasted_Clusters (L) * L.Cluster_Size,
+            Free_Octets      => Free_Clusters (L) * L.Cluster_Size));
+
    --  The message a user acts on: not "full" but what would make room.
    procedure Check_Data_Space (L : Handle; Needed : Natural; Name : String) is
    begin

@@ -232,6 +232,11 @@ package Libraries.PDS is
    --  The class's operations.
    overriding function Kind (L : Handle) return String;
    overriding function Cannot_Represent (L : Handle) return String;
+   --  The space in octets, for a caller that must put this library beside
+   --  others -- a concatenation -- where the cluster differs from part to
+   --  part and only the octet is shared.
+   overriding function Space_Of (L : Handle) return Libraries.Space;
+
    overriding function Member_Count (L : Handle) return Natural;
    overriding function Member_Name (L : Handle; Index : Positive)
       return String;

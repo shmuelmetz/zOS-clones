@@ -33,6 +33,12 @@ package Libraries.Filed is
    procedure Load (A : in out Base) is abstract;
 
    --  Settled here, for every format.
+   --  A file holding a library -- a tar, a zip, an unload -- allocates
+   --  nothing of its own: its room is the file system's business and not
+   --  the library's, so there is no quota here to model.
+   overriding function Space_Of (A : Base) return Libraries.Space is
+     (Modelled => False, others => 0);
+
    overriding function Member_Count (A : Base) return Natural;
    overriding function Member_Name (A : Base; Index : Positive)
       return String;

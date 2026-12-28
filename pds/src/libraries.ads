@@ -43,6 +43,27 @@ package Libraries is
    --  pages" for tar, "" for a directory library.
    function Cannot_Represent (L : Library) return String is abstract;
 
+   --  Space, in octets, because the octet is the only unit a concatenation
+   --  can share: its parts may sit on different file systems, each
+   --  allocating in clusters of its own size, and a part that is a tar, a
+   --  zip or a plain file allocates nothing of its own at all. Each holder
+   --  gives its own allocation unit beside the numbers rather than folding
+   --  it into them, so that a caller can say "three clusters of 4096" for
+   --  one part and "no allocation of its own" for the next (Shmuel, 28
+   --  December 2026: "it's an allocation and chaining issue, not just
+   --  quota"). A holder that models no space answers Modelled => False,
+   --  and its other fields are then 0.
+   type Space is record
+      Modelled         : Boolean := False;
+      Unit_Octets      : Natural := 0;   --  0 where the holder allocates none
+      Allocated_Octets : Natural := 0;
+      Used_Octets      : Natural := 0;
+      Wasted_Octets    : Natural := 0;
+      Free_Octets      : Natural := 0;
+   end record;
+
+   function Space_Of (L : Library) return Space is abstract;
+
    function Member_Count (L : Library) return Natural is abstract;
 
    --  Members in the holder's own order. For a concatenation that is the

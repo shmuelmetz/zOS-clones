@@ -93,6 +93,16 @@ else do
     out = run(exe, '--concat' quoted(work || sep || 'lib') quoted(tarfile))
     call check 'a concatenation takes libraries of different kinds', ,
         field(out, 'parts'), '2'
+
+    /* Space belongs to the parts, not to the chain: each allocates on its
+       own volume, in a unit of its own, and a tar allocates nothing of its
+       own at all, so the report gives each part's own figures in octets --
+       the only unit they share -- and never a total (Shmuel, 28 December
+       2026: "it's an allocation and chaining issue, not just quota"). */
+    call check 'the archive part allocates nothing of its own', ,
+        field(out, 'part 2 space'), 'not modelled'
+    call check 'and the chain reports no space of its own', ,
+        field(out, 'allocated'), '<no line labelled allocated>'
     call check 'the first part is the pds', field(out, 'part 1'), 'pds'
     call check 'the second is the tar', field(out, 'part 2'), 'tar'
     call check 'ALPHA comes from the pds', memberPart(out, 'ALPHA'), '1'

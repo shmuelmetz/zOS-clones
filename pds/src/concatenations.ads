@@ -63,6 +63,11 @@ package Concatenations is
 
    --  The members of every part, in search order, each name once: a name in
    --  two parts is reported from the part that wins.
+   --  Each part's own space, in octets. A chain has no space of its own to
+   --  report: the parts allocate separately, in units of their own, and a
+   --  total over them would be a number no file system would honour.
+   function Part_Space (C : Chain; Index : Positive) return Libraries.Space;
+
    function Member_Count (C : Chain) return Natural;
    function Member_Name (C : Chain; Index : Positive) return String;
    function Has_Member (C : Chain; Name : String) return Boolean;

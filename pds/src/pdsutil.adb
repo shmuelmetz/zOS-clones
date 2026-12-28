@@ -633,9 +633,32 @@ begin
                       Ada.Strings.Fixed.Trim
                         (Natural'Image (Concatenations.Part_Count (C)),
                          Ada.Strings.Both));
+            --  Space is per part, in octets, and never totalled: the parts
+            --  may sit on different file systems, each allocating in
+            --  clusters of its own size, and a tar or a zip allocates
+            --  nothing of its own, so a chain-wide figure would be a number
+            --  no file system would honour (Shmuel, 28 December 2026: "it's
+            --  an allocation and chaining issue, not just quota").
             for P in 1 .. Concatenations.Part_Count (C) loop
-               Put_Line ("part" & Positive'Image (P) & "          " &
-                         Concatenations.Part_Kind (C, P));
+               declare
+                  S : constant Libraries.Space :=
+                    Concatenations.Part_Space (C, P);
+                  function Octets (N : Natural) return String is
+                    (Ada.Strings.Fixed.Trim (Natural'Image (N),
+                                             Ada.Strings.Both));
+               begin
+                  Put_Line ("part" & Positive'Image (P) & "          " &
+                            Concatenations.Part_Kind (C, P));
+                  Put_Line
+                    ("part" & Positive'Image (P) & " space    " &
+                     (if not S.Modelled then "not modelled"
+                      else "allocated " & Octets (S.Allocated_Octets) &
+                           " octets, used " & Octets (S.Used_Octets) &
+                           ", wasted " & Octets (S.Wasted_Octets) &
+                           ", free " & Octets (S.Free_Octets) &
+                           ", allocated in units of " &
+                           Octets (S.Unit_Octets) & " octets"));
+               end;
             end loop;
             Put_Line ("cannot-hold    " &
                       (if Concatenations.Cannot_Represent (C) = ""
