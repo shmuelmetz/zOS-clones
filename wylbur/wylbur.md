@@ -126,7 +126,9 @@ appropriate, and the old implementation language would not be available.
 `BLANK`, `BLANKS`, `PUNCTUATION`, `TO HEX n`, the command `R`), SuperWylbur's
 meaning is the default. One setting switches all of them to NIH's.
 
-**Decide:**
+**Decided, and what is still open.** The two kinds are kept apart
+below as framework.md section 8 asks: a requirement question says what the
+program must do and is his; a design decision says how, and is ours.
 
 - Job submission and output retrieval are part of SuperWylbur, so "at least
   SuperWylbur" includes them. **This question is not on the critical path**
@@ -139,20 +141,45 @@ meaning is the default. One setting switches all of them to NIH's.
   27 December 2026): Wylbur settles what a job *is* here, not how it is
   dispatched. The host-command side is ISPF's option 6 service, generalized
   the same day with capture of output.
-**Decided: a procedure declares its language with an OPTION command**
-(Shmuel, 27 December 2026, "option command", repeated the same evening). Both
-languages are supported, and a procedure says which it is in, so procedures of
-both kinds run in one session. The command is part of the procedure text, not
-an outside setting: a setting would be hidden state, which section 7.1 of
-framework.md rules against, and would not travel with a procedure carried from
-another system.
+**Decided: a procedure declares its language, and the command is
+`SET NIH` or `SET SUPERWYLBUR`** (Shmuel, 27 December 2026: "option command",
+then "SET [NIH|SuperWylbur]?"). Both languages are supported and a procedure
+says which it is in, so procedures of both kinds run in one session.
 
-What this settles and what it leaves: the declaration's place -- a procedure
-with no OPTION command -- is the remaining detail, and it is a default to pick
-when the parser is written, not a question of scope. Everything else about
-procedures follows the two languages as the manuals describe them.
+`SET` is right for it, and better than a command of its own. It is already
+Wylbur's verb for modes -- the 1977 preprocessor's `SET ESCAPE` is one -- so
+the declaration reads as Wylbur rather than as something we bolted on. It also
+unifies two things that were separate above: the compatibility switch already
+decided, which gives `NOT`, `AND`, `OR`, `BLANK`, `BLANKS`, `PUNCTUATION`,
+`TO HEX n` and `R` their SuperWylbur or their NIH meaning, is the same command
+used interactively. One command, two places: in a procedure it declares that
+procedure's language; typed at the terminal it sets the session's.
+
+The declaration is part of the procedure text, not an outside setting: a
+setting would be hidden state, which framework.md section 7.1 rules against,
+and would not travel with a procedure carried from another system.
+
+Design decisions this leaves to us, not requirement questions for him: what a
+procedure with no `SET` is taken to be (SuperWylbur, since that is the default
+already decided), whether the command's scope ends with the procedure that
+carries it, the minimum abbreviations, and whether `SET NIH` typed inside a
+procedure that declared the other language is an error or a local override.
+### Open requirement questions (his)
+
 - Is the 1977 preprocessor (`SET ESCAPE`) wanted? It is in neither SuperWylbur
-  nor NIH Extended WYLBUR.
+  nor NIH Extended WYLBUR, so it is scope, not design.
+- What a submitted job acts on with no JES: local background work, z/OS, or
+  both. Off the critical path (above), but still his to answer.
+
+### Open design decisions (ours)
+
+- The `SET` command's details, listed above.
+- How the two procedure languages are parsed: one parser with two tables, or
+  two parsers behind one interface.
+- Where the editor keeps its lines, and what an undo costs.
+
+These are decided as the code is written, recorded with the reasoning, and
+marked as ours.
 
 [`wylbur.cls` and `wylbur.py`](https://github.com/shmuelmetz/tools/tree/main/src)
 decode and encode WYLBUR edit-format blocks. Claude (Opus 5.5) wrote them from

@@ -205,8 +205,26 @@ and BookManager BUILD, which are open question 2.
 
 ## 9. Open questions
 
+Kept apart by kind, as framework.md section 8 asks.
+
+### Requirement questions (his)
+
 1. How close must the output be: the same structure, line breaks or page breaks?
-2. Wanted: BookMaster and BookManager BUILD manuals, and documents to test with.
+2. Is AFP output needed, or is PDF enough?
 3. The original says there is no need for "7-bit ASCII or ISCII". ISCII is the
    Indian script standard: is that what was meant?
-4. Is AFP output needed, or is PDF enough?
+
+### Not a question but a need
+
+4. BookMaster and BookManager BUILD manuals, and documents to test with. The
+   four DCF manuals of section 8 are now on disk; these are not.
+
+### Design decisions (ours)
+
+5. How the tag record of section 4 is carried: a stack per unit, or an index
+   into one tree.
+6. Which Markdown (section 5 asks the question; the answer follows from what
+   the renderer can hold, not from scope).
+7. Whether the formatter's workspace and the editors' share primitives
+   (framework.md section 4.2 says the comparison comes after both are written
+   down).

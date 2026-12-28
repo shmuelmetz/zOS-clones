@@ -506,6 +506,19 @@ platform are separate, in section 5.1.
    is silent or contradicts itself, write the question down and answer it
    there, as section 5.2 asks. Do not settle it in code and leave the next
    reader to infer the decision.
+
+   **A requirement question and a design decision are not the same thing**
+   (Shmuel, 27 December 2026), and a specification keeps them under separate
+   headings. A requirement question says what the program must do, for whom,
+   and what counts as compatible: it is answered by whoever owns the scope,
+   and work that truly depends on it waits. A design decision says how a
+   stated requirement is met -- the form a command takes, which structure,
+   which module owns an interface, what the default is: it is made by whoever
+   is writing the part, recorded with its reasoning, and marked as theirs.
+   Reporting a design decision as though it blocked the work is a defect of
+   the same kind as leaving a requirement question unasked. A design decision
+   that changes behavior where a user meets it is a requirement question in
+   disguise, and goes back with the options and a recommendation.
 3. **One change at a time.** A fix, a feature and a reorganization are three
    contributions, not one. Each is reviewable and revertable on its own.
    Generated files are not committed.
