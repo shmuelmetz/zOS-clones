@@ -44,6 +44,10 @@ GPRBUILD ?= $(if $(shell command -v gprbuild 2>/dev/null),gprbuild,$(GPR_BIN)/gp
 # starts with a drive letter, which cannot go into a colon-separated PATH, so it
 # is converted where cygpath exists and passed through where it does not.
 ALIRE_PATH := $(ALIRE_BIN)
+# Extended attributes are reached differently on Windows (alternate data
+# streams) and on POSIX systems (user.* attributes through a small C layer),
+# so pds.gpr has one body per operating system and this picks it.
+TARGET_OS ?= $(if $(filter Windows_NT,$(OS)),windows,posix)
 WITH_GNAT   = PATH="$(ALIRE_PATH):$$PATH"
 
 PROJECTS = framework codepage pds dcf ispf wylbur
@@ -60,7 +64,7 @@ codepage:
 # The simulated partitioned data set: the library, the directory entry and
 # the pdsutil command the tests drive (framework.md section 4.1).
 pds:
-	$(WITH_GNAT) $(GPRBUILD) -P pds/pds.gpr
+	$(WITH_GNAT) $(GPRBUILD) -P pds/pds.gpr -XTARGET_OS=$(TARGET_OS)
 
 test: 
 	$(REXX) tests/run-tests.rex

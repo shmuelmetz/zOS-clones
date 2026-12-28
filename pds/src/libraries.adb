@@ -8,6 +8,7 @@ with Ada.Characters.Handling;
 with Ada.Strings.Fixed;
 with Ada.Exceptions;
 with Ada.Unchecked_Deallocation;
+with File_Attributes;
 
 package body Libraries is
 
@@ -261,6 +262,8 @@ package body Libraries is
       Add (L, Name, A, In_Entry => True, On_Disk => False);
    end Parse_Line;
 
+   procedure Read_Code_Page_Attribute (L : in out Library; Index : Positive);
+
    procedure Read_Entry_File (L : in out Library) is
       use Ada.Text_IO;
       Path    : constant String :=
@@ -344,9 +347,54 @@ package body Libraries is
             End_Search (Search);
          end;
 
+         --  Finally, what each member says about itself. Asked once per
+         --  library: support is a property of the file system.
+         L.Has_Attributes := File_Attributes.Supported (Path);
+         if L.Has_Attributes then
+            for I in 1 .. L.Used loop
+               Read_Code_Page_Attribute (L, I);
+            end loop;
+         end if;
+
          L.Dirty := False;
       end return;
    end Open;
+
+   --  A member's own code page, from its extended attribute. The entry file
+   --  has already been read, so this fills a gap or reports a disagreement;
+   --  it never overrides what the entry file says (framework.md 4.1).
+   procedure Read_Code_Page_Attribute (L : in out Library; Index : Positive) is
+      M    : Member_Record renames L.Members (Index);
+      Path : constant String :=
+        Ada.Directories.Compose (L.Path, M.Name.all);
+      Page : constant String :=
+        File_Attributes.Read (Path, File_Attributes.Code_Page_Attribute);
+   begin
+      if Page'Length = 0 then
+         return;                       --  the member carries none
+      elsif Page'Length > M.Attr.Attribute_Page'Length then
+         return;                       --  not ours; leave it alone
+      end if;
+
+      M.Attr.Attribute_Page (1 .. Page'Length) := Page;
+      M.Attr.Attribute_Length := Page'Length;
+
+      if M.Attr.Page_Length = 0 then
+         --  The entry file says nothing: the member's own answer stands, and
+         --  says where it came from.
+         M.Attr.Page (1 .. Page'Length) := Page;
+         M.Attr.Page_Length := Page'Length;
+         M.Attr.Page_Origin := From_Attribute;
+      elsif M.Attr.Page (1 .. M.Attr.Page_Length) /= Page then
+         M.Attr.Page_Disagrees := True;
+      end if;
+   exception
+      when File_Attributes.Attribute_Error =>
+         --  An attribute that exists and cannot be read is a fault, but not
+         --  one that should stop a library from opening: it is reported
+         --  through the member rather than raised here.
+         M.Attr.Page_Disagrees := True;
+   end Read_Code_Page_Attribute;
 
    --------------------------------------------------------------------
    --  Enquiry
@@ -402,6 +450,9 @@ package body Libraries is
    end Member_Path;
 
    function Modified (L : Library) return Boolean is (L.Dirty);
+
+   function Attributes_Available (L : Library) return Boolean is
+     (L.Has_Attributes);
 
    --------------------------------------------------------------------
    --  Change and save
@@ -476,6 +527,9 @@ package body Libraries is
                   (case A.Page_Origin is
                       when Default_Applied => "default",
                       when Recorded        => "recorded",
+                      --  Written out as recorded: once the library has
+                      --  written it down, the entry file is where it lives.
+                      when From_Attribute  => "recorded",
                       when Unset           => Absent));
             end if;
          end;

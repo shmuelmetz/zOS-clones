@@ -1,6 +1,24 @@
 --  pds.gpr -- the simulated partitioned data set and its utility.
+--
+--  TARGET_OS picks the body of File_Attributes: extended attributes are the
+--  one thing here that cannot be written portably, so there is one body per
+--  operating system and no conditional code above it (framework.md 5.1).
+--  The Makefile passes -XTARGET_OS from uname; the default suits a plain
+--  gprbuild on this machine.
 project Pds is
-   for Source_Dirs use ("src");
+   type OS_Kind is ("windows", "posix");
+   TARGET_OS : OS_Kind := external ("TARGET_OS", "windows");
+
+   for Source_Dirs use ("src", "src/" & TARGET_OS);
+   case TARGET_OS is
+      when "posix" =>
+         --  c_xattr.c hides the difference between the platforms'
+         --  extended-attribute calls.
+         for Languages use ("Ada", "C");
+      when "windows" =>
+         --  Alternate data streams need no C: Ada.Text_IO opens them.
+         for Languages use ("Ada");
+   end case;
    for Main use ("pdsutil.adb");
    for Object_Dir use "../build/pds/obj";
    for Exec_Dir use "../build/pds";
@@ -8,6 +26,7 @@ project Pds is
    package Compiler is
       for Default_Switches ("Ada") use
         ("-g", "-O2", "-gnat2022", "-gnatwa", "-gnatVa", "-gnata");
+      for Default_Switches ("C") use ("-g", "-O2", "-Wall", "-Wextra");
    end Compiler;
 
    package Builder is

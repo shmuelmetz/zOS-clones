@@ -103,10 +103,43 @@ call check 'a malformed entry file fails', rc \== 0, .true
 call check 'and the message gives the line number', text~pos('line 2') > 0, .true
 call check 'and names what was wrong', text~pos('notanumber') > 0, .true
 
+/* The malformed entry file above is still there: take it away, so what
+   follows tests attributes rather than that fault again. */
+call SysFileDelete entry
+
+/* A member's own extended attribute: how a member carried in on its own
+   keeps the code page it knew (framework.md 4.1). Extended attributes are a
+   property of the file system, so the program is asked whether this one has
+   them, and the tests that need them are skipped with a message if not. */
+show = run(exe, '--show' quoted(lib) 'ALPHA')
+if field(show, 'attributes') == 'available' then do
+    call writeFile lib || sep || 'DELTA', 'fourth'
+    call writeFile lib || sep || 'DELTA:'attrName(), '1047'
+    show = run(exe, '--show' quoted(lib) 'DELTA')
+    call check 'a loose member keeps its code page', field(show, 'codepage'), '1047'
+    call check 'and says the attribute is where it came from', field(show, 'codepage-origin'), 'attribute'
+    call check 'with no disagreement to report', field(show, 'codepage-conflict'), 'no'
+
+    /* The entry file and the attribute disagreeing: the entry file wins and
+       the disagreement is reported, never resolved silently. */
+    call run exe, '--set' quoted(lib) 'DELTA codepage=037'
+    call writeFile lib || sep || 'DELTA:'attrName(), '1047'
+    show = run(exe, '--show' quoted(lib) 'DELTA')
+    call check 'the entry file wins over the attribute', field(show, 'codepage'), '037'
+    call check 'and the disagreement is reported', field(show, 'codepage-conflict'), 'yes'
+    call check 'with the attribute value shown too', field(show, 'attribute-page'), '1047'
+end
+else
+    say 'skip: this file system carries no extended attributes'
+
 call cleanUp lib
 return 0
 
 /* ------------------------------------------------------------------ */
+
+/* The attribute name the program uses, spelled as this platform wants it. */
+attrName: procedure
+    return 'zosclones.codepage'
 
 quoted: procedure
     return '"' || arg(1) || '"'

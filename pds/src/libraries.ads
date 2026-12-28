@@ -39,7 +39,12 @@ package Libraries is
    --  Where a member's code page came from. A member read in the
    --  installation default is marked as such, so that a later correction
    --  knows what it is correcting (framework.md 4.1).
-   type Code_Page_Origin is (Unset, Recorded, Default_Applied);
+   --  Where a member's code page came from. From_Attribute is the member's
+   --  own extended attribute, read when the directory entry file says
+   --  nothing: that is how a member carried in on its own keeps what it knew
+   --  (framework.md 4.1).
+   type Code_Page_Origin is
+     (Unset, Recorded, From_Attribute, Default_Applied);
 
    type Record_Format is (Unspecified, Fixed, Variable, Undefined);
 
@@ -51,6 +56,13 @@ package Libraries is
       Page_Origin : Code_Page_Origin := Unset;
       Page_Length : Natural          := 0;
       Page        : String (1 .. 16) := [others => ' '];
+      --  The entry file and the member's own extended attribute name
+      --  different code pages. The entry file wins, because it is the one a
+      --  user can see and fix, and the disagreement is reported rather than
+      --  resolved silently.
+      Page_Disagrees    : Boolean          := False;
+      Attribute_Length  : Natural          := 0;
+      Attribute_Page    : String (1 .. 16) := [others => ' '];
    end record;
 
    type Library (<>) is limited private;
@@ -83,6 +95,11 @@ package Libraries is
    --  is what Member_Name returns.
    function Has_Member (L : Library; Name : String) return Boolean;
    function Attributes (L : Library; Name : String) return Member_Attributes;
+
+   --  Does the file system this library sits on carry extended attributes?
+   --  Asked once, when the library is opened, because it is a property of the
+   --  file system and not of the platform.
+   function Attributes_Available (L : Library) return Boolean;
 
    --  The spelling the library holds for a member found caselessly: what the
    --  user gave when the member was created, which is what every report
@@ -119,10 +136,11 @@ private
    type Member_Array_Access is access Member_Array;
 
    type Library (Path_Length : Natural) is limited record
-      Path      : String (1 .. Path_Length);
-      Members   : Member_Array_Access;
-      Used      : Natural := 0;
-      Dirty     : Boolean := False;
+      Path           : String (1 .. Path_Length);
+      Members        : Member_Array_Access;
+      Used           : Natural := 0;
+      Dirty          : Boolean := False;
+      Has_Attributes : Boolean := False;
    end record;
 
 end Libraries;
