@@ -1,0 +1,500 @@
+--  Libraries -- body. See libraries.ads for what this is and whose
+--  specification it follows.
+
+with Ada.Directories;
+with Ada.Text_IO;
+with Ada.Calendar.Formatting;
+with Ada.Characters.Handling;
+with Ada.Strings.Fixed;
+with Ada.Exceptions;
+with Ada.Unchecked_Deallocation;
+
+package body Libraries is
+
+   Separator : constant Character := '|';
+   Absent    : constant String    := ".";   --  a field that is not known
+
+   function Lower (S : String) return String
+     renames Ada.Characters.Handling.To_Lower;
+
+   function No_Attributes return Member_Attributes is
+      Fresh : Member_Attributes;
+      --  Never assigned, and that is the point: the record's own defaults
+      --  say "not known" for every field. Warning turned off for this one
+      --  object rather than for the unit.
+      pragma Warnings (Off, Fresh);
+   begin
+      return Fresh;   --  every component takes its default: not known
+   end No_Attributes;
+
+   function Same_Name (A, B : String) return Boolean is
+     (Lower (A) = Lower (B));
+
+   procedure Free is new Ada.Unchecked_Deallocation
+     (Member_Array, Member_Array_Access);
+
+   --------------------------------------------------------------------
+   --  Growing the member table
+   --------------------------------------------------------------------
+
+   procedure Reserve (L : in out Library; Needed : Natural) is
+      Bigger : Member_Array_Access;
+   begin
+      if L.Members /= null and then L.Members'Length >= Needed then
+         return;
+      end if;
+      Bigger := new Member_Array (1 .. Natural'Max (Needed * 2, 16));
+      if L.Members /= null then
+         Bigger (1 .. L.Used) := L.Members (1 .. L.Used);
+         Free (L.Members);
+      end if;
+      L.Members := Bigger;
+   end Reserve;
+
+   function Find (L : Library; Name : String) return Natural is
+   begin
+      for I in 1 .. L.Used loop
+         if Same_Name (L.Members (I).Name.all, Name) then
+            return I;
+         end if;
+      end loop;
+      return 0;
+   end Find;
+
+   procedure Add
+     (L        : in out Library;
+      Name     : String;
+      Attr     : Member_Attributes;
+      In_Entry : Boolean;
+      On_Disk  : Boolean)
+   is
+      At_Index : constant Natural := Find (L, Name);
+   begin
+      if At_Index /= 0 then
+         --  Already known: fill in what the other source adds.
+         if In_Entry then
+            L.Members (At_Index).Attr := Attr;
+            L.Members (At_Index).In_Entry := True;
+         end if;
+         if On_Disk then
+            L.Members (At_Index).On_Disk := True;
+         end if;
+         return;
+      end if;
+      Reserve (L, L.Used + 1);
+      L.Used := L.Used + 1;
+      L.Members (L.Used) :=
+        (Name     => new String'(Name),
+         Attr     => Attr,
+         In_Entry => In_Entry,
+         On_Disk  => On_Disk);
+   end Add;
+
+   --------------------------------------------------------------------
+   --  Fields of a directory entry line
+   --------------------------------------------------------------------
+
+   function Field (Line : String; N : Positive) return String is
+      First : Positive := Line'First;
+      Stop  : Natural;
+      Seen  : Natural  := 0;
+   begin
+      loop
+         Stop := Ada.Strings.Fixed.Index
+                   (Line (First .. Line'Last), [1 => Separator]);
+         if Stop = 0 then
+            Stop := Line'Last + 1;
+         end if;
+         Seen := Seen + 1;
+         if Seen = N then
+            return Line (First .. Stop - 1);
+         end if;
+         exit when Stop > Line'Last;
+         First := Stop + 1;
+      end loop;
+      return "";
+   end Field;
+
+   procedure Complain
+     (Path : String; Line_No : Natural; Text : String) is
+   begin
+      Ada.Exceptions.Raise_Exception
+        (Malformed'Identity,
+         Path & " line" & Natural'Image (Line_No) & ": " & Text);
+   end Complain;
+
+   function Count_Value (S : String; Line_No : Natural; Path : String)
+      return Count is
+   begin
+      if S = Absent or else S'Length = 0 then
+         return Unknown_Count;
+      end if;
+      return Count'Value (S);
+   exception
+      when Malformed =>
+         raise;
+      when others =>
+         Complain (Path, Line_No, """" & S & """ is not a count");
+         return Unknown_Count;
+   end Count_Value;
+
+   function Image (C : Count) return String is
+     (if C = Unknown_Count then Absent
+      else Ada.Strings.Fixed.Trim (Count'Image (C), Ada.Strings.Both));
+
+   function Image (N : Natural) return String is
+     (Ada.Strings.Fixed.Trim (Natural'Image (N), Ada.Strings.Both));
+
+   --------------------------------------------------------------------
+   --  Reading the directory entry file
+   --------------------------------------------------------------------
+
+   procedure Parse_Line
+     (L       : in out Library;
+      Line    : String;
+      Line_No : Natural;
+      Path    : String)
+   is
+      Name : constant String := Field (Line, 1);
+      A    : Member_Attributes;
+   begin
+      if Name'Length = 0 then
+         Complain (Path, Line_No, "no member name");
+      end if;
+
+      A.Stats.Version      := Count_Value (Field (Line, 2), Line_No, Path);
+      A.Stats.Modification := Count_Value (Field (Line, 3), Line_No, Path);
+
+      declare
+         Created : constant String := Field (Line, 4);
+         Changed : constant String := Field (Line, 5);
+      begin
+         if Created /= Absent and then Created'Length > 0 then
+            A.Stats.Created := Ada.Calendar.Formatting.Value (Created);
+            A.Stats.Has_Created := True;
+         end if;
+         if Changed /= Absent and then Changed'Length > 0 then
+            A.Stats.Changed := Ada.Calendar.Formatting.Value (Changed);
+            A.Stats.Has_Changed := True;
+         end if;
+      exception
+         when Malformed =>
+            raise;
+         when others =>
+            Complain (Path, Line_No,
+                      """" & Created & """ or """ & Changed &
+                      """ is not a date and time (want YYYY-MM-DD HH:MM:SS)");
+      end;
+
+      A.Stats.Initial_Lines  := Count_Value (Field (Line, 6), Line_No, Path);
+      A.Stats.Current_Lines  := Count_Value (Field (Line, 7), Line_No, Path);
+      A.Stats.Modified_Lines := Count_Value (Field (Line, 8), Line_No, Path);
+
+      declare
+         User : constant String := Field (Line, 9);
+      begin
+         if User /= Absent and then User'Length > 0 then
+            if User'Length > A.Stats.Userid'Length then
+               Complain (Path, Line_No,
+                         "userid """ & User & """ is longer than" &
+                         Natural'Image (A.Stats.Userid'Length));
+            end if;
+            A.Stats.Userid (1 .. User'Length) := User;
+            A.Stats.Userid_Length := User'Length;
+         end if;
+      end;
+
+      declare
+         Fmt : constant String := Field (Line, 10);
+      begin
+         if Fmt = "F" then
+            A.Format := Fixed;
+         elsif Fmt = "V" then
+            A.Format := Variable;
+         elsif Fmt = "U" then
+            A.Format := Undefined;
+         elsif Fmt = Absent or else Fmt'Length = 0 then
+            A.Format := Unspecified;
+         else
+            Complain (Path, Line_No,
+                      "record format """ & Fmt & """ is not F, V or U");
+         end if;
+      end;
+
+      declare
+         Len : constant String := Field (Line, 11);
+      begin
+         if Len /= Absent and then Len'Length > 0 then
+            A.Length := Natural'Value (Len);
+         end if;
+      exception
+         when Malformed =>
+            raise;
+         when others =>
+            Complain (Path, Line_No,
+                      """" & Len & """ is not a record length");
+      end;
+
+      declare
+         Page : constant String := Field (Line, 12);
+         Orig : constant String := Field (Line, 13);
+      begin
+         if Page /= Absent and then Page'Length > 0 then
+            if Page'Length > A.Page'Length then
+               Complain (Path, Line_No,
+                         "code page name """ & Page & """ is longer than" &
+                         Natural'Image (A.Page'Length));
+            end if;
+            A.Page (1 .. Page'Length) := Page;
+            A.Page_Length := Page'Length;
+            A.Page_Origin := (if Orig = "default" then Default_Applied
+                              else Recorded);
+         end if;
+      end;
+
+      --  "Has statistics" means the entry says something a file system
+      --  cannot: a version, a change time, or a line count.
+      A.Has_Stats := A.Stats.Version /= Unknown_Count
+                     or else A.Stats.Has_Changed
+                     or else A.Stats.Current_Lines /= Unknown_Count;
+
+      Add (L, Name, A, In_Entry => True, On_Disk => False);
+   end Parse_Line;
+
+   procedure Read_Entry_File (L : in out Library) is
+      use Ada.Text_IO;
+      Path    : constant String :=
+        Ada.Directories.Compose (L.Path, Directory_Entry_Name);
+      File    : File_Type;
+      Line_No : Natural := 0;
+   begin
+      if not Ada.Directories.Exists (Path) then
+         return;   --  not an error: no member has statistics yet
+      end if;
+      Open (File, In_File, Path);
+      begin
+         while not End_Of_File (File) loop
+            declare
+               Line : constant String := Get_Line (File);
+            begin
+               Line_No := Line_No + 1;
+               if Line'Length = 0 or else Line (Line'First) = '#' then
+                  null;   --  blank line or comment
+               elsif Line_No = 1
+                 and then Line'Length >= Directory_Entry_Name'Length
+                 and then Line (Line'First ..
+                                Line'First + Directory_Entry_Name'Length - 1)
+                          = Directory_Entry_Name
+               then
+                  null;   --  the header line
+               else
+                  Parse_Line (L, Line, Line_No, Path);
+               end if;
+            end;
+         end loop;
+      exception
+         when others =>
+            Close (File);
+            raise;
+      end;
+      Close (File);
+   end Read_Entry_File;
+
+   --------------------------------------------------------------------
+   --  Open
+   --------------------------------------------------------------------
+
+   function Open (Path : String) return Library is
+      use Ada.Directories;
+   begin
+      if not Exists (Path) or else Kind (Path) /= Directory then
+         Ada.Exceptions.Raise_Exception
+           (Not_A_Library'Identity, Path & " is not a directory");
+      end if;
+
+      return L : Library (Path'Length) do
+         L.Path    := Path;
+         L.Members := null;
+         L.Used    := 0;
+
+         Read_Entry_File (L);
+
+         declare
+            Search : Search_Type;
+            Item   : Directory_Entry_Type;
+         begin
+            Start_Search (Search, Path, "",
+                          [Ordinary_File => True, others => False]);
+            while More_Entries (Search) loop
+               Get_Next_Entry (Search, Item);
+               declare
+                  Name : constant String := Simple_Name (Item);
+                  None : constant Member_Attributes := No_Attributes;
+               begin
+                  --  The entry file is not a member, and neither is the
+                  --  temporary Save left behind by a crash.
+                  if not Same_Name (Name, Directory_Entry_Name)
+                    and then not Same_Name
+                                   (Name, Directory_Entry_Name & ".new")
+                  then
+                     Add (L, Name, None, In_Entry => False, On_Disk => True);
+                  end if;
+               end;
+            end loop;
+            End_Search (Search);
+         end;
+
+         L.Dirty := False;
+      end return;
+   end Open;
+
+   --------------------------------------------------------------------
+   --  Enquiry
+   --------------------------------------------------------------------
+
+   function Member_Count (L : Library) return Natural is (L.Used);
+
+   function Member_Name (L : Library; Index : Positive) return String is
+   begin
+      if Index > L.Used then
+         Ada.Exceptions.Raise_Exception
+           (Not_Found'Identity,
+            L.Path & ": there is no member number" & Positive'Image (Index) &
+            "; the library holds" & Natural'Image (L.Used));
+      end if;
+      return L.Members (Index).Name.all;
+   end Member_Name;
+
+   function Has_Member (L : Library; Name : String) return Boolean is
+     (Find (L, Name) /= 0);
+
+   function Attributes (L : Library; Name : String) return Member_Attributes is
+      I : constant Natural := Find (L, Name);
+   begin
+      if I = 0 then
+         Ada.Exceptions.Raise_Exception
+           (Not_Found'Identity,
+            L.Path & " has no member named """ & Name & """");
+      end if;
+      return L.Members (I).Attr;
+   end Attributes;
+
+   function Canonical_Name (L : Library; Name : String) return String is
+      I : constant Natural := Find (L, Name);
+   begin
+      if I = 0 then
+         Ada.Exceptions.Raise_Exception
+           (Not_Found'Identity,
+            L.Path & " has no member named """ & Name & """");
+      end if;
+      return L.Members (I).Name.all;
+   end Canonical_Name;
+
+   function Member_Path (L : Library; Name : String) return String is
+      I : constant Natural := Find (L, Name);
+   begin
+      if I = 0 then
+         Ada.Exceptions.Raise_Exception
+           (Not_Found'Identity,
+            L.Path & " has no member named """ & Name & """");
+      end if;
+      return Ada.Directories.Compose (L.Path, L.Members (I).Name.all);
+   end Member_Path;
+
+   function Modified (L : Library) return Boolean is (L.Dirty);
+
+   --------------------------------------------------------------------
+   --  Change and save
+   --------------------------------------------------------------------
+
+   procedure Set_Attributes
+     (L : in out Library; Name : String; A : Member_Attributes)
+   is
+      I : constant Natural := Find (L, Name);
+   begin
+      if I = 0 then
+         Ada.Exceptions.Raise_Exception
+           (Not_Found'Identity,
+            L.Path & " has no member named """ & Name & """");
+      end if;
+      L.Members (I).Attr     := A;
+      L.Members (I).In_Entry := True;
+      L.Dirty                := True;
+   end Set_Attributes;
+
+   procedure Save (L : in out Library) is
+      use Ada.Text_IO;
+      Final : constant String :=
+        Ada.Directories.Compose (L.Path, Directory_Entry_Name);
+      Temp  : constant String := Final & ".new";
+      File  : File_Type;
+
+      function Time_Image (T : Ada.Calendar.Time; Present : Boolean)
+         return String is
+        (if Present then Ada.Calendar.Formatting.Image (T) else Absent);
+
+      function Format_Letter (F : Record_Format) return String is
+        (case F is
+            when Fixed       => "F",
+            when Variable    => "V",
+            when Undefined   => "U",
+            when Unspecified => Absent);
+   begin
+      Create (File, Out_File, Temp);
+      Put_Line (File, Directory_Entry_Name & " 1");
+      Put_Line (File,
+        "# member|version|modification|created|changed|initial|current|" &
+        "modified|userid|recfm|lrecl|codepage|codepage-origin");
+      Put_Line (File, "# A field of """ & Absent &
+        """ is not known, which is not the same as zero.");
+      for I in 1 .. L.Used loop
+         declare
+            M : Member_Record renames L.Members (I);
+            A : Member_Attributes renames M.Attr;
+         begin
+            if M.In_Entry then
+               Put_Line
+                 (File,
+                  M.Name.all & Separator &
+                  Image (A.Stats.Version) & Separator &
+                  Image (A.Stats.Modification) & Separator &
+                  Time_Image (A.Stats.Created, A.Stats.Has_Created) &
+                  Separator &
+                  Time_Image (A.Stats.Changed, A.Stats.Has_Changed) &
+                  Separator &
+                  Image (A.Stats.Initial_Lines) & Separator &
+                  Image (A.Stats.Current_Lines) & Separator &
+                  Image (A.Stats.Modified_Lines) & Separator &
+                  (if A.Stats.Userid_Length = 0 then Absent
+                   else A.Stats.Userid (1 .. A.Stats.Userid_Length)) &
+                  Separator &
+                  Format_Letter (A.Format) & Separator &
+                  (if A.Length = 0 then Absent else Image (A.Length)) &
+                  Separator &
+                  (if A.Page_Length = 0 then Absent
+                   else A.Page (1 .. A.Page_Length)) & Separator &
+                  (case A.Page_Origin is
+                      when Default_Applied => "default",
+                      when Recorded        => "recorded",
+                      when Unset           => Absent));
+            end if;
+         end;
+      end loop;
+      Close (File);
+
+      --  Rename over the old one, so that no reader ever sees half a
+      --  directory (framework.md 4.1).
+      if Ada.Directories.Exists (Final) then
+         Ada.Directories.Delete_File (Final);
+      end if;
+      Ada.Directories.Rename (Temp, Final);
+      L.Dirty := False;
+   exception
+      when others =>
+         if Is_Open (File) then
+            Close (File);
+         end if;
+         raise;
+   end Save;
+
+end Libraries;

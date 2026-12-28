@@ -1,0 +1,173 @@
+/* t-library.rex -- the simulated partitioned data set: members, the
+   directory entry file, caseless names, and what "not known" means.
+   Written with LLM assistance from Claude (Opus 5), 27 December 2026.
+
+   Needs build\pds\pdsutil (make pds). A test that needs a build says so
+   and is skipped with a message, never silently. */
+
+repo = '..\..\'
+exe = repo'build\pds\pdsutil.exe'
+if \ .File~new(exe)~exists then do
+    exe = repo'build\pds\pdsutil'
+    if \ .File~new(exe)~exists then do
+        say 'skip: build\pds\pdsutil is not built; run make pds'
+        return 0
+    end
+end
+
+sep = .File~separator
+lib = value('TEMP',,'ENVIRONMENT')
+if lib == '' then lib = '.'
+lib = lib || sep || 'zos-clones-pds-test'
+call cleanUp lib
+call SysMkDir lib
+
+/* Three members, made as plain files: this is what a user copying files
+   into a directory gives us (framework.md 4.1). */
+call writeFile lib || sep || 'ALPHA', 'first'
+call writeFile lib || sep || 'Beta', 'second'
+call writeFile lib || sep || 'GAMMA', 'third'
+
+list = run(exe, '--list' quoted(lib))
+call check 'a directory with no entry file is a library', list~words > 0, .true
+names = .set~new
+do while list \== ''
+    parse var list line '0A'x list
+    parse var line name rest
+    if name \== '' then names~put(name~upper)
+end
+call check 'ALPHA is a member', names~hasIndex('ALPHA'), .true
+call check 'Beta is a member', names~hasIndex('BETA'), .true
+call check 'GAMMA is a member', names~hasIndex('GAMMA'), .true
+call check 'the library holds exactly three members', names~items, 3
+
+/* A member with no statistics is not an error, and its fields are unknown
+   rather than zero. */
+show = run(exe, '--show' quoted(lib) 'ALPHA')
+call check 'a file copied in has no statistics', field(show, 'statistics'), 'none'
+call check 'its version is unknown, not zero', field(show, 'version'), 'unknown'
+call check 'its line count is unknown, not zero', field(show, 'current'), 'unknown'
+call check 'its record format is unspecified', field(show, 'recfm'), 'unspecified'
+call check 'its code page is unset', field(show, 'codepage'), 'unset'
+
+/* Setting statistics writes the entry file, and they come back. */
+args = '--set' quoted(lib) 'ALPHA version=1 modification=7' ,
+       || ' current=42 initial=40 modified=2 userid=SHMUEL recfm=F lrecl=80' ,
+       || ' changed="2026-12-27 18:30:00"'
+call run exe, args
+entry = lib || sep || 'PDSDIR'
+call check 'the directory entry file is written', .File~new(entry)~exists, .true
+show = run(exe, '--show' quoted(lib) 'ALPHA')
+call check 'the version survives a rewrite', field(show, 'version'), '1'
+call check 'so does the modification level', field(show, 'modification'), '7'
+call check 'so does the line count', field(show, 'current'), '42'
+call check 'so does the userid', field(show, 'userid'), 'SHMUEL'
+call check 'so does the record format', field(show, 'recfm'), 'F'
+call check 'so does the record length', field(show, 'lrecl'), '80'
+call check 'the member now has statistics', field(show, 'statistics'), 'yes'
+call check 'a field never set stays unknown', field(show, 'created'), 'unknown'
+
+/* The entry file names only the member it was told about, and the other
+   two are still members. */
+list = run(exe, '--list' quoted(lib))
+call check 'the other members are untouched', list~countStr('no-stats'), 2
+call check 'and the one set has statistics', list~countStr(' stats'), 1
+
+/* Names are matched caselessly, and the case the user gave is kept. */
+show = run(exe, '--show' quoted(lib) 'alpha')
+call check 'a member is found caselessly', field(show, 'version'), '1'
+call check 'the case the user gave is what is reported', field(show, 'member'), 'ALPHA'
+show = run(exe, '--show' quoted(lib) 'bETA')
+call check 'and that holds for mixed case on disk', field(show, 'member'), 'Beta'
+
+/* A code page set by hand is recorded; one applied as the default says so,
+   because a later correction has to know which it is (framework.md 4.1). */
+call run exe, '--set' quoted(lib) 'Beta codepage=1047'
+show = run(exe, '--show' quoted(lib) 'Beta')
+call check 'the code page is kept', field(show, 'codepage'), '1047'
+call check 'and is marked as recorded', field(show, 'codepage-origin'), 'recorded'
+call run exe, '--set' quoted(lib) 'GAMMA codepage=037 codepage-origin=default'
+show = run(exe, '--show' quoted(lib) 'GAMMA')
+call check 'a default code page is marked as the default', field(show, 'codepage-origin'), 'default'
+
+/* A member the library does not hold is an error that names it. */
+parse value runWithRc(exe, '--show' quoted(lib) 'NOSUCH') with rc '0A'x text
+call check 'asking for a member that is not there fails', rc \== 0, .true
+call check 'and the message names the member', text~caselessPos('NOSUCH') > 0, .true
+
+/* A directory entry file that cannot be understood is reported with the
+   line number, not guessed at. */
+call writeFile entry, 'PDSDIR 1' || '0A'x || 'ALPHA|notanumber|1|.|.|.|.|.|.|.|.|.|.'
+parse value runWithRc(exe, '--list' quoted(lib)) with rc '0A'x text
+call check 'a malformed entry file fails', rc \== 0, .true
+call check 'and the message gives the line number', text~pos('line 2') > 0, .true
+call check 'and names what was wrong', text~pos('notanumber') > 0, .true
+
+call cleanUp lib
+return 0
+
+/* ------------------------------------------------------------------ */
+
+quoted: procedure
+    return '"' || arg(1) || '"'
+
+writeFile: procedure
+    use strict arg path, text
+    s = .Stream~new(path)
+    s~open('write replace')
+    s~charout(text)
+    s~close
+    return
+
+run: procedure
+    use strict arg exe, args
+    out = .array~new
+    err = .array~new
+    address system '"'exe'"' args with output using (out) error using (err)
+    text = ''
+    do line over out
+        text = text || line || '0A'x
+    end
+    do line over err
+        text = text || line || '0A'x
+    end
+    return text
+
+runWithRc: procedure
+    use strict arg exe, args
+    out = .array~new
+    err = .array~new
+    address system '"'exe'"' args with output using (out) error using (err)
+    code = rc
+    text = ''
+    do line over out
+        text = text || line || '0A'x
+    end
+    do line over err
+        text = text || line || '0A'x
+    end
+    return code || '0A'x || text
+
+/* The value of one labelled line of --show output. */
+field: procedure
+    use strict arg text, name
+    rest = text
+    do while rest \== ''
+        parse var rest line '0A'x rest
+        parse var line label value
+        if label == name then return value~strip
+    end
+    return '<no line labelled' name'>'
+
+cleanUp: procedure
+    use strict arg dir
+    if .File~new(dir)~exists then do
+        call SysFileTree dir || .File~separator || '*', 'found.', 'FO'
+        do i = 1 to found.0
+            call SysFileDelete found.i
+        end
+        call SysRmDir dir
+    end
+    return
+
+::requires '..\testlib.cls'

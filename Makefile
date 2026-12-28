@@ -28,18 +28,39 @@ GNATMAKE ?= $(if $(shell command -v gnatmake 2>/dev/null),gnatmake,$(ALIRE_BIN)/
 GPR_BIN  ?= $(firstword $(wildcard $(LOCALAPPDATA)/alire/cache/toolchains/gprbuild_*/bin \
                                    $(HOME)/.local/share/alire/cache/toolchains/gprbuild_*/bin \
                                    $(HOME)/.alire/cache/toolchains/gprbuild_*/bin))
+# $(LOCALAPPDATA) carries backslashes and a drive letter; neither survives a
+# shell command line here, so both cached directories are converted to POSIX
+# form where cygpath exists and passed through where it does not.
+posix = $(if $(1),$(shell cygpath -u "$(1)" 2>/dev/null || echo "$(1)"))
+ALIRE_BIN := $(call posix,$(ALIRE_BIN))
+GPR_BIN   := $(call posix,$(GPR_BIN))
+
 GPRBUILD ?= $(if $(shell command -v gprbuild 2>/dev/null),gprbuild,$(GPR_BIN)/gprbuild)
 
-PROJECTS = framework codepage dcf ispf wylbur
+# gprbuild locates the Ada compiler through PATH, not through the path it was
+# itself invoked by, so an Alire toolchain that is not on PATH leaves it saying
+# "no compiler for language Ada". The Ada recipes below therefore put the
+# toolchain on PATH for the length of the command. On Windows the cached path
+# starts with a drive letter, which cannot go into a colon-separated PATH, so it
+# is converted where cygpath exists and passed through where it does not.
+ALIRE_PATH := $(ALIRE_BIN)
+WITH_GNAT   = PATH="$(ALIRE_PATH):$$PATH"
 
-.PHONY: all test tools clean codepage $(addprefix test-,$(PROJECTS))
+PROJECTS = framework codepage pds dcf ispf wylbur
 
-all: codepage
+.PHONY: all test tools clean codepage pds $(addprefix test-,$(PROJECTS))
+
+all: codepage pds
 
 # The shared code page service and its first caller (framework.md section 2
 # and 4.1). Needs GNAT; the test suite reports it as skipped without it.
 codepage:
-	$(GPRBUILD) -P codepage/cpconv.gpr
+	$(WITH_GNAT) $(GPRBUILD) -P codepage/cpconv.gpr
+
+# The simulated partitioned data set: the library, the directory entry and
+# the pdsutil command the tests drive (framework.md section 4.1).
+pds:
+	$(WITH_GNAT) $(GPRBUILD) -P pds/pds.gpr
 
 test: 
 	$(REXX) tests/run-tests.rex
