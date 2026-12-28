@@ -17,8 +17,18 @@ code page conversion, record I/O and the execution services are candidates
 in section 4.1.  A shared package may be written with one caller ready:
 the mantra is "plan ahead".
 
-There is no code yet, apart from two small experiments: `ada-test`
-(speed of Ada and C++) and `c-api-test` (calling ooRexx from C).
+The code so far is three shared packages, each with its tests and its entry
+in the inventory, written in the order the specifications call for:
+
+| Package | What it is | Built by |
+|---------|------------|----------|
+| [codepage](codepage/README.md) | the code page service: one table loaded by name, no default page, no substitution | `make codepage` |
+| [recordio](recordio/src/record_io.ads) | record I/O: a member's octets as records (RECFM, LRECL), through the code page service | `make recordio` |
+| [pds](pds/REQUIREMENTS.md) | the simulated partitioned data set: members, statistics, numbering, generations, space | `make pds` |
+
+`make test` runs every suite (ooRexx only; the Ada parts report as skipped
+where GNAT is absent). Two small experiments came first: `ada-test` (speed of
+Ada and C++) and `c-api-test` (calling ooRexx from C).
 
 Scope, priorities and decisions are by Seymour J. Metz (H: Shmuel
 שמואל בן לייביש ולאה). Claude (Opus 5.5) drafted the specifications,
