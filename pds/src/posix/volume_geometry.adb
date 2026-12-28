@@ -91,7 +91,7 @@ package body Volume_Geometry is
    function Of_Path (Path : String) return Units is
       Absolute_Path : constant String := Ada.Directories.Full_Name (Path);
 
-      Storage   : aliased Statvfs_Storage := (others => 0);
+      Storage   : aliased Statvfs_Storage := [others => 0];
       Path_For_C : Interfaces.C.Strings.chars_ptr :=
         Interfaces.C.Strings.New_String (Absolute_Path);
 
