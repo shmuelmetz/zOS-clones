@@ -1,0 +1,22 @@
+--  recio.gpr -- the shared record I/O service and the utility the tests
+--  drive. The code page service is a source of this build rather than a
+--  library of it: there is one copy of code_pages.ads in the repository, and
+--  both projects compile it, so the two can never drift apart.
+project Recio is
+   for Source_Dirs use ("src", "../codepage/src");
+   for Main use ("recio.adb");
+   for Object_Dir use "../build/recordio/obj";
+   for Exec_Dir use "../build/recordio";
+
+   --  cpconv is the code page project's own main; it is built there.
+   for Excluded_Source_Files use ("cpconv.adb");
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        ("-g", "-O2", "-gnat2022", "-gnatwa", "-gnatVa", "-gnata");
+   end Compiler;
+
+   package Builder is
+      for Default_Switches ("Ada") use ("-j0");
+   end Builder;
+end Recio;

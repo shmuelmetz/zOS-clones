@@ -60,3 +60,24 @@ specification settles it but no code exists yet -- framework.md section 4.1,
 No entries yet. Two manuals describe different programs -- NIH Extended
 WYLBUR and SuperWylbur -- so an entry names which one it is from, and where
 they differ it says both.
+
+## Record I/O: blocking, and what a record is
+
+**Difference from the original.** A record here is what RECFM and LRECL
+define, and nothing else. Three differences a user may meet:
+
+1. **Blocking is not simulated.** F and FB give the same records, and so do V
+   and VB: a block is how records reach a device, and the working form has no
+   devices. BLKSIZE is recorded and carried, so a member written back to a
+   real data set keeps it, but nothing here reads differently because of it.
+2. **Spanned records are refused, not read.** A record whose descriptor
+   carries segment flags is reported by name. Reading one as unspanned would
+   truncate it, and truncating data silently is worse than declining.
+3. **An undefined octet stops a conversion.** Where the original's utilities
+   would substitute, this service names the octet, its position and the page.
+   A caller that wants the octets can have them: it asks for the record and
+   does not ask for text.
+
+Where a user meets each: a member with RECFM=VBS, a conversion of a member
+holding octets its code page does not define, and any place BLKSIZE is
+expected to change what is read.

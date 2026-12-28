@@ -276,8 +276,8 @@ package body Libraries.PDS is
                     Natural'Value (Item (Eq + 1 .. Item'Last));
                elsif Item (Item'First .. Eq - 1) = "maxgens" then
                   L.Max_Gens := Natural'Value (Item (Eq + 1 .. Item'Last));
-               elsif Item (Item'First .. Eq - 1) = "blocksize" then
-                  L.Block_Size := Natural'Value (Item (Eq + 1 .. Item'Last));
+               elsif Item (Item'First .. Eq - 1) = "sectorsize" then
+                  L.Sector_Size := Natural'Value (Item (Eq + 1 .. Item'Last));
                elsif Item (Item'First .. Eq - 1) = "allocated" then
                   L.Allocation := Natural'Value (Item (Eq + 1 .. Item'Last));
                elsif Item (Item'First .. Eq - 1) = "dirblocks" then
@@ -701,7 +701,7 @@ package body Libraries.PDS is
    --  A directory block, and what an entry costs in it, as a partitioned
    --  data set counts them: twelve octets of name and pointer, and thirty
    --  more where the member carries ISPF statistics.
-   Directory_Block_Octets : constant := 256;
+   Directory_Sector_Octets : constant := 256;
    Entry_Octets           : constant := 12;
    Statistics_Octets      : constant := 30;
 
@@ -714,21 +714,21 @@ package body Libraries.PDS is
          L.Path & " has no member named """ & Name & """");
    end Not_There;
 
-   function Block_Octets (L : Handle) return Natural is (L.Block_Size);
+   function Sector_Octets (L : Handle) return Natural is (L.Sector_Size);
 
-   procedure Set_Block_Octets (L : in out Handle; Octets : Natural) is
+   procedure Set_Sector_Octets (L : in out Handle; Octets : Natural) is
    begin
-      L.Block_Size := Octets;
+      L.Sector_Size := Octets;
       L.Dirty := True;
-   end Set_Block_Octets;
+   end Set_Sector_Octets;
 
-   function Allocated_Blocks (L : Handle) return Natural is (L.Allocation);
+   function Allocated_Sectors (L : Handle) return Natural is (L.Allocation);
 
-   procedure Set_Allocated_Blocks (L : in out Handle; Blocks : Natural) is
+   procedure Set_Allocated_Sectors (L : in out Handle; Blocks : Natural) is
    begin
       L.Allocation := Blocks;
       L.Dirty := True;
-   end Set_Allocated_Blocks;
+   end Set_Allocated_Sectors;
 
    function Directory_Blocks (L : Handle) return Natural is (L.Dir_Blocks);
 
@@ -749,19 +749,19 @@ package body Libraries.PDS is
    --  Simulated only when the library states both: a block size alone says
    --  nothing about how much room there is.
    function Space_Modelled (L : Handle) return Boolean is
-     (L.Block_Size /= 0 and then L.Allocation /= 0);
+     (L.Sector_Size /= 0 and then L.Allocation /= 0);
 
-   function Blocks_For (L : Handle; Octets : Natural) return Natural is
+   function Sectors_For (L : Handle; Octets : Natural) return Natural is
    begin
-      if L.Block_Size = 0 then
+      if L.Sector_Size = 0 then
          return 0;
       end if;
       --  A part-used block is a used block, as on the real thing.
-      return (Octets + L.Block_Size - 1) / L.Block_Size;
-   end Blocks_For;
+      return (Octets + L.Sector_Size - 1) / L.Sector_Size;
+   end Sectors_For;
 
    --  Derived, from the sizes of the members that are there.
-   function Used_Blocks (L : Handle) return Natural is
+   function Used_Sectors (L : Handle) return Natural is
       Total : Natural := 0;
    begin
       if not Space_Modelled (L) then
@@ -769,7 +769,7 @@ package body Libraries.PDS is
       end if;
       for I in 1 .. L.Used loop
          if L.Entries (I).On_Disk then
-            Total := Total + Blocks_For (L, L.Entries (I).Attr.Octet_Length);
+            Total := Total + Sectors_For (L, L.Entries (I).Attr.Octet_Length);
             --  A generation is a copy, and a copy occupies the library it
             --  is kept in: counting only the current copies would promise
             --  room that is not there.
@@ -779,33 +779,33 @@ package body Libraries.PDS is
                     Generation_File (L, L.Entries (I).Name.all, Back);
                begin
                   exit when not Ada.Directories.Exists (File);
-                  Total := Total + Blocks_For
+                  Total := Total + Sectors_For
                     (L, Natural (Ada.Directories.Size (File)));
                end;
             end loop;
          end if;
       end loop;
       return Total;
-   end Used_Blocks;
+   end Used_Sectors;
 
    --  Under the structure this is always 0: a freed block goes straight
    --  back to the free list. It is not 0 only while the original's behavior
    --  is being emulated.
-   function Wasted_Blocks (L : Handle) return Natural is
+   function Wasted_Sectors (L : Handle) return Natural is
      (if Space_Modelled (L) then L.Waste else 0);
 
-   function Free_Blocks (L : Handle) return Natural is
-      Taken : constant Natural := Used_Blocks (L) + Wasted_Blocks (L);
+   function Free_Sectors (L : Handle) return Natural is
+      Taken : constant Natural := Used_Sectors (L) + Wasted_Sectors (L);
    begin
       if not Space_Modelled (L) then
          return 0;
       end if;
       --  An over-full library is not a negative amount of room.
       return (if Taken >= L.Allocation then 0 else L.Allocation - Taken);
-   end Free_Blocks;
+   end Free_Sectors;
 
    function Directory_Octets (L : Handle) return Natural is
-     (L.Dir_Blocks * Directory_Block_Octets);
+     (L.Dir_Blocks * Directory_Sector_Octets);
 
    function Directory_Octets_Used (L : Handle) return Natural is
       Total : Natural := 0;
@@ -822,7 +822,7 @@ package body Libraries.PDS is
    --  The message a user acts on: not "full" but what would make room.
    procedure Check_Data_Space (L : Handle; Needed : Natural; Name : String) is
    begin
-      if not Space_Modelled (L) or else Needed <= Free_Blocks (L) then
+      if not Space_Modelled (L) or else Needed <= Free_Sectors (L) then
          return;
       end if;
       --  Only a library emulating the original can be short of room while
@@ -831,13 +831,13 @@ package body Libraries.PDS is
       Ada.Exceptions.Raise_Exception
         (Out_Of_Space'Identity,
          "writing member " & Name & " needs" & Natural'Image (Needed) &
-         " blocks of" & Natural'Image (L.Block_Size) & " octets;" &
-         Natural'Image (Free_Blocks (L)) & " free and" &
-         Natural'Image (Wasted_Blocks (L)) & " wasted in" &
+         " sectors of" & Natural'Image (L.Sector_Size) & " octets;" &
+         Natural'Image (Free_Sectors (L)) & " free and" &
+         Natural'Image (Wasted_Sectors (L)) & " wasted in" &
          Natural'Image (L.Allocation) & " allocated" &
-         (if Wasted_Blocks (L) >= Needed - Free_Blocks (L)
+         (if Wasted_Sectors (L) >= Needed - Free_Sectors (L)
           then ", so a compress would make room"
-          elsif Wasted_Blocks (L) > 0
+          elsif Wasted_Sectors (L) > 0
           then ", and a compress would not be enough"
           else ""));
    end Check_Data_Space;
@@ -1054,7 +1054,7 @@ package body Libraries.PDS is
       --  library as it was.
       Attr.Octet_Length := Content'Length;
       Check_Directory_Space (L, Attr, Name);
-      Check_Data_Space (L, Blocks_For (L, Content'Length), Name);
+      Check_Data_Space (L, Sectors_For (L, Content'Length), Name);
 
       Write_Member_File (Member_File_Path (L, Name), Content);
       Add (L, Name, Attr, In_Entry => True, On_Disk => True);
@@ -1078,18 +1078,18 @@ package body Libraries.PDS is
       --  The old copy's space goes first, because that is what the real
       --  thing does: the new copy is written elsewhere in the allocation
       --  and the old blocks are left behind.
-      Freed := Blocks_For (L, L.Entries (At_Index).Attr.Octet_Length);
+      Freed := Sectors_For (L, L.Entries (At_Index).Attr.Octet_Length);
       Attr.Octet_Length := Content'Length;
 
       declare
          Would_Free : constant Natural :=
            (if L.Policy = Reuse_At_Once then Freed else 0);
-         Needed     : constant Natural := Blocks_For (L, Content'Length);
+         Needed     : constant Natural := Sectors_For (L, Content'Length);
       begin
          --  Under Reuse_At_Once the old space is available to the new copy; under
          --  Emulate_Compress it is not, and that is the whole difference.
          if Space_Modelled (L)
-           and then Needed > Free_Blocks (L) + Would_Free
+           and then Needed > Free_Sectors (L) + Would_Free
          then
             Check_Data_Space (L, Needed, Name);   --  raises, with the count
          end if;
@@ -1119,7 +1119,7 @@ package body Libraries.PDS is
       declare
          Path  : constant String := Member_File_Path (L, Name);
          Freed : constant Natural :=
-           Blocks_For (L, L.Entries (At_Index).Attr.Octet_Length);
+           Sectors_For (L, L.Entries (At_Index).Attr.Octet_Length);
       begin
          Drop_Generations (L, Name);
          if Ada.Directories.Exists (Path) then
@@ -1139,7 +1139,7 @@ package body Libraries.PDS is
    end Delete_Member;
 
    function Compress (L : in out Handle) return Natural is
-      Reclaimed : constant Natural := Wasted_Blocks (L);
+      Reclaimed : constant Natural := Wasted_Sectors (L);
    begin
       if Reclaimed /= 0 then
          L.Waste := 0;
@@ -1175,8 +1175,8 @@ package body Libraries.PDS is
                  then " lrecl=" & Image (L.Default_Len) else "") &
                 (if L.Max_Gens /= 0
                  then " maxgens=" & Image (L.Max_Gens) else "") &
-                (if L.Block_Size /= 0
-                 then " blocksize=" & Image (L.Block_Size) else "") &
+                (if L.Sector_Size /= 0
+                 then " sectorsize=" & Image (L.Sector_Size) else "") &
                 (if L.Allocation /= 0
                  then " allocated=" & Image (L.Allocation) else "") &
                 (if L.Dir_Blocks /= 0

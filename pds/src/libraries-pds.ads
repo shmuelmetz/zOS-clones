@@ -111,13 +111,26 @@ package Libraries.PDS is
      (Reuse_At_Once,       --  the structure: a free list, reused at once
       Emulate_Compress);   --  the original's behavior, for fidelity only
 
-   --  Octets in a block, 0 where the library states none.
-   function Block_Octets (L : Handle) return Natural;
-   procedure Set_Block_Octets (L : in out Handle; Octets : Natural);
+   --  Octets in a sector, 0 where the library states none.
+   --
+   --  THE UNIT IS THE SECTOR, not the block (Shmuel, 28 December 2026:
+   --  "unit=sector?"). The two had been one word here, and they are two
+   --  things: a block is a record-blocking unit -- BLKSIZE, how many records
+   --  go into one physical write -- while the space a data set occupies is
+   --  measured in what the device allocates under it. Blocking belongs to
+   --  the record I/O service, which is where BLKSIZE now lives; what this
+   --  package accounts for is space, so it counts sectors. The directory is
+   --  still counted in directory blocks, because a partitioned data set's
+   --  directory really is allocated in 256-octet blocks.
+   function Sector_Octets (L : Handle) return Natural;
+   procedure Set_Sector_Octets (L : in out Handle; Octets : Natural);
 
-   --  Blocks allocated to the data, 0 where the library states none.
-   function Allocated_Blocks (L : Handle) return Natural;
-   procedure Set_Allocated_Blocks (L : in out Handle; Blocks : Natural);
+   --  Sectors allocated to the data, 0 where the library states none. A
+   --  real allocation is in tracks and cylinders above the sector, and a
+   --  caller that cares about those converts: this package will not pretend
+   --  to a geometry no file system has.
+   function Allocated_Sectors (L : Handle) return Natural;
+   procedure Set_Allocated_Sectors (L : in out Handle; Blocks : Natural);
 
    --  Directory blocks, as a partitioned data set is allocated them, 0 where
    --  the library states none. A directory block holds 256 octets, and an
@@ -133,16 +146,16 @@ package Libraries.PDS is
    --  Where the space has gone. Used is derived from the members' sizes;
    --  wasted is what deletion and replacement left behind and a compress
    --  would reclaim; free is what is left of the allocation.
-   function Used_Blocks (L : Handle) return Natural;
-   function Wasted_Blocks (L : Handle) return Natural;
-   function Free_Blocks (L : Handle) return Natural;
+   function Used_Sectors (L : Handle) return Natural;
+   function Wasted_Sectors (L : Handle) return Natural;
+   function Free_Sectors (L : Handle) return Natural;
 
    --  How many octets of directory the entries take, and how much there is.
    function Directory_Octets_Used (L : Handle) return Natural;
    function Directory_Octets (L : Handle) return Natural;
 
    --  Blocks a member of this many octets would take.
-   function Blocks_For (L : Handle; Octets : Natural) return Natural;
+   function Sectors_For (L : Handle; Octets : Natural) return Natural;
 
    --  Add a member. The name must be a member name (member_names.ads) and
    --  must not already be in the library; the content is written as it is
@@ -254,7 +267,7 @@ private
       Default_Len : Natural := 0;
       Max_Gens    : Natural := 0;
       --  The space (see "Space, and the members that use it" above).
-      Block_Size  : Natural := 0;
+      Sector_Size  : Natural := 0;
       Allocation  : Natural := 0;
       Dir_Blocks  : Natural := 0;
       Waste       : Natural := 0;   --  recorded: deletion leaves no trace

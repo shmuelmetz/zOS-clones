@@ -38,7 +38,7 @@ lib = work || sep || 'LIB'
 call SysMkDir lib
 
 /* Four blocks of 100 octets, and a directory of one block. */
-call run exe, '--set-library' quoted(lib) 'blocksize=100 allocated=4 dirblocks=1'
+call run exe, '--set-library' quoted(lib) 'sectorsize=100 allocated=4 dirblocks=1'
 
 small = work || sep || 'small.txt'
 call writeFile small, copies('x', 90) || '0A'x        /* 91 octets: 1 block */
@@ -48,7 +48,7 @@ call writeFile big, copies('y', 250) || '0A'x         /* 251 octets: 3 blocks */
 /* Adding a member charges the space it takes, rounded up to whole blocks. */
 call run exe, '--add' quoted(lib) 'ALPHA' quoted(small)
 space = run(exe, '--space' quoted(lib))
-call check 'a member takes whole blocks', field(space, 'used'), '1'
+call check 'a member takes whole sectors', field(space, 'used'), '1'
 call check 'and the rest is free', field(space, 'free'), '3'
 call check 'the member is in the library', ,
     run(exe, '--list' quoted(lib))~pos('ALPHA') > 0, .true
@@ -82,7 +82,7 @@ call check 'a compress on this structure reclaims nothing', ,
 call run exe, '--add' quoted(lib) 'BIG' quoted(big)       /* 3 of 4 blocks */
 out = run(exe, '--add' quoted(lib) 'ALSOBIG' quoted(big)) /* 3 more: no room */
 call check 'a member that will not fit is refused', ,
-    out~caselessPos('needs 3 blocks') > 0, .true
+    out~caselessPos('needs 3 sectors') > 0, .true
 call check 'and the refusal says what is free', ,
     out~caselessPos('1 free') > 0, .true
 call check 'the library is left as it was', ,
@@ -91,7 +91,7 @@ call check 'the library is left as it was', ,
 /* Deleting makes room at once: no compress, no utility, no advice. */
 call run exe, '--delete' quoted(lib) 'BIG'
 call run exe, '--add' quoted(lib) 'ALSOBIG' quoted(big)
-call check 'the freed blocks are handed to the next member', ,
+call check 'the freed sectors are handed to the next member', ,
     run(exe, '--list' quoted(lib))~pos('ALSOBIG') > 0, .true
 
 /* The emulation, asked for by name: there the space goes as it does on the
@@ -99,7 +99,7 @@ call check 'the freed blocks are handed to the next member', ,
 emul = work || sep || 'EMUL'
 call SysMkDir emul
 call run exe, '--set-library' quoted(emul) ,
-    'blocksize=100 allocated=4 dirblocks=1 reuse=compress'
+    'sectorsize=100 allocated=4 dirblocks=1 reuse=compress'
 call run exe, '--add' quoted(emul) 'GONE' quoted(small)
 call run exe, '--delete' quoted(emul) 'GONE'
 space = run(exe, '--space' quoted(emul))
@@ -117,7 +117,7 @@ call SysMkDir work
 call SysMkDir lib
 call writeFile small, copies('x', 90) || '0A'x
 call writeFile big, copies('y', 250) || '0A'x
-call run exe, '--set-library' quoted(lib) 'blocksize=100 allocated=6 dirblocks=1'
+call run exe, '--set-library' quoted(lib) 'sectorsize=100 allocated=6 dirblocks=1'
 call run exe, '--add' quoted(lib) 'MEM' quoted(small)
 call run exe, '--replace' quoted(lib) 'MEM' quoted(big)
 space = run(exe, '--space' quoted(lib))

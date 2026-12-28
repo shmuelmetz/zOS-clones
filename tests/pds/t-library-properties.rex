@@ -104,6 +104,20 @@ call check 'an unnumbered member still has its lines', ,
 call check 'and claims no sequence number', ,
     lines~pos('0.000') = 0, .true
 
+/* A member read as records, through the shared record I/O service and the
+   code page service: what the entry records is what it is read as, and a
+   member with no record format recorded is told what is missing rather than
+   read wrongly (framework.md 4.1). */
+call run exe, '--set' quoted(lib) 'ALPHA recfm=F lrecl=7 codepage=8859-1'
+out = run(exe, '--records' quoted(lib) 'ALPHA')
+call check 'a member is read as the records its entry describes', ,
+    field(out, 'records'), '1'
+call check 'in the code page its entry records', ,
+    field(out, 'code-page'), '8859-1'
+out = run(exe, '--records' quoted(lib) 'TAKE_2')
+call check 'and a member with no record format says what is missing', ,
+    out~caselessPos('no record format recorded') > 0, .true
+
 call cleanUp work
 return 0
 

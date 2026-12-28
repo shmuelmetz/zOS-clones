@@ -88,3 +88,8 @@ refused with the count; recovery makes a generation current and puts what was
 current into generation 1; a generation file is neither a member nor a bad
 name; deleting a member takes its generations with it; and a generation, being
 a copy, is counted in the library's used space.
+
+`t-library-properties.rex` also drives the PDS's use of the shared record I/O
+service: a member read as the records its entry describes, in the code page
+its entry records, and a member with no record format recorded told what is
+missing rather than read wrongly.

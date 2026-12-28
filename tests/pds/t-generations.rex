@@ -122,11 +122,11 @@ call SysMkDir lib
 call writeFile v1, copies('a', 90) || '0A'x
 call writeFile v2, copies('b', 90) || '0A'x
 call run exe, '--set-library' quoted(lib) ,
-    'maxgens=2 blocksize=100 allocated=4 dirblocks=1'
+    'maxgens=2 sectorsize=100 allocated=4 dirblocks=1'
 call run exe, '--add' quoted(lib) 'MEM' quoted(v1)
 call run exe, '--replace' quoted(lib) 'MEM' quoted(v2)
 space = run(exe, '--space' quoted(lib))
-call check 'a generation is a copy, and takes a block', ,
+call check 'a generation is a copy, and takes a sector', ,
     field(space, 'used'), '2'
 
 call cleanUp work

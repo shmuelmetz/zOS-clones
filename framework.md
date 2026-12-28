@@ -313,7 +313,7 @@ follows. Line operations are the editors' workspace's (4.2).
 
 **The structure** (Shmuel, 28 December 2026: "compress is a sign that you
 designed the wrong data structure"). It is, and this one does not need one.
-A freed block goes back to the library's free list and is handed to the next
+A freed sector goes back to the library's free list and is handed to the next
 member that needs it, so nothing is ever compacted and no user is told to run
 a utility to recover space that was never anybody else's. That is the default
 and the only structure here.
@@ -325,17 +325,74 @@ it does on the real thing. Nothing in the implementation depends on that mode,
 and nothing new should be written that needs it.
 
 **The simulation** (Claude, 28 December 2026). The space is simulated, not
-only the directory: a block size, an allocation and a directory size, so that
-"out of space" and "directory full" can happen here as they do there -- ISPF
-and Wylbur users meet both, and code that can never meet them is code that was
-never tested.
+only the directory: a sector size, an allocation and a directory size, so
+that "out of space" and "directory full" can happen here as they do there --
+ISPF and Wylbur users meet both, and code that can never meet them is code
+that was never tested.
+
+**The unit is the sector** (Shmuel, 28 December 2026: "unit=sector?"). It had
+been "block", which conflated two things. A block is a record-blocking unit --
+BLKSIZE, how many records go into one physical write -- and belongs to the
+record I/O service; the space a data set occupies is measured in what the
+device allocates under it. So the space words here are sectors, and BLKSIZE is
+a record attribute, not a space one. A real allocation is in tracks and
+cylinders above the sector, and a caller that cares converts: this simulation
+will not pretend to a geometry no file system has. The directory is still
+counted in directory blocks, because a partitioned data set's directory really
+is allocated in 256-octet blocks.
 
 | What | Where it comes from |
 |---|---|
-| Block size, allocation, directory blocks, reuse policy | recorded, in the entry file's header |
-| Used blocks | derived, from the sizes of the members' files, generations included |
-| Wasted blocks | 0 under the structure; recorded, while the original is being emulated, because a member that is gone leaves nothing to count |
-| Free blocks | allocation less used less wasted |
+| Sector size, allocation, directory blocks, reuse policy | recorded, in the entry file's header |
+| Used sectors | derived, from the sizes of the members' files, generations included |
+| Wasted sectors | 0 under the structure; recorded, while the original is being emulated, because a member that is gone leaves nothing to count |
+| Free sectors | allocation less used less wasted |
+
+#### Record I/O
+
+**Requirement**: framework.md lists record I/O -- RECFM, LRECL, line ends --
+as a service for all three projects, and section 2 requires that conversion
+go through the code page service.
+
+**Records are not lines.** A source presents lines, split on the line ends a
+text file uses; this service presents records, as a record format and a
+record length define them. On z/OS the two are the same thing seen from two
+sides, and they part company the moment a record holds an octet that happens
+to be a line end: a record of eighty octets is eighty octets whatever is in
+them. Splitting on content would corrupt a binary member, and padding is a
+record question that a line has no answer to.
+
+| Format | What a record is |
+|---|---|
+| F, FB | exactly the record length; the member's octets must divide into whole records, and octets over are an error that says how many |
+| V, VB | a four-octet descriptor word, length first, then the record; the descriptor describes the record and is not part of it |
+| U | no record structure: the member is one record |
+
+Blocking is not here. A block is how records were written to a device, and
+the working form has no devices, so F and FB give the same records; BLKSIZE
+is recorded for fidelity and changes nothing that is read. A spanned record
+is refused by name rather than read as an unspanned one, which would truncate
+it silently.
+
+**What it will not do**, which is the half that matters:
+
+- it guesses no format and no length -- both are recorded, and a read with
+  neither says what is missing;
+- it converts nothing by itself: octets are octets until a caller hands over
+  a page from the code page service, and conversion goes through that page;
+- it substitutes nothing. An octet a page leaves undefined is reported with
+  its position and its value, and a character a page cannot hold is refused
+  on the way out, rather than transliterated, dropped or turned into a
+  question mark;
+- it pads with a space taken from the page, not with a constant, so a fixed
+  record pads with X'40' in EBCDIC and X'20' in Latin-1 because that is where
+  the space is -- those numbers appear nowhere in the code;
+- it truncates nothing: a record longer than the record length is an error
+  naming the record and both lengths.
+
+`pdsutil --records <library> <member>` is the first caller: it reads a member
+as the records its entry describes, in the code page its entry records, and
+tells a member with no record format recorded what is missing.
 
 #### Generations
 
@@ -357,7 +414,7 @@ is what makes it safe: no member can collide with a generation file. Opening
 a library passes over those files rather than refusing them.
 
 A generation is a copy, so it occupies the library it is kept in and is
-counted in the used blocks. A library that counted only current copies would
+counted in the used sectors. A library that counted only current copies would
 promise room that is not there.
 
 #### The directory
@@ -409,7 +466,7 @@ invented before anyone needs it.
 | PDS simulation | DCF, ISPF, Wylbur | Strongest candidate; see below |
 | Code page conversion | all three | Section 2 already makes it one service |
 | Unicode services | all three | Section 3; the comparison question is shared |
-| Record I/O (RECFM, LRECL, line ends) | all three | Follows from section 2 |
+| Record I/O (RECFM, LRECL, line ends) | all three | **Written**, 28 December 2026: `recordio/`, with the PDS as its first caller |
 | Execution services (submit, host commands) | ISPF, Wylbur, perhaps DCF | See 4.3 |
 | Workspace (lines: insert, delete, replace) | ISPF, Wylbur; DCF unclear | Where line operations belong, not the PDS; see 4.2 |
 

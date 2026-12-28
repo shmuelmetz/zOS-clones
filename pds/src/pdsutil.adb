@@ -35,6 +35,8 @@ with Sources.Sequenced;
 with Sources.Wylbur;
 with Sources.Opening;
 with Numbering;
+with Code_Pages;
+with Record_IO;
 with Members;
 
 procedure Pdsutil is
@@ -132,6 +134,31 @@ procedure Pdsutil is
          raise;
    end Whole_File;
 
+   --  Where the code page tables are: the service takes the directory from
+   --  its caller rather than knowing one.
+   function Table_Directory return String is
+     (if Ada.Directories.Exists ("codepage/tables") then "codepage/tables"
+      elsif Ada.Directories.Exists ("../codepage/tables")
+      then "../codepage/tables"
+      else "../../codepage/tables");
+
+   --  A record shown as octets, for want of a recorded code page.
+   function Hex_Of (Data : Record_IO.Octets) return String is
+      Digits_16 : constant String := "0123456789ABCDEF";
+      Text      : String (1 .. Data'Length * 2);
+      At_Char   : Natural := 0;
+   begin
+      for B of Data loop
+         At_Char := At_Char + 1;
+         Text (At_Char) := Digits_16 (Digits_16'First + Natural (B) / 16);
+         At_Char := At_Char + 1;
+         Text (At_Char) := Digits_16 (Digits_16'First + Natural (B) mod 16);
+      end loop;
+      return Text;
+   end Hex_Of;
+
+   use type Code_Pages.Page_Access;
+
    procedure Usage is
    begin
       Put_Line (Standard_Error, "usage:");
@@ -142,7 +169,7 @@ procedure Pdsutil is
                 "  pdsutil --set  <library> <member> <field>=<value> ...");
       Put_Line (Standard_Error,
                 "  pdsutil --set-library <library> lrecl=<n> maxgens=<n>" &
-                " blocksize=<n> allocated=<n> dirblocks=<n>" &
+                " sectorsize=<n> allocated=<n> dirblocks=<n>" &
                 " reuse=compress|atonce");
       Put_Line (Standard_Error,
                 "  pdsutil --space <library>");
@@ -152,6 +179,8 @@ procedure Pdsutil is
                 "  pdsutil --delete <library> <member>");
       Put_Line (Standard_Error,
                 "  pdsutil --compress <library>");
+      Put_Line (Standard_Error,
+                "  pdsutil --records <library> <member>");
       Put_Line (Standard_Error,
                 "  pdsutil --generations <library> <member>");
       Put_Line (Standard_Error,
@@ -608,6 +637,87 @@ begin
             end loop;
          end;
 
+      elsif Command = "--records" then
+         --  The member read as records, by what its entry records: the
+         --  record format, the record length and the code page. Nothing is
+         --  guessed, so a member missing any of them is told what is
+         --  missing rather than read wrongly.
+         if Ada.Command_Line.Argument_Count < 3 then
+            Usage;
+            return;
+         end if;
+         declare
+            L      : constant Libraries.PDS.Handle :=
+              Libraries.PDS.Open (Path);
+            Member : constant String := Ada.Command_Line.Argument (3);
+            A      : constant Members.Member_Attributes :=
+              Libraries.PDS.Attributes (L, Member);
+            Text   : constant String := Libraries.PDS.Content (L, Member);
+            Length : constant Natural := Libraries.PDS.Length_Of (L, Member);
+            Data   : Record_IO.Octets (1 .. Text'Length);
+            Layout : Record_IO.Format;
+         begin
+            case A.Format is
+               when Members.Fixed       => Layout := Record_IO.Fixed;
+               when Members.Variable    => Layout := Record_IO.Variable;
+               when Members.Undefined   => Layout := Record_IO.Undefined;
+               when Members.Unspecified =>
+                  Put_Line (Standard_Error,
+                            "member " &
+                            Libraries.PDS.Canonical_Name (L, Member) &
+                            " has no record format recorded, and a record" &
+                            " format is recorded rather than worked out" &
+                            " from the octets: --set the library's member" &
+                            " recfm=F, V or U first");
+                  Ada.Command_Line.Set_Exit_Status (2);
+                  return;
+            end case;
+
+            for I in 1 .. Text'Length loop
+               Data (I) := Record_IO.Octet
+                 (Character'Pos (Text (Text'First + I - 1)));
+            end loop;
+
+            declare
+               R : constant Record_IO.Reader :=
+                 Record_IO.Open (Data, Layout, Length);
+               Page : Code_Pages.Page_Access := null;
+            begin
+               --  A code page is the member's or the library's business, not
+               --  this utility's: where none is recorded the octets are
+               --  shown as octets.
+               if A.Page_Length /= 0 then
+                  Page := Code_Pages.Load
+                    (A.Page (1 .. A.Page_Length), Table_Directory);
+               end if;
+
+               Put_Line ("records         " &
+                         Ada.Strings.Fixed.Trim
+                           (Natural'Image (Record_IO.Count (R)),
+                            Ada.Strings.Both));
+               Put_Line ("code-page       " &
+                         (if Page = null then "none recorded: octets shown"
+                          else A.Page (1 .. A.Page_Length)));
+               for I in 1 .. Record_IO.Count (R) loop
+                  declare
+                     This : constant Record_IO.Octets :=
+                       Record_IO.Record_Octets (R, I);
+                  begin
+                     Put (Ada.Strings.Fixed.Trim
+                            (Natural'Image (I), Ada.Strings.Both) & " " &
+                          Ada.Strings.Fixed.Trim
+                            (Natural'Image (This'Length), Ada.Strings.Both) &
+                          " ");
+                     if Page = null then
+                        Put_Line (Hex_Of (This));
+                     else
+                        Put_Line (Record_IO.Text (Page, This));
+                     end if;
+                  end;
+               end loop;
+            end;
+         end;
+
       elsif Command = "--generations" then
          --  How many generations of this member are kept, and how many the
          --  library's definition allows.
@@ -672,22 +782,22 @@ begin
             function Count (N : Natural) return String is
               (Ada.Strings.Fixed.Trim (Natural'Image (N), Ada.Strings.Both));
          begin
-            if Libraries.PDS.Block_Octets (L) = 0
-              or else Libraries.PDS.Allocated_Blocks (L) = 0
+            if Libraries.PDS.Sector_Octets (L) = 0
+              or else Libraries.PDS.Allocated_Sectors (L) = 0
             then
                Put_Line ("space           not modelled: the library states" &
                          " no block size and allocation");
             else
-               Put_Line ("blocksize       " &
-                         Count (Libraries.PDS.Block_Octets (L)));
+               Put_Line ("sectorsize      " &
+                         Count (Libraries.PDS.Sector_Octets (L)));
                Put_Line ("allocated       " &
-                         Count (Libraries.PDS.Allocated_Blocks (L)));
+                         Count (Libraries.PDS.Allocated_Sectors (L)));
                Put_Line ("used            " &
-                         Count (Libraries.PDS.Used_Blocks (L)));
+                         Count (Libraries.PDS.Used_Sectors (L)));
                Put_Line ("wasted          " &
-                         Count (Libraries.PDS.Wasted_Blocks (L)));
+                         Count (Libraries.PDS.Wasted_Sectors (L)));
                Put_Line ("free            " &
-                         Count (Libraries.PDS.Free_Blocks (L)));
+                         Count (Libraries.PDS.Free_Sectors (L)));
                Put_Line ("reuse           " &
                          (case Libraries.PDS.Reuse (L) is
                              when Libraries.PDS.Emulate_Compress =>
@@ -708,7 +818,7 @@ begin
             Reclaimed : constant Natural := Libraries.PDS.Compress (L);
          begin
             Libraries.PDS.Save (L);
-            Put_Line ("reclaimed" & Natural'Image (Reclaimed) & " blocks");
+            Put_Line ("reclaimed" & Natural'Image (Reclaimed) & " sectors");
          end;
 
       elsif Command = "--delete" then
@@ -780,11 +890,11 @@ begin
                      elsif Field = "maxgens" then
                         Libraries.PDS.Set_Maximum_Generations
                           (L, Natural'Value (Value));
-                     elsif Field = "blocksize" then
-                        Libraries.PDS.Set_Block_Octets
+                     elsif Field = "sectorsize" then
+                        Libraries.PDS.Set_Sector_Octets
                           (L, Natural'Value (Value));
                      elsif Field = "allocated" then
-                        Libraries.PDS.Set_Allocated_Blocks
+                        Libraries.PDS.Set_Allocated_Sectors
                           (L, Natural'Value (Value));
                      elsif Field = "dirblocks" then
                         Libraries.PDS.Set_Directory_Blocks
