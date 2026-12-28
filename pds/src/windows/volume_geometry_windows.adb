@@ -255,21 +255,11 @@ package body Volume_Geometry is
          Device_Sector  : constant Natural :=
            Device_Sector_Octets (Mount_Point);
       begin
-         if Device_Sector = 0 then
-            Diagnostics.Fail
-              (Unknown'Identity,
-               "the device holding " & Path & " would not say how large its" &
-               " sectors are. The volume allocates in clusters of" &
-               Natural'Image (Cluster_Octets) & " octets and presents" &
-               Natural'Image (Natural (Octets_Per_Sector)) &
-               "-octet sectors, but what the device itself reads and writes" &
-               " is what this reports, and a network share or a driver that" &
-               " does not answer the alignment query has no such figure to" &
-               " give");
-         end if;
-
-         return (Sector_Octets  => Device_Sector,
-                 Cluster_Octets => Cluster_Octets);
+         --  A device that will not answer leaves the sector 0: a network
+         --  share, or a driver without the alignment query. The cluster is
+         --  what a library is counted in, so space is still modelled.
+         return (Cluster_Octets => Cluster_Octets,
+                 Sector_Octets  => Device_Sector);
       end;
    exception
       when Ada.Strings.UTF_Encoding.Encoding_Error =>

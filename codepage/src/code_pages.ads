@@ -18,6 +18,13 @@ with Interfaces;
 
 package Code_Pages is
 
+   --  The architectural level of the table format, which every table states
+   --  in its first line: "zosclones-codepage-table 1". It is part of the
+   --  structure, not a comment on it, so a reader meeting a level it does
+   --  not know refuses the file instead of reading its lines by guesswork
+   --  (Shmuel, 28 December 2026).
+   Table_Level : constant := 1;
+
    type Octet is new Interfaces.Unsigned_8;
    type Code_Point is new Interfaces.Unsigned_32;
 

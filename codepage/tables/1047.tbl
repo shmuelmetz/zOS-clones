@@ -1,3 +1,4 @@
+zosclones-codepage-table 1
 # Code page 1047 -- from ibm-1047_P100-1995.ucm
 # One line per octet: octet in hex, then the Unicode code point in
 # hex, or "undefined". An undefined octet is never altered: it is

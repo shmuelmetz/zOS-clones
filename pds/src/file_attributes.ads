@@ -32,9 +32,30 @@ package File_Attributes is
    Attribute_Error : exception;
 
 
+   --  The architectural level of what the code page attribute holds. The
+   --  value is written as "<level> <page>", so that the attribute says what
+   --  shape it is in rather than leaving a reader to infer it from the one
+   --  field there happens to be today (Shmuel, 28 December 2026: "in all
+   --  visible major data structures, include an architectural level", and
+   --  "part of the structure itself, so it's not limited to specific file
+   --  systems" -- an alternate data stream on NTFS and a user.* attribute on
+   --  POSIX carry the same structure, levelled the same way).
+   Code_Page_Level : constant := 1;
+
    --  The value of an attribute, or the empty string when the file does not
    --  carry it. A file system without extended attributes answers "".
    function Read (Path, Name : String) return String;
+
+   --  The code page a file carries in its own attribute, or "" where it
+   --  carries none. Raises Attribute_Error where the attribute is there but
+   --  its level is not one this build knows: a value in a shape we cannot
+   --  read is a fault to report, not a member without a code page.
+   function Read_Code_Page (Path : String) return String;
+
+   --  Write the code page attribute, levelled. Written says whether the file
+   --  system took it.
+   procedure Write_Code_Page
+     (Path, Page : String; Written : out Boolean);
 
    --  Write an attribute. Where the file system does not carry them this does
    --  nothing and says so, rather than failing: a library on a FAT32 stick

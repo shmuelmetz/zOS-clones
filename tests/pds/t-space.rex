@@ -52,20 +52,24 @@ call SysMkDir lib
    testing arithmetic the real thing does not do (Shmuel, 28 December 2026:
    "Look up sector in a PC context"). */
 geo = run(exe, '--space' quoted(lib))
-sectorOctets = field(geo, 'sector-octets')
 clusterOctets = field(geo, 'cluster-octets')
-if \ sectorOctets~dataType('W') | \ clusterOctets~dataType('W') ,
-   | sectorOctets = 0 then do
-    say 'skip: the volume holding' work 'did not report its geometry'
+if \ clusterOctets~dataType('W') | clusterOctets = 0 then do
+    say 'skip: the file system holding' work 'did not say how it allocates'
     call cleanUp work
     return 0
 end
-perCluster = clusterOctets % sectorOctets    /* sectors to the cluster */
-call check 'a cluster is whole sectors', perCluster * sectorOctets, clusterOctets
+/* A library is counted in clusters, the file system's allocation unit and
+   the one unit every volume has: a tmpfs or an overlay has no device to ask
+   for a sector, and allocates all the same (Shmuel, 28 December 2026:
+   "Count in clusters"). The device's sector is reported beside it, as
+   information, and is "none" where there is no device. */
+deviceSector = field(geo, 'device-sector')
+call check 'the report says what the device reads and writes', ,
+    deviceSector \== '', .true
 
 /* Four clusters of room, and a directory of one block. */
 call run exe, '--set-library' quoted(lib) ,
-    'allocated=' || (4 * perCluster) 'dirblocks=1'
+    'allocated=' || (4) 'dirblocks=1'
 
 small = work || sep || 'small.txt'
 call writeFile small, copies('x', 90) || '0A'x       /* 91 octets: 1 cluster */
@@ -76,8 +80,8 @@ call writeFile big, copies('y', 2 * clusterOctets) || '0A'x   /* 3 clusters */
 call run exe, '--add' quoted(lib) 'ALPHA' quoted(small)
 space = run(exe, '--space' quoted(lib))
 call check 'a member of a few octets takes a whole cluster', ,
-    field(space, 'used'), perCluster
-call check 'and the rest is free', field(space, 'free'), 3 * perCluster
+    field(space, 'used'), 1
+call check 'and the rest is free', field(space, 'free'), 3
 call check 'the member is in the library', ,
     run(exe, '--list' quoted(lib))~pos('ALPHA') > 0, .true
 call check 'with the octets it was given', ,
@@ -97,7 +101,7 @@ call check 'a deleted member leaves the library', field(space, 'members'), '0'
 call check 'its space is not used any more', field(space, 'used'), '0'
 call check 'and nothing is wasted', field(space, 'wasted'), '0'
 call check 'the whole allocation is free again', ,
-    field(space, 'free'), 4 * perCluster
+    field(space, 'free'), 4
 call check 'and the library says how it reuses space', ,
     field(space, 'reuse')~caselessPos('free list') > 0, .true
 
@@ -111,12 +115,11 @@ call check 'a compress on this structure reclaims nothing', ,
 call run exe, '--add' quoted(lib) 'BIG' quoted(big)   /* 3 clusters of 4 */
 out = run(exe, '--add' quoted(lib) 'ALSOBIG' quoted(big))    /* 3 more: no */
 call check 'a member that will not fit is refused', ,
-    out~caselessPos('needs' (3 * perCluster) 'sectors') > 0, .true
-call check 'the refusal names the sector and the cluster', ,
-    out~caselessPos('of' sectorOctets 'octets') > 0 ,
-    & out~caselessPos('clusters of' clusterOctets) > 0, .true
+    out~caselessPos('needs 3 clusters') > 0, .true
+call check 'the refusal names the unit it counts in', ,
+    out~caselessPos('clusters of' clusterOctets 'octets') > 0, .true
 call check 'and the refusal says what is free', ,
-    out~caselessPos(perCluster 'free') > 0, .true
+    out~caselessPos(1 'free') > 0, .true
 call check 'the library is left as it was', ,
     run(exe, '--list' quoted(lib))~pos('ALSOBIG') = 0, .true
 
@@ -131,17 +134,17 @@ call check 'the freed sectors are handed to the next member', ,
 emul = work || sep || 'EMUL'
 call SysMkDir emul
 call run exe, '--set-library' quoted(emul) ,
-    'allocated=' || (4 * perCluster) 'dirblocks=1 reuse=compress'
+    'allocated=' || (4) 'dirblocks=1 reuse=compress'
 call run exe, '--add' quoted(emul) 'GONE' quoted(small)
 call run exe, '--delete' quoted(emul) 'GONE'
 space = run(exe, '--space' quoted(emul))
 call check 'emulating the original, a deletion wastes the space', ,
-    field(space, 'wasted'), perCluster
+    field(space, 'wasted'), 1
 call check 'and the free space does not grow', ,
-    field(space, 'free'), 3 * perCluster
+    field(space, 'free'), 3
 out = run(exe, '--compress' quoted(emul))
 call check 'and there a compress reclaims it', ,
-    out~caselessPos('reclaimed' perCluster) > 0, .true
+    out~caselessPos('reclaimed' 1) > 0, .true
 
 /* Replacing a member: the old space comes back at once under the structure,
    and is left behind only where the original is being emulated. */
@@ -151,12 +154,12 @@ call SysMkDir lib
 call writeFile small, copies('x', 90) || '0A'x
 call writeFile big, copies('y', 2 * clusterOctets) || '0A'x
 call run exe, '--set-library' quoted(lib) ,
-    'allocated=' || (6 * perCluster) 'dirblocks=1'
+    'allocated=' || (6) 'dirblocks=1'
 call run exe, '--add' quoted(lib) 'MEM' quoted(small)
 call run exe, '--replace' quoted(lib) 'MEM' quoted(big)
 space = run(exe, '--space' quoted(lib))
 call check 'a replaced member takes its new space', ,
-    field(space, 'used'), 3 * perCluster
+    field(space, 'used'), 3
 call check 'and its old space is not left behind', field(space, 'wasted'), '0'
 call check 'the content is the new content', ,
     field(run(exe, '--show' quoted(lib) 'MEM'), 'octets'), ,
@@ -166,7 +169,7 @@ call run exe, '--replace' quoted(lib) 'MEM' quoted(small)
 space = run(exe, '--space' quoted(lib))
 call check 'replacing again wastes nothing either', field(space, 'wasted'), '0'
 call check 'and the new copy is all that is used', ,
-    field(space, 'used'), perCluster
+    field(space, 'used'), 1
 
 /* A directory block holds 256 octets; an entry costs 12, and 30 more where
    the member carries ISPF statistics. So statistics cost members. */

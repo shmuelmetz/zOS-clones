@@ -38,6 +38,15 @@
   map = .directory~new
   s = .Stream~new(tablePath)
   s~open('read')
+  /* The table's architectural level, its first line and part of the
+     structure: a reader that met a level it does not know would read the
+     rest by guesswork. */
+  level = strip(s~linein)
+  if \level~caselessEquals('zosclones-codepage-table 1') then do
+    s~close
+    raise syntax 93.900 array(tablePath 'is not a code page table of level 1:',
+                              'its first line is "'level'"')
+  end
   do while s~lines > 0
     line = strip(s~linein)
     if line == '' | line~left(1) == '#' then iterate

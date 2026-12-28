@@ -1,3 +1,4 @@
+zosclones-codepage-table 1
 # Code page 1255 -- from microsoft-CP1255-bestfit.txt
 # One line per octet: octet in hex, then the Unicode code point in
 # hex, or "undefined". An undefined octet is never altered: it is

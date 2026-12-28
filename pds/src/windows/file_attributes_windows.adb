@@ -69,4 +69,50 @@ package body File_Attributes is
          Written := False;   --  no streams here; the entry file still holds it
    end Write;
 
+   -----------------------------------------------------------------
+   --  The code page attribute, with its level.
+   -----------------------------------------------------------------
+
+   function Read_Code_Page (Path : String) return String is
+      Held : constant String := Read (Path, Code_Page_Attribute);
+      Space : Natural := 0;
+   begin
+      if Held'Length = 0 then
+         return "";
+      end if;
+
+      for I in Held'Range loop
+         if Held (I) = ' ' then
+            Space := I;
+            exit;
+         end if;
+      end loop;
+
+      if Space = 0
+        or else Held (Held'First .. Space - 1) /=
+                Ada.Strings.Fixed.Trim (Natural'Image (Code_Page_Level),
+                                        Ada.Strings.Both)
+      then
+         Diagnostics.Fail
+           (Attribute_Error'Identity,
+            "the code page attribute on " & Path & " holds """ & Held &
+            """, which does not begin with a level this build knows: it" &
+            " knows level" & Natural'Image (Code_Page_Level) & ", written" &
+            " as the level, a blank, then the page");
+      end if;
+
+      return Held (Space + 1 .. Held'Last);
+   end Read_Code_Page;
+
+   procedure Write_Code_Page
+     (Path, Page : String; Written : out Boolean) is
+   begin
+      Write (Path    => Path,
+             Name    => Code_Page_Attribute,
+             Value   => Ada.Strings.Fixed.Trim
+                          (Natural'Image (Code_Page_Level),
+                           Ada.Strings.Both) & " " & Page,
+             Written => Written);
+   end Write_Code_Page;
+
 end File_Attributes;

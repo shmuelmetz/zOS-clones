@@ -138,8 +138,13 @@ package Libraries.PDS is
    --  original is in tracks and cylinders above the sector, and a caller that
    --  cares converts: this package will not pretend to a geometry no file
    --  system has.
-   function Allocated_Sectors (L : Handle) return Natural;
-   procedure Set_Allocated_Sectors (L : in out Handle; Sectors : Natural);
+   function Allocated_Clusters (L : Handle) return Natural;
+
+   --  Whether this library's allocation is stated in the old unit: an
+   --  entry file of level 1 stated sectors, and until somebody restates it
+   --  in clusters it governs nothing.
+   function Allocation_Stale (L : Handle) return Boolean;
+   procedure Set_Allocated_Clusters (L : in out Handle; Clusters : Natural);
 
    --  Directory blocks, as a partitioned data set is allocated them, 0 where
    --  the library states none. A directory block holds 256 octets, and an
@@ -155,9 +160,9 @@ package Libraries.PDS is
    --  Where the space has gone. Used is derived from the members' sizes;
    --  wasted is what deletion and replacement left behind and a compress
    --  would reclaim; free is what is left of the allocation.
-   function Used_Sectors (L : Handle) return Natural;
-   function Wasted_Sectors (L : Handle) return Natural;
-   function Free_Sectors (L : Handle) return Natural;
+   function Used_Clusters (L : Handle) return Natural;
+   function Wasted_Clusters (L : Handle) return Natural;
+   function Free_Clusters (L : Handle) return Natural;
 
    --  How many octets of directory the entries take, and how much there is.
    function Directory_Octets_Used (L : Handle) return Natural;
@@ -165,7 +170,7 @@ package Libraries.PDS is
 
    --  Sectors a member of this many octets would take: whole clusters, as on
    --  the volume, expressed in the sectors they come to.
-   function Sectors_For (L : Handle; Octets : Natural) return Natural;
+   function Clusters_For (L : Handle; Octets : Natural) return Natural;
 
    --  Add a member. The name must be a member name (member_names.ads) and
    --  must not already be in the library; the content is written as it is
@@ -277,12 +282,22 @@ private
       Default_Len : Natural := 0;
       Max_Gens    : Natural := 0;
       --  The space (see "Space, and the members that use it" above).
-      Sector_Size  : Natural := 0;   --  read from the volume, never stated
-      Cluster_Size : Natural := 0;   --  likewise: the allocation unit
-      Allocation  : Natural := 0;
-      Dir_Blocks  : Natural := 0;
-      Waste       : Natural := 0;   --  recorded: deletion leaves no trace
-      Policy      : Reuse_Policy := Reuse_At_Once;
+      Device_Sector : Natural := 0;  --  the device's, read, and 0 where
+                                     --  there is no device to ask
+      Cluster_Size  : Natural := 0;  --  the file system's allocation unit,
+                                     --  read, and what the counts are in
+      Allocation    : Natural := 0;  --  clusters, stated by the library
+      Dir_Blocks    : Natural := 0;
+      Waste         : Natural := 0;  --  recorded: deletion leaves no trace
+      Policy        : Reuse_Policy := Reuse_At_Once;
+
+      --  The entry file this handle was read from stated its allocation in
+      --  sectors, which only an entry file of level 1 did. The number cannot
+      --  be converted -- the sector it was stated in was the one that volume
+      --  presented at the time -- so the allocation is carried as it stands,
+      --  reported as stale, and the space it governs is not modelled until
+      --  somebody restates it in clusters.
+      Allocation_Stated_In_Sectors : Boolean := False;
    end record;
 
 end Libraries.PDS;

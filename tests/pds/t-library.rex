@@ -168,7 +168,7 @@ attributeWritten: procedure
         return .false
     end
     out = .array~new
-    address system tool quoted(path) 'zosclones.codepage' value ,
+    address system tool quoted(path) value ,
         with output using (out) error using (out)
     return rc = 0
 

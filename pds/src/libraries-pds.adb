@@ -266,8 +266,21 @@ package body Libraries.PDS is
                  Ada.Strings.Fixed.Index (Item, "=");
             begin
                Word := Word + 1;
-               if Word <= 2 then
-                  null;        --  "PDSDIR" and its version number
+               if Word = 1 then
+                  null;        --  "PDSDIR"
+               elsif Word = 2 then
+                  --  The version. Version 1 stated allocated= in sectors;
+                  --  from version 2 a library is counted in clusters, the
+                  --  file system's allocation unit (Shmuel, 28 December
+                  --  2026: "Count in clusters"). The number cannot be
+                  --  converted, because the sector it was stated in was the
+                  --  one the volume presented at the time and this package
+                  --  no longer asks for that; so a version 1 allocation is
+                  --  carried, reported as stale, and the space it governs is
+                  --  not modelled until it is restated. Nothing else in the
+                  --  file changed, so members and their entries read as they
+                  --  always did.
+                  L.Allocation_Stated_In_Sectors := Item = "1";
                elsif Eq = 0 then
                   Complain (Path, Line_No,
                             "the header word """ & Item &
@@ -310,7 +323,7 @@ package body Libraries.PDS is
                             ", which is the volume's and not the library's:" &
                             " the sector and cluster are read from the file" &
                             " system, which here reports" &
-                            Natural'Image (L.Sector_Size) &
+                            Natural'Image (L.Device_Sector) &
                             " octets to the sector and" &
                             Natural'Image (L.Cluster_Size) &
                             " to the cluster. Take the word out of the" &
@@ -518,11 +531,11 @@ package body Libraries.PDS is
       Volume : Volume_Geometry.Units;
    begin
       Volume := Volume_Geometry.Of_Path (L.Path);
-      L.Sector_Size  := Volume.Sector_Octets;
+      L.Device_Sector  := Volume.Sector_Octets;
       L.Cluster_Size := Volume.Cluster_Octets;
    exception
       when Volume_Geometry.Unknown =>
-         L.Sector_Size  := 0;
+         L.Device_Sector  := 0;
          L.Cluster_Size := 0;
    end Read_Volume_Units;
 
@@ -596,7 +609,7 @@ package body Libraries.PDS is
       Path : constant String :=
         Ada.Directories.Compose (L.Path, M.Name.all);
       Page : constant String :=
-        File_Attributes.Read (Path, File_Attributes.Code_Page_Attribute);
+        File_Attributes.Read_Code_Page (Path);
    begin
       if Page'Length = 0 then
          return;                       --  the member carries none
@@ -756,17 +769,21 @@ package body Libraries.PDS is
          L.Path & " has no member named """ & Name & """");
    end Not_There;
 
-   function Sector_Octets (L : Handle) return Natural is (L.Sector_Size);
+   function Sector_Octets (L : Handle) return Natural is (L.Device_Sector);
 
    function Cluster_Octets (L : Handle) return Natural is (L.Cluster_Size);
 
-   function Allocated_Sectors (L : Handle) return Natural is (L.Allocation);
+   function Allocated_Clusters (L : Handle) return Natural is (L.Allocation);
 
-   procedure Set_Allocated_Sectors (L : in out Handle; Sectors : Natural) is
+   function Allocation_Stale (L : Handle) return Boolean is
+     (L.Allocation_Stated_In_Sectors and then L.Allocation /= 0);
+
+   procedure Set_Allocated_Clusters (L : in out Handle; Clusters : Natural) is
    begin
-      L.Allocation := Sectors;
+      L.Allocation := Clusters;
+      L.Allocation_Stated_In_Sectors := False;
       L.Dirty := True;
-   end Set_Allocated_Sectors;
+   end Set_Allocated_Clusters;
 
    function Directory_Blocks (L : Handle) return Natural is (L.Dir_Blocks);
 
@@ -784,33 +801,37 @@ package body Libraries.PDS is
       L.Dirty := True;
    end Set_Reuse;
 
-   --  Simulated only where the volume answered with its units AND the library
-   --  states an allocation: the geometry alone says nothing about how much
-   --  room this library is to have.
+   --  Simulated only where the file system said how it allocates AND the
+   --  library states an allocation in that unit: the geometry alone says
+   --  nothing about how much room this library is to have, and an allocation
+   --  stated in the old unit says nothing this package can use. The device's
+   --  sector plays no part -- nothing is charged in sectors -- so a volume
+   --  with no device behind it is modelled like any other.
    function Space_Modelled (L : Handle) return Boolean is
-     (L.Cluster_Size /= 0 and then L.Allocation /= 0);
+     (L.Cluster_Size /= 0
+      and then L.Allocation /= 0
+      and then not L.Allocation_Stated_In_Sectors);
 
    --  What a member of this many octets occupies. A file occupies whole
    --  clusters -- that is what the file system takes away from the volume --
    --  and the count is given in sectors, the unit of transfer, which is what
    --  the allocation is stated in. An empty member occupies nothing.
-   function Sectors_For (L : Handle; Octets : Natural) return Natural is
+   function Clusters_For (L : Handle; Octets : Natural) return Natural is
    begin
-      if L.Cluster_Size = 0 or else L.Sector_Size = 0 then
+      if L.Cluster_Size = 0 then
          return 0;
       end if;
       --  The rounding itself belongs to the geometry, which is where the
       --  rule lives that a file occupies whole clusters; two copies of that
       --  arithmetic is two answers waiting to differ.
-      return Volume_Geometry.Octets_Occupied
-               ((Sector_Octets  => L.Sector_Size,
-                 Cluster_Octets => L.Cluster_Size),
-                Octets)
-             / L.Sector_Size;
-   end Sectors_For;
+      return Volume_Geometry.Clusters_Occupied
+               ((Cluster_Octets => L.Cluster_Size,
+                 Sector_Octets  => L.Device_Sector),
+                Octets);
+   end Clusters_For;
 
    --  Derived, from the sizes of the members that are there.
-   function Used_Sectors (L : Handle) return Natural is
+   function Used_Clusters (L : Handle) return Natural is
       Total : Natural := 0;
    begin
       if not Space_Modelled (L) then
@@ -818,7 +839,7 @@ package body Libraries.PDS is
       end if;
       for I in 1 .. L.Used loop
          if L.Entries (I).On_Disk then
-            Total := Total + Sectors_For (L, L.Entries (I).Attr.Octet_Length);
+            Total := Total + Clusters_For (L, L.Entries (I).Attr.Octet_Length);
             --  A generation is a copy, and a copy occupies the library it
             --  is kept in: counting only the current copies would promise
             --  room that is not there.
@@ -828,30 +849,30 @@ package body Libraries.PDS is
                     Generation_File (L, L.Entries (I).Name.all, Back);
                begin
                   exit when not Ada.Directories.Exists (File);
-                  Total := Total + Sectors_For
+                  Total := Total + Clusters_For
                     (L, Natural (Ada.Directories.Size (File)));
                end;
             end loop;
          end if;
       end loop;
       return Total;
-   end Used_Sectors;
+   end Used_Clusters;
 
    --  Under the structure this is always 0: a freed sector goes straight
    --  back to the free list. It is not 0 only while the original's behavior
    --  is being emulated.
-   function Wasted_Sectors (L : Handle) return Natural is
+   function Wasted_Clusters (L : Handle) return Natural is
      (if Space_Modelled (L) then L.Waste else 0);
 
-   function Free_Sectors (L : Handle) return Natural is
-      Taken : constant Natural := Used_Sectors (L) + Wasted_Sectors (L);
+   function Free_Clusters (L : Handle) return Natural is
+      Taken : constant Natural := Used_Clusters (L) + Wasted_Clusters (L);
    begin
       if not Space_Modelled (L) then
          return 0;
       end if;
       --  An over-full library is not a negative amount of room.
       return (if Taken >= L.Allocation then 0 else L.Allocation - Taken);
-   end Free_Sectors;
+   end Free_Clusters;
 
    function Directory_Octets (L : Handle) return Natural is
      (L.Dir_Blocks * Directory_Block_Octets);
@@ -871,7 +892,7 @@ package body Libraries.PDS is
    --  The message a user acts on: not "full" but what would make room.
    procedure Check_Data_Space (L : Handle; Needed : Natural; Name : String) is
    begin
-      if not Space_Modelled (L) or else Needed <= Free_Sectors (L) then
+      if not Space_Modelled (L) or else Needed <= Free_Clusters (L) then
          return;
       end if;
       --  Only a library emulating the original can be short of room while
@@ -880,15 +901,13 @@ package body Libraries.PDS is
       Diagnostics.Fail
         (Out_Of_Space'Identity,
          "writing member " & Name & " needs" & Natural'Image (Needed) &
-         " sectors of" & Natural'Image (L.Sector_Size) & " octets (the" &
-         " volume allocates in clusters of" &
-         Natural'Image (L.Cluster_Size) & ");" &
-         Natural'Image (Free_Sectors (L)) & " free and" &
-         Natural'Image (Wasted_Sectors (L)) & " wasted in" &
+         " clusters of" & Natural'Image (L.Cluster_Size) & " octets;" &
+         Natural'Image (Free_Clusters (L)) & " free and" &
+         Natural'Image (Wasted_Clusters (L)) & " wasted in" &
          Natural'Image (L.Allocation) & " allocated" &
-         (if Wasted_Sectors (L) >= Needed - Free_Sectors (L)
+         (if Wasted_Clusters (L) >= Needed - Free_Clusters (L)
           then ", so a compress would make room"
-          elsif Wasted_Sectors (L) > 0
+          elsif Wasted_Clusters (L) > 0
           then ", and a compress would not be enough"
           else ""));
    end Check_Data_Space;
@@ -1105,7 +1124,7 @@ package body Libraries.PDS is
       --  library as it was.
       Attr.Octet_Length := Content'Length;
       Check_Directory_Space (L, Attr, Name);
-      Check_Data_Space (L, Sectors_For (L, Content'Length), Name);
+      Check_Data_Space (L, Clusters_For (L, Content'Length), Name);
 
       Write_Member_File (Member_File_Path (L, Name), Content);
       Add (L, Name, Attr, In_Entry => True, On_Disk => True);
@@ -1129,18 +1148,18 @@ package body Libraries.PDS is
       --  The old copy's space goes first, because that is what the real
       --  thing does: the new copy is written elsewhere in the allocation
       --  and the old sectors are left behind.
-      Freed := Sectors_For (L, L.Entries (At_Index).Attr.Octet_Length);
+      Freed := Clusters_For (L, L.Entries (At_Index).Attr.Octet_Length);
       Attr.Octet_Length := Content'Length;
 
       declare
          Would_Free : constant Natural :=
            (if L.Policy = Reuse_At_Once then Freed else 0);
-         Needed     : constant Natural := Sectors_For (L, Content'Length);
+         Needed     : constant Natural := Clusters_For (L, Content'Length);
       begin
          --  Under Reuse_At_Once the old space is available to the new copy; under
          --  Emulate_Compress it is not, and that is the whole difference.
          if Space_Modelled (L)
-           and then Needed > Free_Sectors (L) + Would_Free
+           and then Needed > Free_Clusters (L) + Would_Free
          then
             Check_Data_Space (L, Needed, Name);   --  raises, with the count
          end if;
@@ -1170,7 +1189,7 @@ package body Libraries.PDS is
       declare
          Path  : constant String := Member_File_Path (L, Name);
          Freed : constant Natural :=
-           Sectors_For (L, L.Entries (At_Index).Attr.Octet_Length);
+           Clusters_For (L, L.Entries (At_Index).Attr.Octet_Length);
       begin
          Drop_Generations (L, Name);
          if Ada.Directories.Exists (Path) then
@@ -1190,7 +1209,7 @@ package body Libraries.PDS is
    end Delete_Member;
 
    function Compress (L : in out Handle) return Natural is
-      Reclaimed : constant Natural := Wasted_Sectors (L);
+      Reclaimed : constant Natural := Wasted_Clusters (L);
    begin
       if Reclaimed /= 0 then
          L.Waste := 0;
@@ -1221,7 +1240,7 @@ package body Libraries.PDS is
       --  The header carries the library's own properties. A reader of an
       --  older header, which has the version alone, gets 0 for both, which
       --  is "not recorded" and not a value.
-      Put_Line (File, Directory_Entry_Name & " 1" &
+      Put_Line (File, Directory_Entry_Name & " 2" &
                 (if L.Default_Len /= 0
                  then " lrecl=" & Image (L.Default_Len) else "") &
                 (if L.Max_Gens /= 0

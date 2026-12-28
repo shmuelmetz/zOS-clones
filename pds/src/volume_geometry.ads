@@ -32,24 +32,37 @@ package Volume_Geometry is
 
    --  The units of the volume holding a path.
    --
-   --  Sector_Octets is the device's unit of transfer; Cluster_Octets is the
-   --  file system's unit of allocation, always a whole number of sectors.
-   --  Both are positive: a volume that cannot be asked raises Unknown rather
-   --  than answering a made-up number.
+   --  Cluster_Octets is the file system's unit of allocation: what a file
+   --  occupies whole, and so what a library is counted in (Shmuel, 28
+   --  December 2026: "Count in clusters"). It is positive, because a volume
+   --  that cannot say how it allocates raises Unknown rather than answering a
+   --  made-up number.
+   --
+   --  Sector_Octets is the device's unit of transfer -- the octets it reads
+   --  and writes -- and is 0 where there is no device to ask: a tmpfs, a
+   --  procfs or an overlay, a network share, a driver that does not answer.
+   --  It is information, not arithmetic: nothing is charged in sectors, so a
+   --  volume without a device is still a volume whose space is modelled.
+   --  That is the difference between the two fields, and the reason only one
+   --  of them is required.
    type Units is record
-      Sector_Octets  : Positive;
       Cluster_Octets : Positive;
+      Sector_Octets  : Natural;
    end record;
 
-   --  Raised when the volume cannot be asked. The text names the path and
-   --  what the operating system said.
+   --  Raised when the volume cannot say how it allocates. The text names the
+   --  path and what the operating system said.
    Unknown : exception;
 
    function Of_Path (Path : String) return Units;
 
-   --  Sectors to the cluster, which is what a file is charged in.
-   function Sectors_Per_Cluster (U : Units) return Positive is
-     (U.Cluster_Octets / U.Sector_Octets);
+   --  Whether the device behind the volume reported its sector.
+   function Device_Known (U : Units) return Boolean is
+     (U.Sector_Octets /= 0);
+
+   --  The clusters a file of this size occupies, which is what it costs.
+   function Clusters_Occupied (U : Units; Octets : Natural) return Natural is
+     ((Octets + U.Cluster_Octets - 1) / U.Cluster_Octets);
 
    --  The octets a file of this size occupies: whole clusters, as on the
    --  volume. A file of no octets occupies none; one octet costs a cluster.

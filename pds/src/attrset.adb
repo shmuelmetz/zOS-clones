@@ -29,16 +29,15 @@ with Diagnostics;
 procedure Attrset is
    Written : Boolean;
 begin
-   if Argument_Count /= 3 then
-      Put_Line (Standard_Error, "usage: attrset <file> <name> <value>");
+   if Argument_Count /= 2 then
+      Put_Line (Standard_Error, "usage: attrset <file> <code page>");
       Set_Exit_Status (Failure);
       return;
    end if;
 
-   File_Attributes.Write
+   File_Attributes.Write_Code_Page
      (Path    => Argument (1),
-      Name    => Argument (2),
-      Value   => Argument (3),
+      Page    => Argument (2),
       Written => Written);
 
    if not Written then
@@ -50,9 +49,9 @@ begin
    end if;
 
    --  Read it back, so a success here means the attribute is really there.
-   if File_Attributes.Read (Argument (1), Argument (2)) /= Argument (3) then
+   if File_Attributes.Read_Code_Page (Argument (1)) /= Argument (2) then
       Put_Line (Standard_Error,
-                "the attribute " & Argument (2) & " on " & Argument (1) &
+                "the code page attribute on " & Argument (1) &
                 " did not read back as it was written");
       Set_Exit_Status (Failure);
       return;

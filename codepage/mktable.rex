@@ -123,6 +123,12 @@ src~close
 
 out = .Stream~new(outFile)
 out~open('write replace')
+/* The architectural level of the table format itself, first line and not a
+   comment: his rule of 28 December 2026, "in all visible major data
+   structures, include an architectural level", and "part of the structure
+   itself, so it's not limited to specific file systems". A reader that meets
+   a level it does not know says so instead of guessing at the lines. */
+out~lineout('zosclones-codepage-table 1')
 out~lineout('# Code page' pageName '-- from' filespec('Name', ucmFile))
 out~lineout('# One line per octet: octet in hex, then the Unicode code point in')
 out~lineout('# hex, or "undefined". An undefined octet is never altered: it is')

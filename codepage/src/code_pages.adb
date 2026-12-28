@@ -51,6 +51,53 @@ package body Code_Pages is
       end if;
 
       Ada.Text_IO.Open (File, Ada.Text_IO.In_File, File_Name);
+
+      --  The table's architectural level, which is part of the structure and
+      --  not a comment on it (Shmuel, 28 December 2026: "in all visible major
+      --  data structures, include an architectural level", and "part of the
+      --  structure itself"). A reader that met a level it does not know would
+      --  otherwise read the lines by guesswork; this says so instead, naming
+      --  both levels.
+      declare
+         First : constant String :=
+           (if Ada.Text_IO.End_Of_File (File) then ""
+            else Ada.Strings.Fixed.Trim
+                   (Ada.Strings.Fixed.Trim
+                      (Ada.Text_IO.Get_Line (File),
+                       Ada.Strings.Maps.To_Set (ASCII.CR),
+                       Ada.Strings.Maps.To_Set (ASCII.CR)),
+                    Ada.Strings.Both));
+         Mark  : constant String := "zosclones-codepage-table";
+      begin
+         Line_No := 1;
+         if First'Length <= Mark'Length
+           or else First (First'First .. First'First + Mark'Length - 1) /= Mark
+         then
+            Ada.Text_IO.Close (File);
+            raise Malformed with
+              File_Name & " does not begin with its architectural level: a" &
+              " code page table starts with """ & Mark & " " &
+              Ada.Strings.Fixed.Trim (Natural'Image (Table_Level),
+                                      Ada.Strings.Both) & """";
+         end if;
+         declare
+            Stated : constant String :=
+              Ada.Strings.Fixed.Trim
+                (First (First'First + Mark'Length .. First'Last),
+                 Ada.Strings.Both);
+         begin
+            if Stated /= Ada.Strings.Fixed.Trim
+                           (Natural'Image (Table_Level), Ada.Strings.Both)
+            then
+               Ada.Text_IO.Close (File);
+               raise Malformed with
+                 File_Name & " is a code page table of level """ & Stated &
+                 """, and this build reads level" &
+                 Natural'Image (Table_Level) & " only";
+            end if;
+         end;
+      end;
+
       while not Ada.Text_IO.End_Of_File (File) loop
          declare
             Line  : constant String := Ada.Text_IO.Get_Line (File);

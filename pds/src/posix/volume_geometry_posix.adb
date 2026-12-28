@@ -152,19 +152,11 @@ package body Volume_Geometry is
       begin
          Interfaces.C.Strings.Free (Path_For_Device);
 
-         if Device_Sector <= 0 then
-            Diagnostics.Fail
-              (Unknown'Identity,
-               "the device holding " & Absolute_Path & " would not say how" &
-               " large its sectors are. The file system allocates in blocks" &
-               " of" & Natural'Image (Cluster_Octets) & " octets, but what" &
-               " the device itself reads and writes is what this reports," &
-               " and a file system with no device behind it -- a tmpfs, a" &
-               " procfs, an overlay -- has no such figure to give");
-         end if;
-
-         return (Sector_Octets  => Device_Sector,
-                 Cluster_Octets => Cluster_Octets);
+         --  A file system with no device behind it -- a tmpfs, a procfs, an
+         --  overlay -- leaves the sector 0. The cluster is what a library is
+         --  counted in, so space is still modelled there.
+         return (Cluster_Octets => Cluster_Octets,
+                 Sector_Octets  => Natural'Max (Device_Sector, 0));
       end;
    end Of_Path;
 

@@ -1,3 +1,4 @@
+zosclones-codepage-table 1
 # Code page 8859-1 -- from iso-8859_1-1998.ucm
 # One line per octet: octet in hex, then the Unicode code point in
 # hex, or "undefined". An undefined octet is never altered: it is

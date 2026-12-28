@@ -185,7 +185,7 @@ procedure Pdsutil is
                 "  pdsutil --set  <library> <member> <field>=<value> ...");
       Put_Line (Standard_Error,
                 "  pdsutil --set-library <library> lrecl=<n> maxgens=<n>" &
-                " allocated=<sectors> dirblocks=<n>" &
+                " allocated=<clusters> dirblocks=<n>" &
                 " reuse=compress|atonce");
       Put_Line (Standard_Error,
                 "  pdsutil --space <library>");
@@ -799,30 +799,50 @@ begin
             L : constant Libraries.PDS.Handle := Libraries.PDS.Open (Path);
             function Count (N : Natural) return String is
               (Ada.Strings.Fixed.Trim (Natural'Image (N), Ada.Strings.Both));
+
+            --  The device's own sector, or that there is none to ask.
+            function Device (L : Libraries.PDS.Handle) return String is
+              (if Libraries.PDS.Sector_Octets (L) = 0
+               then "none: no device behind this file system"
+               else Count (Libraries.PDS.Sector_Octets (L)) & " octets");
          begin
+            --  The device's sector is information: it is reported where the
+            --  device answered and as "none" where there is no device, and
+            --  nothing is counted in it. The counts are clusters, the file
+            --  system's allocation unit, which is the only unit every volume
+            --  has (Shmuel, 28 December 2026: "Count in clusters").
             if Libraries.PDS.Cluster_Octets (L) = 0 then
-               Put_Line ("space           not modelled: the volume did not" &
-                         " report its sector and cluster size");
-            elsif Libraries.PDS.Allocated_Sectors (L) = 0 then
+               Put_Line ("space           not modelled: the file system did" &
+                         " not say how it allocates");
+            elsif Libraries.PDS.Allocation_Stale (L) then
+               Put_Line ("space           not modelled: this library's" &
+                         " allocation of " &
+                         Count (Libraries.PDS.Allocated_Clusters (L)) &
+                         " is stated in sectors, by an entry file of level" &
+                         " 1, and a library is counted in clusters from" &
+                         " level 2. Restate it with --set-library" &
+                         " allocated=<clusters>");
+               Put_Line ("device-sector   " & Device (L));
+               Put_Line ("cluster-octets  " &
+                         Count (Libraries.PDS.Cluster_Octets (L)));
+            elsif Libraries.PDS.Allocated_Clusters (L) = 0 then
                Put_Line ("space           not modelled: the library states" &
                          " no allocation");
-               Put_Line ("sector-octets   " &
-                         Count (Libraries.PDS.Sector_Octets (L)));
+               Put_Line ("device-sector   " & Device (L));
                Put_Line ("cluster-octets  " &
                          Count (Libraries.PDS.Cluster_Octets (L)));
             else
-               Put_Line ("sector-octets   " &
-                         Count (Libraries.PDS.Sector_Octets (L)));
+               Put_Line ("device-sector   " & Device (L));
                Put_Line ("cluster-octets  " &
                          Count (Libraries.PDS.Cluster_Octets (L)));
                Put_Line ("allocated       " &
-                         Count (Libraries.PDS.Allocated_Sectors (L)));
+                         Count (Libraries.PDS.Allocated_Clusters (L)));
                Put_Line ("used            " &
-                         Count (Libraries.PDS.Used_Sectors (L)));
+                         Count (Libraries.PDS.Used_Clusters (L)));
                Put_Line ("wasted          " &
-                         Count (Libraries.PDS.Wasted_Sectors (L)));
+                         Count (Libraries.PDS.Wasted_Clusters (L)));
                Put_Line ("free            " &
-                         Count (Libraries.PDS.Free_Sectors (L)));
+                         Count (Libraries.PDS.Free_Clusters (L)));
                Put_Line ("reuse           " &
                          (case Libraries.PDS.Reuse (L) is
                              when Libraries.PDS.Emulate_Compress =>
@@ -925,7 +945,7 @@ begin
                                Natural'Image (Libraries.PDS.Cluster_Octets (L)) &
                                " to the cluster";
                      elsif Field = "allocated" then
-                        Libraries.PDS.Set_Allocated_Sectors
+                        Libraries.PDS.Set_Allocated_Clusters
                           (L, Natural'Value (Value));
                      elsif Field = "dirblocks" then
                         Libraries.PDS.Set_Directory_Blocks

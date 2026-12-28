@@ -82,7 +82,7 @@ package body Sources.Streamed is
       --  absent attribute and a file system that holds none answer alike.
       declare
          Page : constant String :=
-           File_Attributes.Read (Path, File_Attributes.Code_Page_Attribute);
+           File_Attributes.Read_Code_Page (Path);
       begin
          if Page'Length > 0 and then Page'Length <= S.Attr.Page'Length then
             S.Attr.Page (1 .. Page'Length) := Page;
