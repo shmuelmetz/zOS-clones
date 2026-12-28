@@ -45,7 +45,8 @@ current and modified line counts, and the userid.
 | ar | one file, members with a short header | **None** | as 7z, and the names are short |
 
 Two notes on the table. A **directory** is two cases, not one: this project's
-own directory form keeps every statistic in the entry file PDSDIR among the
+own kind, a directory whose files are the members, keeps every statistic in
+the entry file PDSDIR among the
 members, and a directory written by anything else carries none -- which is why
 `Libraries.PDS` answers By_Extension rather than Native. And **tar and zip**
 are each one case in the code today, None, because nothing yet reads or writes
@@ -95,36 +96,40 @@ writer never invents a value to fill a keyword.
 
 ### 4.1 This project's own library format
 
-The directory entry's user data field ([FORMAT.md](FORMAT.md) section 3) holds
-the statistics in a fixed layout, octets most significant first, because the
-format travels between machines:
+**The layout is not restated here.** The directory entry's fields are
+specified once, in [FORMAT.md](FORMAT.md) section 3, as tagged fields -- a
+two-octet tag, a two-octet length, the value -- and the statistics are the
+tags X'20' to X'2F' in that table. This section would otherwise be a second
+specification of the same octets, which is how two documents come to disagree.
 
-| Octets | Field |
+What belongs here is the mapping from the program's statistics to those tags:
+
+| `Members.Statistics` | Tag |
 |---|---|
-| 1 | level of this layout, 1 |
-| 1 | flags: which of the fields below were recorded |
-| 2 | version number |
-| 2 | modification number |
-| 4 | created date: year 2, month 1, day 1 |
-| 7 | changed date and time: year 2, month 1, day 1, hour, minute, second |
-| 4 | initial line count |
-| 4 | current line count |
-| 4 | modified line count |
-| 8 | userid, left justified, blank filled |
+| version | X'20' |
+| modification | X'21' |
+| created | X'22' |
+| changed, date and time together | X'23' |
+| current line count | X'24' |
+| initial line count | X'25' |
+| modified line count | X'26' |
+| userid | X'27' |
+| -- | X'2F', user data that came with the member and is not ISPF's, kept as found |
 
-Four octets to a line count, not two. **The original's halfword is not
-preserved anywhere except in the mainframe formats** (Shmuel, 28 December
-2026: "no need to preserve the tiny user HW coun of real PDS, except for
-mainframe formats, e.g., iebcopy, xmit"). The halfword was the original's
-limit, not a property of a line count, and a count that cannot be stored is a
-count that will be wrong; so this format, the entry file PDSDIR and the
-keyword vocabulary of section 3 all hold a count as wide as the program's own
-`Members.Count`, and only IEBCOPY and XMIT -- whose business is to be read by
-the original -- keep the narrow field, because there the layout is not ours to
-widen.
+Two properties of that layout matter to the statistics and are therefore
+repeated, not invented:
 
-The flags octet is what keeps "not recorded" distinct from zero, which
-`Members.Statistics` already distinguishes in the program. **[proposed]**
+- **A line count is four octets, not a halfword.** The original's halfword was
+  the original's limit, not a property of a line count, and nothing of ours
+  narrows to it (Shmuel, 28 December 2026: "no need to preserve the tiny user
+  HW coun of real PDS, except for mainframe formats, e.g., iebcopy, xmit").
+  This format, the entry file PDSDIR and the keyword vocabulary of section 3
+  all hold a count as wide as `Members.Count`; only IEBCOPY and XMIT keep the
+  narrow field, because there the layout is not ours to widen and being read
+  by the original is the whole point.
+- **An absent tag means "not recorded"**, never zero, so nothing extra is
+  needed to tell the two apart, and a statistic nobody recorded cannot be
+  written.
 
 ### 4.2 IEBCOPY unload, and XMIT
 

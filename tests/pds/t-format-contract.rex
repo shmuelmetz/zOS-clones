@@ -7,7 +7,8 @@
    So a format answers three things before anything is written into it
    (libraries.ads): whether it keeps ISPF statistics at all, field by field
    how faithfully, and where in the format each statistic goes. This holds
-   the two formats that exist to those answers -- the directory form, which
+   the two formats that exist to those answers -- a directory whose files are
+   the members, which
    keeps every statistic in its entry file, and tar, which keeps none --
    and holds the utility to printing a mapping exactly when there is one.
 
@@ -38,12 +39,13 @@ call SysMkDir work || sep || 'lib'
 call writeFile work || sep || 'lib' || sep || 'ALPHA', 'alpha'
 call writeFile work || sep || 'lib' || sep || 'BETA', 'beta'
 
-/* The directory form. Its statistics live in the entry file among the
+/* A directory whose files are the members. Its statistics live in the entry
+   file among the
    members, which is a place of this project's making: anything else
    reading that directory finds none, so the support is by extension and
    not native to the file system. */
 out = run(exe, '--format' quoted(work || sep || 'lib'))
-call check 'the directory form is a pds', field(out, 'kind'), 'pds'
+call check 'a directory of members is a pds', field(out, 'kind'), 'pds'
 call check 'it keeps statistics by an extension of its own', ,
     field(out, 'statistics'), 'by_extension'
 call check 'and says where they go', ,

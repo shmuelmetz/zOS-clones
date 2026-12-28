@@ -9,7 +9,7 @@ own, with its body, its test and its inventory entry, per framework.md section
 8.
 
 What is already built, and therefore not here: `Libraries` (the abstract
-class, `../libraries.ads`), `Libraries.PDS` (the directory form), `Libraries.
+class, `../libraries.ads`), `Libraries.PDS` (a directory whose files are the members), `Libraries.
 Filed` (the abstract class for a format held in one file) and `Libraries.Tar`.
 
 | Draft | Format | Statistics |

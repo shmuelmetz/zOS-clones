@@ -1158,6 +1158,15 @@ exists for.
   identifiers and comments, and in what a program prints. "Byte" stays only
   where it names something somebody else named: a vendor's field, a manual's
   wording being cited, an Ada or operating-system identifier.
+- **Nothing begins in medias res** (Shmuel, 28 December 2026: "This is not an
+  epic; ensure that no documentation begins in medea res"). A file, a section
+  or a package specification opens by saying what the thing is and who uses it,
+  in its own terms, before any quotation, ruling or argument. A title followed
+  by a quotation tells a reader who arrives at that file nothing: the quotation
+  is evidence for a decision, and it goes under a heading of its own, after the
+  thing it decided has been named. The same holds for a comment: a reference to
+  "the text" or "the entry" names which text and which entry the first time it
+  is used.
 - **Our own words, always.** No vendor text, panels, messages or help text in
   the specification or the documentation, and nothing of SSI's in the Wylbur
   manual. Command and service names are kept for compatibility; what is said

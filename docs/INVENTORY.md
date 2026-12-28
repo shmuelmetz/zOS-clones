@@ -171,7 +171,8 @@ that have room for a vendor's own data (tar's pax header, a zip entry
 comment), the user data layout for this project's own library format, and the
 original's own layout, read as it stands, for an IEBCOPY unload.
 
-Met today by the directory form, which keeps every statistic in its entry file,
+Met today by a directory whose files are the members, which keeps every
+statistic in its entry file,
 and by tar, which keeps none and says so. The other formats are drafted and not
 built (`pds/src/draft/`): the byte-stream library, IEBCOPY, XMIT, AWS tape,
 zip, 7z, TERSE, and the compressed wrappers. Two of those carry a library
