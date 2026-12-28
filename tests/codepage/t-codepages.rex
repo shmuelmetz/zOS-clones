@@ -1,0 +1,106 @@
+/* t-codepages.rex -- the code page service, through its first caller.
+   Written with LLM assistance from Claude (Opus 5), 27 December 2026.
+
+   Needs build/codepage/cpconv (make codepage). A test that needs a build
+   says so and is skipped with a message, never silently. */
+
+repo = '..\..\'
+exe = repo'build\codepage\cpconv.exe'
+if \ .File~new(exe)~exists then do
+    exe = repo'build\codepage\cpconv'
+    if \ .File~new(exe)~exists then do
+        say 'skip: build\codepage\cpconv is not built; run make codepage'
+        return 0
+    end
+end
+tables = repo'codepage\tables'
+
+/* Latin-1 and Latin-9 differ in exactly eight positions, the euro among
+   them (framework.md section 2). */
+one = show(exe, '8859-1', tables); nine = show(exe, '8859-15', tables)
+differ = 0
+euro = 0
+do b over one~allIndexes
+    if one[b] \== nine[b] then do
+        differ = differ + 1
+        if nine[b] == '20AC' then euro = 1
+    end
+end
+call check 'Latin-1 and Latin-9 differ in eight positions', differ, 8
+call check 'the euro is one of them', euro, 1
+call check 'the euro sits at A4 in Latin-9', nine['A4'], '20AC'
+call check 'A4 is the currency sign in Latin-1', one['A4'], '00A4'
+
+/* A page with undefined bytes reports them as undefined, not as a
+   substitute character. */
+hebrew = show(exe, '8859-8', tables)
+undef = 0
+do b over hebrew~allIndexes
+    if hebrew[b] == 'undefined' then undef = undef + 1
+end
+call check 'ISO 8859-8 leaves 36 bytes undefined', undef, 36
+
+/* Round trip: every byte of a file through EBCDIC 037 to Latin-1 and back
+   must come out byte for byte (section 2: an unchanged file is written back
+   unchanged). */
+src = 'rt-src.bin'; mid = 'rt-mid.bin'; back = 'rt-back.bin'
+s = .Stream~new(src)
+s~open('write replace')
+do b = 0 to 255
+    s~charout(d2c(b))
+end
+s~close
+call runTool exe '--convert 037 8859-1' tables src mid
+call runTool exe '--convert 8859-1 037' tables mid back
+call check 'a 256-byte file round trips through 037 and Latin-1 unchanged',,
+    bytesOf(src), bytesOf(back)
+
+/* A table that is not there is an error naming the page, never a silent
+   default (section 2: never guess silently). */
+out = .array~new
+address system exe '--show 9999' tables with output using (out) error using (out)
+rc_show = rc
+said = ''
+do line over out
+    said = said line
+end
+call check 'a missing table fails', rc_show \= 0, 1
+call check 'and names the page', pos('9999', said) > 0, 1
+
+call SysFileDelete src; call SysFileDelete mid; call SysFileDelete back
+return 0
+
+show: procedure
+    use strict arg exe, page, tables
+    o = .array~new
+    address system exe '--show' page tables with output using (o) error using (o)
+    if rc \= 0 then say 'FAIL --show' page 'failed with rc' rc
+    d = .directory~new
+    do line over o
+        parse var line b cp
+        if b \== '' then d[b] = cp
+    end
+    return d
+
+runTool: procedure
+    parse arg cmd
+    o = .array~new
+    address system cmd with output using (o) error using (o)
+    if rc \= 0 then do
+        say 'FAIL the tool failed:' cmd
+        do line over o
+            say '     ' line
+        end
+    end
+    return rc
+
+bytesOf: procedure
+    use strict arg name
+    s = .Stream~new(name)
+    s~open('read')
+    data = s~charin(1, s~chars)
+    s~close
+    return c2x(data)
+
+::requires '..\testlib.cls'
+::requires 'rexxutil' library

@@ -30,11 +30,18 @@ GPR_BIN  ?= $(firstword $(wildcard $(LOCALAPPDATA)/alire/cache/toolchains/gprbui
                                    $(HOME)/.alire/cache/toolchains/gprbuild_*/bin))
 GPRBUILD ?= $(if $(shell command -v gprbuild 2>/dev/null),gprbuild,$(GPR_BIN)/gprbuild)
 
-PROJECTS = framework dcf ispf wylbur
+PROJECTS = framework codepage dcf ispf wylbur
 
-.PHONY: test tools clean $(addprefix test-,$(PROJECTS))
+.PHONY: all test tools clean codepage $(addprefix test-,$(PROJECTS))
 
-test:
+all: codepage
+
+# The shared code page service and its first caller (framework.md section 2
+# and 4.1). Needs GNAT; the test suite reports it as skipped without it.
+codepage:
+	$(GPRBUILD) -P codepage/cpconv.gpr
+
+test: 
 	$(REXX) tests/run-tests.rex
 
 $(addprefix test-,$(PROJECTS)): test-%:

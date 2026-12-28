@@ -1,0 +1,16 @@
+--  cpconv.gpr -- the code page service and its first caller.
+project Cpconv is
+   for Source_Dirs use ("src");
+   for Main use ("cpconv.adb");
+   for Object_Dir use "../build/codepage/obj";
+   for Exec_Dir use "../build/codepage";
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        ("-g", "-O2", "-gnat2022", "-gnatwa", "-gnatVa", "-gnata");
+   end Compiler;
+
+   package Builder is
+      for Default_Switches ("Ada") use ("-j0");
+   end Builder;
+end Cpconv;

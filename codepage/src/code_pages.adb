@@ -1,0 +1,142 @@
+--  code_pages.adb -- see code_pages.ads for the rules this body keeps.
+--  Written with LLM assistance from Claude (Opus 5), 27 December 2026.
+
+with Ada.Text_IO;
+with Ada.Strings.Fixed;
+with Ada.Directories;
+with Ada.Characters.Handling;
+
+package body Code_Pages is
+
+   function Hex_Value (S : String; Where : String) return Code_Point is
+      Result : Code_Point := 0;
+   begin
+      if S'Length = 0 then
+         raise Malformed with Where & ": a hexadecimal number was expected";
+      end if;
+      for C of S loop
+         declare
+            Upper : constant Character := Ada.Characters.Handling.To_Upper (C);
+            Digit : Code_Point;
+         begin
+            case Upper is
+               when '0' .. '9' => Digit := Character'Pos (Upper) - Character'Pos ('0');
+               when 'A' .. 'F' => Digit := 10 + Character'Pos (Upper) - Character'Pos ('A');
+               when others =>
+                  raise Malformed with
+                    Where & ": """ & S & """ is not a hexadecimal number";
+            end case;
+            Result := Result * 16 + Digit;
+         end;
+      end loop;
+      return Result;
+   end Hex_Value;
+
+   function Load (Name : String; Table_Directory : String) return Page_Access is
+      File_Name : constant String :=
+        Ada.Directories.Compose (Table_Directory, Name, "tbl");
+      File      : Ada.Text_IO.File_Type;
+      Result    : constant Page_Access :=
+        new Page'(Name_Length => Name'Length,
+                  Page_Name   => Name,
+                  Forward     => [others => No_Code_Point],
+                  Reverse_Map => [others => (0, False)]);
+      Seen      : array (Byte) of Boolean := [others => False];
+      Line_No   : Natural := 0;
+   begin
+      if not Ada.Directories.Exists (File_Name) then
+         raise Not_Found with
+           "no table for code page " & Name & ": " & File_Name & " does not exist";
+      end if;
+
+      Ada.Text_IO.Open (File, Ada.Text_IO.In_File, File_Name);
+      while not Ada.Text_IO.End_Of_File (File) loop
+         declare
+            Line  : constant String := Ada.Text_IO.Get_Line (File);
+            Where : constant String :=
+              File_Name & " line" & Natural'Image (Line_No + 1);
+            Trimmed : constant String :=
+              Ada.Strings.Fixed.Trim (Line, Ada.Strings.Both);
+            Space : Natural;
+         begin
+            Line_No := Line_No + 1;
+            if Trimmed'Length = 0 or else Trimmed (Trimmed'First) = '#' then
+               goto Continue;
+            end if;
+            Space := Ada.Strings.Fixed.Index (Trimmed, " ");
+            if Space = 0 then
+               raise Malformed with
+                 Where & ": expected a byte and a code point, found """
+                 & Trimmed & """";
+            end if;
+            declare
+               B_Text : constant String :=
+                 Trimmed (Trimmed'First .. Space - 1);
+               C_Text : constant String :=
+                 Ada.Strings.Fixed.Trim (Trimmed (Space + 1 .. Trimmed'Last),
+                                         Ada.Strings.Both);
+               B_Val  : constant Code_Point := Hex_Value (B_Text, Where);
+               B      : Byte;
+            begin
+               if B_Val > 16#FF# then
+                  raise Malformed with
+                    Where & ": " & B_Text & " is not a byte";
+               end if;
+               B := Byte (B_Val);
+               if Seen (B) then
+                  raise Malformed with
+                    Where & ": byte " & B_Text & " appears twice";
+               end if;
+               Seen (B) := True;
+               if C_Text = "undefined" then
+                  Result.Forward (B) := No_Code_Point;
+               else
+                  declare
+                     C : constant Code_Point := Hex_Value (C_Text, Where);
+                  begin
+                     Result.Forward (B) := C;
+                     if C <= 16#FFFF# and then not Result.Reverse_Map (C).Present
+                     then
+                        Result.Reverse_Map (C) := (B, True);
+                     end if;
+                  end;
+               end if;
+            end;
+            <<Continue>>
+         end;
+      end loop;
+      Ada.Text_IO.Close (File);
+
+      for B in Byte'Range loop
+         if not Seen (B) then
+            raise Malformed with
+              File_Name & ": the table has no line for byte "
+              & Byte'Image (B);
+         end if;
+      end loop;
+
+      return Result;
+   end Load;
+
+   function Name (Of_Page : Page) return String is (Of_Page.Page_Name);
+
+   function To_Code_Point (Of_Page : Page; B : Byte) return Code_Point is
+     (Of_Page.Forward (B));
+
+   function Is_Undefined (Of_Page : Page; B : Byte) return Boolean is
+     (Of_Page.Forward (B) = No_Code_Point);
+
+   function Is_Represented (Of_Page : Page; C : Code_Point) return Boolean is
+     (C <= 16#FFFF# and then Of_Page.Reverse_Map (C).Present);
+
+   function To_Byte (Of_Page : Page; C : Code_Point) return Byte is
+   begin
+      if not Is_Represented (Of_Page, C) then
+         raise Not_Represented with
+           "code point U+" & Code_Point'Image (C)
+           & " has no byte in code page " & Of_Page.Page_Name;
+      end if;
+      return Of_Page.Reverse_Map (C).B;
+   end To_Byte;
+
+end Code_Pages;
