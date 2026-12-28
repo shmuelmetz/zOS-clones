@@ -790,16 +790,18 @@ package body Libraries.PDS is
    --  and the count is given in sectors, the unit of transfer, which is what
    --  the allocation is stated in. An empty member occupies nothing.
    function Sectors_For (L : Handle; Octets : Natural) return Natural is
-      Clusters : Natural;
    begin
       if L.Cluster_Size = 0 or else L.Sector_Size = 0 then
          return 0;
       end if;
-      if Octets = 0 then
-         return 0;
-      end if;
-      Clusters := (Octets + L.Cluster_Size - 1) / L.Cluster_Size;
-      return Clusters * (L.Cluster_Size / L.Sector_Size);
+      --  The rounding itself belongs to the geometry, which is where the
+      --  rule lives that a file occupies whole clusters; two copies of that
+      --  arithmetic is two answers waiting to differ.
+      return Volume_Geometry.Octets_Occupied
+               ((Sector_Octets  => L.Sector_Size,
+                 Cluster_Octets => L.Cluster_Size),
+                Octets)
+             / L.Sector_Size;
    end Sectors_For;
 
    --  Derived, from the sizes of the members that are there.

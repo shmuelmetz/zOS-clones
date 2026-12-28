@@ -42,13 +42,21 @@ package Diagnostics is
    --  the last Clear. A handler prints this in place of Exception_Message.
    function Full_Text return String;
 
-   --  Forget it, so a later handler cannot print a stale diagnostic. A
-   --  program that handles one diagnostic and goes on calls this.
+   --  Forget it, so a later handler cannot print a stale diagnostic. Text_Of
+   --  calls this once it has given the text away, so a program that handles
+   --  one diagnostic and goes on needs no call of its own; a program that
+   --  reads Full_Text directly calls it when done.
    procedure Clear;
 
    --  The text to print for an occurrence: the whole text where it is the
    --  one that was raised, and the exception's own message otherwise -- so a
    --  handler needs no test of its own.
+   --
+   --  Whose text it is, is decided by comparing the occurrence's message with
+   --  the message Fail put there, in full and not as a prefix. A prefix test
+   --  would hand a stale diagnostic to an exception raised elsewhere whose
+   --  message happened to begin the same way, and a handler printing somebody
+   --  else's message is exactly the fault this package exists to prevent.
    function Text_Of
      (X : Ada.Exceptions.Exception_Occurrence) return String;
 

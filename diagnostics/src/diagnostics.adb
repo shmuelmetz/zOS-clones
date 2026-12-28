@@ -17,37 +17,42 @@ package body Diagnostics is
 
    Current : Unbounded_String := Null_Unbounded_String;
 
+   --  What went into the exception message, kept so that Text_Of can tell
+   --  this occurrence from any other by comparing the whole of it.
+   Raised_As : Unbounded_String := Null_Unbounded_String;
+
    procedure Fail (Id : Ada.Exceptions.Exception_Id; Text : String) is
+      Message : constant String :=
+        (if Text'Length <= Message_Limit then Text
+         else Text (Text'First .. Text'First + Message_Limit - 1));
    begin
-      Current := To_Unbounded_String (Text);
-      Ada.Exceptions.Raise_Exception
-        (Id,
-         (if Text'Length <= Message_Limit then Text
-          else Text (Text'First .. Text'First + Message_Limit - 1)));
+      Current   := To_Unbounded_String (Text);
+      Raised_As := To_Unbounded_String (Message);
+      Ada.Exceptions.Raise_Exception (Id, Message);
    end Fail;
 
    function Full_Text return String is (To_String (Current));
 
    procedure Clear is
    begin
-      Current := Null_Unbounded_String;
+      Current   := Null_Unbounded_String;
+      Raised_As := Null_Unbounded_String;
    end Clear;
 
    function Text_Of
      (X : Ada.Exceptions.Exception_Occurrence) return String
    is
       Message : constant String := Ada.Exceptions.Exception_Message (X);
-      Whole   : constant String := To_String (Current);
    begin
-      --  The kept text belongs to this occurrence when the message is its
-      --  beginning: that is what Fail guarantees, and it is enough to tell
-      --  our own diagnostics from a Constraint_Error raised elsewhere.
-      if Whole'Length >= Message'Length
-        and then Message'Length > 0
-        and then Whole (Whole'First .. Whole'First + Message'Length - 1) =
-                 Message
-      then
-         return Whole;
+      if Message'Length > 0 and then Message = To_String (Raised_As) then
+         declare
+            Whole : constant String := To_String (Current);
+         begin
+            --  Given away: a later handler that asks again is asking about
+            --  some other occurrence, and must not be told this one's text.
+            Clear;
+            return Whole;
+         end;
       end if;
       return Message;
    end Text_Of;
