@@ -245,7 +245,10 @@ they share. No common workspace abstraction is adopted before that comparison.
 
 Two requirements, both from Shmuel, 27 December 2026.
 
-1. **Generalize "submit".** The known targets are a job submitted to Hercules
+1. **Generalize "submit".** Not on the critical path (Shmuel, 27 December
+   2026): no project waits on this, and the command half of this section is
+   what a working environment needs first.
+   The known targets are a job submitted to Hercules
    running in another process, and a Linux process running bash. The interface
    is designed for those two and kept open, not for a list of targets nobody
    has yet needed. What it must settle: how the target is named, how work is

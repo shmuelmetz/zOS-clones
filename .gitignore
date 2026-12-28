@@ -1,0 +1,8 @@
+# Build output is never committed (framework.md section 8, rule 3).
+build/
+*.o
+*.ali
+*.exe
+*.dll
+*.so
+*.dylib

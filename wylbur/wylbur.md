@@ -129,7 +129,9 @@ meaning is the default. One setting switches all of them to NIH's.
 **Decide:**
 
 - Job submission and output retrieval are part of SuperWylbur, so "at least
-  SuperWylbur" includes them. On a PC with no JES, what do they act on: local
+  SuperWylbur" includes them. **This question is not on the critical path**
+  (Shmuel, 27 December 2026): the editor, the command language and the
+  procedures are written without it, and nothing in them waits on the answer. On a PC with no JES, what do they act on: local
   background work, z/OS, or both?
   Whatever the answer, the submission itself is the shared execution service
   of framework.md section 4.3, which generalizes SUBMIT to a job sent to

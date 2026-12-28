@@ -25,8 +25,17 @@ with Unicode support.
    map to PC files, and where RECFM, LRECL and the code page are kept.
 2. **Platforms.** Decided: Linux, macOS, Windows, BSD, in that order; ArcaOS only
    once it has ooRexx 5.3 or an equivalent.
-3. **Display.** Drawn by the program itself, or a real 3270 data stream?
-   The dialog manager settles this, not EDIT: see the dependency below.
+3. **Display. Decided: drawn by the program itself** (Shmuel, 27 December
+   2026, asking where the 3270 data stream came from). It came from no
+   source: `git log -S` finds it only in the first draft of these
+   specifications, 20 December 2026, written by Claude, and no statement of
+   his asks for it. A real data stream would oblige the project to carry a
+   telnet-3270 server and leave its users dependent on an emulator to run a
+   program already on their own machine, so the option falls away and the
+   program draws its own screens. The 3270 remains as a specification of
+   behavior, not as a protocol: the geometries of section 4, and Enter and
+   newline as separate keys, are what we reproduce. The dialog manager owns
+   the drawing: see the dependency below.
 4. **The dialog manager comes first.** "ISPF/PDF EDIT is dependent on the
    dialog manager" (Shmuel, 27 December 2026). EDIT is a dialog: it uses
    panels, the variable pool, messages and the service calls, and its macros
@@ -459,6 +468,14 @@ ooRexx is interpreted, so it needs no compile panel. An optional one could run
 **Added: a job facility.** Background work needs a queue, status display, output
 viewer, cancel and purge. The original had the panels but nothing behind them.
 
+**Not on the critical path** (Shmuel, 27 December 2026): job submission. The
+command option is the live service -- option 6 and the TSO and TSOCMD commands,
+running the host environment's own commands with their output captured -- and it
+is what a working environment needs first. Submission, the queue and the output
+viewer follow when they follow; nothing in the editor, the dialog manager or the
+utilities waits on them. A spool display of the SDSF kind is out of scope
+altogether: see section 10.
+
 ## 8. Languages and macros
 
 **Decided:** develop with the ooRexx 5.3 beta, and support Regina and NetRexx as
@@ -498,6 +515,11 @@ SCLM's goals count, but its design doesn't.
 - Nothing to act on when the files are on a PC: z/OS file system mounts, ACLs,
   auditing and UID 0 switching, and the VTOC display
 - IBM products (option 9), which is a menu of separate products
+- **SDSF** (Shmuel, 27 December 2026). The spool: held and running jobs, the
+  display of another user's output, the operator commands and the device and
+  printer panels. The job facility of section 7 keeps a status display and an
+  output viewer for the work this program itself started, which is a smaller
+  thing and is not a reimplementation of SDSF.
 
 Back in scope, at low priority: the graphics services (GRINIT, GRTERM, GRERROR),
 with something in place of GDDM; the PRINTG commands; and configurable panels for
@@ -506,10 +528,15 @@ older compilers.
 ## 11. Phases
 
 1. Data model, screens, variables, messages and panels
-2. EDIT and VIEW with Rexx macros; data set and member lists
+2. EDIT and VIEW with Rexx macros; data set and member lists; the command
+   option (option 6 and the TSO and TSOCMD commands) with captured output
 3. Tables, skeletons, the other services and Dialog Test
-4. Option 6, jobs, and the foreground and background panels
+4. The foreground and background panels
 5. SuperC, Search-For, BROWSE for very large files, DTL and the workplace
+6. Job submission, the queue and the output viewer
+
+The command option moved up and job submission moved down by his ruling of
+27 December 2026: see section 7.
 
 Before starting, look at SPFLite, SPF/SE, uni-SPF and ISPF for MVS 3.8 as prior
 art. Their current state has not been checked.
