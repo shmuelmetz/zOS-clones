@@ -17,12 +17,14 @@ with Ada.Exceptions;
 with Ada.Strings.Fixed;
 with Ada.Calendar.Formatting;
 with Libraries;
+with Members;
+with Sources;
 
 procedure Pdsutil is
 
    use Ada.Text_IO;
-   use type Libraries.Count;
-   use type Libraries.Code_Page_Origin;
+   use type Members.Count;
+   use type Members.Code_Page_Origin;
 
    Absent : constant String := ".";
 
@@ -36,13 +38,13 @@ procedure Pdsutil is
       Ada.Command_Line.Set_Exit_Status (2);
    end Usage;
 
-   function Image (C : Libraries.Count) return String is
-     (if C = Libraries.Unknown_Count then "unknown"
+   function Image (C : Members.Count) return String is
+     (if C = Members.Unknown_Count then "unknown"
       else Ada.Strings.Fixed.Trim
-             (Libraries.Count'Image (C), Ada.Strings.Both));
+             (Members.Count'Image (C), Ada.Strings.Both));
 
    procedure Show (L : Libraries.Library; Name : String) is
-      A : constant Libraries.Member_Attributes := Libraries.Attributes (L, Name);
+      A : constant Members.Member_Attributes := Libraries.Attributes (L, Name);
    begin
       --  The spelling the library holds, not the one typed on the command
       --  line: a caseless match must not hide which case is recorded.
@@ -66,10 +68,10 @@ procedure Pdsutil is
                  else A.Stats.Userid (1 .. A.Stats.Userid_Length)));
       Put_Line ("recfm           " &
                 (case A.Format is
-                    when Libraries.Fixed       => "F",
-                    when Libraries.Variable    => "V",
-                    when Libraries.Undefined   => "U",
-                    when Libraries.Unspecified => "unspecified"));
+                    when Members.Fixed       => "F",
+                    when Members.Variable    => "V",
+                    when Members.Undefined   => "U",
+                    when Members.Unspecified => "unspecified"));
       Put_Line ("lrecl           " &
                 (if A.Length = 0 then "unspecified"
                  else Ada.Strings.Fixed.Trim
@@ -79,10 +81,10 @@ procedure Pdsutil is
                  else A.Page (1 .. A.Page_Length)));
       Put_Line ("codepage-origin " &
                 (case A.Page_Origin is
-                    when Libraries.Unset           => "unset",
-                    when Libraries.Recorded        => "recorded",
-                    when Libraries.From_Attribute  => "attribute",
-                    when Libraries.Default_Applied => "default"));
+                    when Members.Unset           => "unset",
+                    when Members.Recorded        => "recorded",
+                    when Members.From_Attribute  => "attribute",
+                    when Members.Default_Applied => "default"));
       Put_Line ("codepage-conflict " &
                 (if A.Page_Disagrees then "yes" else "no"));
       Put_Line ("attribute-page  " &
@@ -92,13 +94,13 @@ procedure Pdsutil is
    end Show;
 
    procedure Apply
-     (A : in out Libraries.Member_Attributes; Field, Value : String)
+     (A : in out Members.Member_Attributes; Field, Value : String)
    is
       Clearing : constant Boolean := Value = Absent;
 
-      function As_Count return Libraries.Count is
-        (if Clearing then Libraries.Unknown_Count
-         else Libraries.Count'Value (Value));
+      function As_Count return Members.Count is
+        (if Clearing then Members.Unknown_Count
+         else Members.Count'Value (Value));
    begin
       if Field = "version" then
          A.Stats.Version := As_Count;
@@ -128,10 +130,10 @@ procedure Pdsutil is
             A.Stats.Userid_Length := Value'Length;
          end if;
       elsif Field = "recfm" then
-         A.Format := (if Clearing then Libraries.Unspecified
-                      elsif Value = "F" then Libraries.Fixed
-                      elsif Value = "V" then Libraries.Variable
-                      elsif Value = "U" then Libraries.Undefined
+         A.Format := (if Clearing then Members.Unspecified
+                      elsif Value = "F" then Members.Fixed
+                      elsif Value = "V" then Members.Variable
+                      elsif Value = "U" then Members.Undefined
                       else raise Constraint_Error
                              with "recfm must be F, V or U, not " & Value);
       elsif Field = "lrecl" then
@@ -139,18 +141,18 @@ procedure Pdsutil is
       elsif Field = "codepage" then
          if Clearing then
             A.Page_Length := 0;
-            A.Page_Origin := Libraries.Unset;
+            A.Page_Origin := Members.Unset;
          else
             A.Page (1 .. Value'Length) := Value;
             A.Page_Length := Value'Length;
-            if A.Page_Origin = Libraries.Unset then
-               A.Page_Origin := Libraries.Recorded;
+            if A.Page_Origin = Members.Unset then
+               A.Page_Origin := Members.Recorded;
             end if;
          end if;
       elsif Field = "codepage-origin" then
-         A.Page_Origin := (if Value = "default" then Libraries.Default_Applied
-                           elsif Value = "recorded" then Libraries.Recorded
-                           elsif Clearing then Libraries.Unset
+         A.Page_Origin := (if Value = "default" then Members.Default_Applied
+                           elsif Value = "recorded" then Members.Recorded
+                           elsif Clearing then Members.Unset
                            else raise Constraint_Error
                                   with "codepage-origin must be recorded, "
                                        & "default or ., not " & Value);
@@ -158,9 +160,9 @@ procedure Pdsutil is
          raise Constraint_Error with "there is no field named " & Field;
       end if;
 
-      A.Has_Stats := A.Stats.Version /= Libraries.Unknown_Count
+      A.Has_Stats := A.Stats.Version /= Members.Unknown_Count
                      or else A.Stats.Has_Changed
-                     or else A.Stats.Current_Lines /= Libraries.Unknown_Count;
+                     or else A.Stats.Current_Lines /= Members.Unknown_Count;
    end Apply;
 
 begin
@@ -180,7 +182,7 @@ begin
             for I in 1 .. Libraries.Member_Count (L) loop
                declare
                   Name : constant String := Libraries.Member_Name (L, I);
-                  A    : constant Libraries.Member_Attributes :=
+                  A    : constant Members.Member_Attributes :=
                     Libraries.Attributes (L, Name);
                begin
                   Put_Line (Name & " " &
@@ -208,7 +210,7 @@ begin
          declare
             L      : Libraries.Library := Libraries.Open (Path);
             Member : constant String := Ada.Command_Line.Argument (3);
-            A      : Libraries.Member_Attributes :=
+            A      : Members.Member_Attributes :=
               Libraries.Attributes (L, Member);
          begin
             for I in 4 .. Ada.Command_Line.Argument_Count loop
@@ -237,7 +239,7 @@ begin
    end;
 
 exception
-   when E : Libraries.Not_Found | Libraries.Malformed
+   when E : Sources.Not_Found | Sources.Malformed
           | Libraries.Not_A_Library =>
       Put_Line (Standard_Error, Ada.Exceptions.Exception_Message (E));
       Ada.Command_Line.Set_Exit_Status (1);

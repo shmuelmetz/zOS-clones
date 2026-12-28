@@ -8,7 +8,9 @@ with Ada.Characters.Handling;
 with Ada.Strings.Fixed;
 with Ada.Exceptions;
 with Ada.Unchecked_Deallocation;
+with Ada.Streams.Stream_IO;
 with File_Attributes;
+with Members; use Members;
 
 package body Libraries is
 
@@ -41,21 +43,21 @@ package body Libraries is
    procedure Reserve (L : in out Library; Needed : Natural) is
       Bigger : Member_Array_Access;
    begin
-      if L.Members /= null and then L.Members'Length >= Needed then
+      if L.Entries /= null and then L.Entries'Length >= Needed then
          return;
       end if;
       Bigger := new Member_Array (1 .. Natural'Max (Needed * 2, 16));
-      if L.Members /= null then
-         Bigger (1 .. L.Used) := L.Members (1 .. L.Used);
-         Free (L.Members);
+      if L.Entries /= null then
+         Bigger (1 .. L.Used) := L.Entries (1 .. L.Used);
+         Free (L.Entries);
       end if;
-      L.Members := Bigger;
+      L.Entries := Bigger;
    end Reserve;
 
    function Find (L : Library; Name : String) return Natural is
    begin
       for I in 1 .. L.Used loop
-         if Same_Name (L.Members (I).Name.all, Name) then
+         if Same_Name (L.Entries (I).Name.all, Name) then
             return I;
          end if;
       end loop;
@@ -74,17 +76,17 @@ package body Libraries is
       if At_Index /= 0 then
          --  Already known: fill in what the other source adds.
          if In_Entry then
-            L.Members (At_Index).Attr := Attr;
-            L.Members (At_Index).In_Entry := True;
+            L.Entries (At_Index).Attr := Attr;
+            L.Entries (At_Index).In_Entry := True;
          end if;
          if On_Disk then
-            L.Members (At_Index).On_Disk := True;
+            L.Entries (At_Index).On_Disk := True;
          end if;
          return;
       end if;
       Reserve (L, L.Used + 1);
       L.Used := L.Used + 1;
-      L.Members (L.Used) :=
+      L.Entries (L.Used) :=
         (Name     => new String'(Name),
          Attr     => Attr,
          In_Entry => In_Entry,
@@ -120,7 +122,7 @@ package body Libraries is
      (Path : String; Line_No : Natural; Text : String) is
    begin
       Ada.Exceptions.Raise_Exception
-        (Malformed'Identity,
+        (Sources.Malformed'Identity,
          Path & " line" & Natural'Image (Line_No) & ": " & Text);
    end Complain;
 
@@ -132,7 +134,7 @@ package body Libraries is
       end if;
       return Count'Value (S);
    exception
-      when Malformed =>
+      when Sources.Malformed =>
          raise;
       when others =>
          Complain (Path, Line_No, """" & S & """ is not a count");
@@ -179,7 +181,7 @@ package body Libraries is
             A.Stats.Has_Changed := True;
          end if;
       exception
-         when Malformed =>
+         when Sources.Malformed =>
             raise;
          when others =>
             Complain (Path, Line_No,
@@ -229,7 +231,7 @@ package body Libraries is
             A.Length := Natural'Value (Len);
          end if;
       exception
-         when Malformed =>
+         when Sources.Malformed =>
             raise;
          when others =>
             Complain (Path, Line_No,
@@ -317,7 +319,7 @@ package body Libraries is
 
       return L : Library (Path'Length) do
          L.Path    := Path;
-         L.Members := null;
+         L.Entries := null;
          L.Used    := 0;
 
          Read_Entry_File (L);
@@ -362,7 +364,7 @@ package body Libraries is
    --  has already been read, so this fills a gap or reports a disagreement;
    --  it never overrides what the entry file says (framework.md 4.1).
    procedure Read_Code_Page_Attribute (L : in out Library; Index : Positive) is
-      M    : Member_Record renames L.Members (Index);
+      M    : Member_Record renames L.Entries (Index);
       Path : constant String :=
         Ada.Directories.Compose (L.Path, M.Name.all);
       Page : constant String :=
@@ -398,42 +400,79 @@ package body Libraries is
    --  Enquiry
    --------------------------------------------------------------------
 
-   function Member_Count (L : Library) return Natural is (L.Used);
+   overriding function Member_Count (L : Library) return Natural is (L.Used);
 
-   function Member_Name (L : Library; Index : Positive) return String is
+   overriding function Kind (L : Library) return String is ("library");
+
+   --  A directory library is the working form: it holds everything the data
+   --  model names, which is why it is the working form.
+   overriding function Cannot_Represent (L : Library) return String is ("");
+
+   overriding function Content (L : Library; Name : String) return String is
+      Path : constant String := Member_Path (L, Name);
+      File : Ada.Streams.Stream_IO.File_Type;
+   begin
+      Ada.Streams.Stream_IO.Open
+        (File, Ada.Streams.Stream_IO.In_File, Path);
+      declare
+         use Ada.Streams;
+         Length : constant Stream_IO.Count := Stream_IO.Size (File);
+         Buffer : Stream_Element_Array (1 .. Stream_Element_Offset (Length));
+         Last   : Stream_Element_Offset;
+         Text   : String (1 .. Natural (Length));
+      begin
+         Stream_IO.Read (File, Buffer, Last);
+         Stream_IO.Close (File);
+         for I in 1 .. Natural (Last) loop
+            Text (I) := Character'Val (Buffer (Stream_Element_Offset (I)));
+         end loop;
+         return Text (1 .. Natural (Last));
+      end;
+   exception
+      when others =>
+         if Ada.Streams.Stream_IO.Is_Open (File) then
+            Ada.Streams.Stream_IO.Close (File);
+         end if;
+         raise;
+   end Content;
+
+   overriding function Member_Name (L : Library; Index : Positive)
+      return String is
    begin
       if Index > L.Used then
          Ada.Exceptions.Raise_Exception
-           (Not_Found'Identity,
+           (Sources.Not_Found'Identity,
             L.Path & ": there is no member number" & Positive'Image (Index) &
             "; the library holds" & Natural'Image (L.Used));
       end if;
-      return L.Members (Index).Name.all;
+      return L.Entries (Index).Name.all;
    end Member_Name;
 
-   function Has_Member (L : Library; Name : String) return Boolean is
-     (Find (L, Name) /= 0);
+   overriding function Has_Member (L : Library; Name : String)
+      return Boolean is (Find (L, Name) /= 0);
 
-   function Attributes (L : Library; Name : String) return Member_Attributes is
+   overriding function Attributes (L : Library; Name : String)
+      return Member_Attributes is
       I : constant Natural := Find (L, Name);
    begin
       if I = 0 then
          Ada.Exceptions.Raise_Exception
-           (Not_Found'Identity,
+           (Sources.Not_Found'Identity,
             L.Path & " has no member named """ & Name & """");
       end if;
-      return L.Members (I).Attr;
+      return L.Entries (I).Attr;
    end Attributes;
 
-   function Canonical_Name (L : Library; Name : String) return String is
+   overriding function Canonical_Name (L : Library; Name : String)
+      return String is
       I : constant Natural := Find (L, Name);
    begin
       if I = 0 then
          Ada.Exceptions.Raise_Exception
-           (Not_Found'Identity,
+           (Sources.Not_Found'Identity,
             L.Path & " has no member named """ & Name & """");
       end if;
-      return L.Members (I).Name.all;
+      return L.Entries (I).Name.all;
    end Canonical_Name;
 
    function Member_Path (L : Library; Name : String) return String is
@@ -441,10 +480,10 @@ package body Libraries is
    begin
       if I = 0 then
          Ada.Exceptions.Raise_Exception
-           (Not_Found'Identity,
+           (Sources.Not_Found'Identity,
             L.Path & " has no member named """ & Name & """");
       end if;
-      return Ada.Directories.Compose (L.Path, L.Members (I).Name.all);
+      return Ada.Directories.Compose (L.Path, L.Entries (I).Name.all);
    end Member_Path;
 
    function Modified (L : Library) return Boolean is (L.Dirty);
@@ -460,11 +499,11 @@ package body Libraries is
    begin
       if I = 0 then
          Ada.Exceptions.Raise_Exception
-           (Not_Found'Identity,
+           (Sources.Not_Found'Identity,
             L.Path & " has no member named """ & Name & """");
       end if;
-      L.Members (I).Attr     := A;
-      L.Members (I).In_Entry := True;
+      L.Entries (I).Attr     := A;
+      L.Entries (I).In_Entry := True;
       L.Dirty                := True;
    end Set_Attributes;
 
@@ -495,7 +534,7 @@ package body Libraries is
         """ is not known, which is not the same as zero.");
       for I in 1 .. L.Used loop
          declare
-            M : Member_Record renames L.Members (I);
+            M : Member_Record renames L.Entries (I);
             A : Member_Attributes renames M.Attr;
          begin
             if M.In_Entry then

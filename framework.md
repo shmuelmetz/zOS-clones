@@ -276,8 +276,14 @@ holds elsewhere: OS/2 and ArcaOS have them on JFS and HPFS but not on FAT or
 FAT32; the BSDs have them on UFS2 and ZFS, FreeBSD in its own namespaces;
 macOS has them on APFS and HFS+; Windows has alternate data streams on NTFS
 and nothing on FAT32 or exFAT. So the package never decides this from the
-platform it was built for: it asks the file system the library is on, at run
-time, and remembers the answer per library.
+platform it was built for -- and it does not ask the file system either,
+because there is nothing to ask (Shmuel, 27 December 2026: "why the dummy
+write? extract the EA; not present and not defined have the same
+consequence"). For a reader, an attribute that is not there and a file system
+that cannot hold one come to the same thing, nothing to use, so the read
+itself is the test and both answer alike. Only a write can tell the
+difference, and it reports whether it got through. Nothing probes by writing a
+file: opening a library for reading writes nothing at all.
 
 Where they do exist, they are still lost by the ordinary ways a file travels:
 a copy to a FAT32 stick keeps none of them, most archive formats drop them
