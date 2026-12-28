@@ -1,8 +1,8 @@
 # Code page 1047 -- from ibm-1047_P100-1995.ucm
-# One line per byte: byte in hex, then the Unicode code point in
-# hex, or "undefined". An undefined byte is never altered: it is
+# One line per octet: octet in hex, then the Unicode code point in
+# hex, or "undefined". An undefined octet is never altered: it is
 # carried through unchanged, as framework.md section 2 requires of
-# a file written back byte for byte.
+# a file written back octet for octet.
 # Made by codepage\mktable.rex from the round-trip mappings of the
 # ICU charset file named above; its provenance is in that file.
 00 0000

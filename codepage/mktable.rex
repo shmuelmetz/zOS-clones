@@ -3,13 +3,24 @@
    Written with LLM assistance from Claude (Opus 5) for Seymour J. Metz
    (Shmuel), 27 December 2026. License: MIT, with the repository.
 
-   Usage:  rexx codepage\mktable.rex <ucm file> <page name> <output .tbl>
+   Usage:  rexx codepage\mktable.rex <source file> <page name> <output .tbl>
 
-   A .ucm maps Unicode to octets; a .tbl maps octets to Unicode, which is what
-   Code_Pages loads, so this inverts the file. Only round-trip mappings
-   (flag |0) are taken: a fallback (|1) maps a second character onto a octet
-   already used, which is a substitution, and this service substitutes
-   nothing.
+   Two source formats, each the authority for different pages (see
+   codepage\README.md):
+
+   * an ICU .ucm charset file, which maps Unicode to octets. A .tbl maps
+     octets to Unicode, which is what Code_Pages loads, so this inverts the
+     file. Only round-trip mappings (flag |0) are taken: a fallback (|1) maps
+     a second character onto a octet already used, which is a substitution,
+     and this service substitutes nothing.
+   * a Unicode Consortium mapping file (.txt), which maps octets to code
+     points already -- "0x41<tab>0x0041<tab>#LATIN CAPITAL LETTER A" -- and
+     marks a position the vendor leaves undefined with no code point and
+     "#UNDEFINED". Those stay undefined here: an undefined octet with a
+     character put on it is the substitution this service exists to avoid.
+
+   The format is told by the file: a .ucm has a CHARMAP line, a Consortium
+   file has lines beginning "0x". Neither is guessed from the extension.
 
    Every octet the file does not mention is written as undefined, not left
    out: Code_Pages rejects a table with a octet missing, so the gap must be
@@ -27,6 +38,19 @@ if src~query('exists') == '' then do
     return 2
 end
 
+/* Which format, by what is in the file rather than by its name. */
+probe = .Stream~new(ucmFile)
+probe~open('read')
+format = 'consortium'
+do while probe~lines > 0
+    probeLine = strip(probe~linein)
+    if probeLine == 'CHARMAP' then do
+        format = 'ucm'
+        leave
+    end
+end
+probe~close
+
 point = .directory~new          /* octet (hex) -> code point (hex) */
 claim = .directory~new          /* octet (hex) -> the code point that claimed it */
 lineNo = 0
@@ -36,6 +60,27 @@ do while src~lines > 0
     line = src~linein
     lineNo = lineNo + 1
     stripped = strip(line)
+
+    if format == 'consortium' then do
+        /* "0x41<tab>0x0041<tab>#LATIN CAPITAL LETTER A", and a position the
+           vendor leaves undefined carries no code point. */
+        if stripped == '' | left(stripped, 1) == '#' then iterate
+        parse var stripped '0x' octetHex rest
+        octetHex = right(translate(strip(octetHex)), 2, '0')
+        parse var rest '0x' uniHex ignored
+        uniHex = strip(translate(strip(uniHex)), 'T', '09'x)
+        if uniHex == '' then iterate      /* undefined: left out, so undefined */
+        if claim~hasIndex(octetHex) then do
+            say 'mktable:' ucmFile 'line' lineNo': octet' octetHex 'is claimed',
+                'by both U+'claim[octetHex] 'and U+'uniHex
+            return 1
+        end
+        claim[octetHex] = uniHex
+        point[octetHex] = right(uniHex, 4, '0')
+        taken = taken + 1
+        iterate
+    end
+
     if stripped == 'CHARMAP' then do
         inMap = 1
         iterate
@@ -71,8 +116,16 @@ out~lineout('# One line per octet: octet in hex, then the Unicode code point in'
 out~lineout('# hex, or "undefined". An undefined octet is never altered: it is')
 out~lineout('# carried through unchanged, as framework.md section 2 requires of')
 out~lineout('# a file written back octet for octet.')
-out~lineout('# Made by codepage\mktable.rex from the round-trip mappings of the')
-out~lineout('# ICU charset file named above; its provenance is in that file.')
+if format == 'ucm' then do
+    out~lineout('# Made by codepage\mktable.rex from the round-trip mappings')
+    out~lineout('# of the ICU charset file named above; its provenance is in')
+    out~lineout('# codepage\ucm\PROVENANCE.md.')
+end
+else do
+    out~lineout('# Made by codepage\mktable.rex from the Unicode Consortium')
+    out~lineout('# mapping file named above, which is the vendor''s own table;')
+    out~lineout('# its provenance is in codepage\ucm\PROVENANCE.md.')
+end
 undef = 0
 do b = 0 to 255
     key = right(d2x(b), 2, '0')

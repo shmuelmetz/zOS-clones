@@ -1,22 +1,22 @@
-# Transcribed 27 December 2026 from ICU's charset data, file
-# ibm-1047_P100-1995.ucm, whose own header reads:
+# ***************************************************************************
+# *
+# *   Copyright (C) 1995-2002, International Business Machines
+# *   Corporation and others.  All Rights Reserved.
+# *
+# ***************************************************************************
 #
-#   Copyright (C) 1995-2002, International Business Machines
-#   Corporation and others.  All Rights Reserved.
-#   File created by rptp2ucm (compiled on Dec  3 2002)
-#   from source files 34B00417.RPMAP100 and 041734B0.TPMAP100
-#   <code_set_name> "ibm-1047_P100-1995"   <uconv_class> "SBCS"
-#   <subchar> \x3F   <icu:charsetFamily> "EBCDIC"
-#   <icu:alias> "ibm-1047_STD"
+# File created by rptp2ucm (compiled on Dec  3 2002)
+# from source files 34B00417.RPMAP100 and 041734B0.TPMAP100
 #
-# Source: https://raw.githubusercontent.com/unicode-org/icu-data/main/charset/data/ucm/ibm-1047_P100-1995.ucm
-# Only the 256 round-trip (|0) mappings are kept; the fallback (|1) lines,
-# which map fullwidth forms and U+203E onto bytes already used, are left out:
-# a fallback is a substitution, and this service substitutes nothing.
-#
-# This copy came through a text fetch, so it is not byte-verified against the
-# original. Before this table is used on anyone's data, check it against the
-# original file or against IBM CDRA (issue #8).
+<code_set_name>               "ibm-1047_P100-1995"
+<char_name_mask>              "AXXXX"
+<mb_cur_max>                  1
+<mb_cur_min>                  1
+<uconv_class>                 "SBCS"
+<subchar>                     \x3F
+<icu:charsetFamily>           "EBCDIC"
+<icu:alias>                   "ibm-1047_STD"
+
 CHARMAP
 <U0000> \x00 |0
 <U0001> \x01 |0
@@ -274,4 +274,99 @@ CHARMAP
 <U00FD> \x8D |0
 <U00FE> \x8E |0
 <U00FF> \xDF |0
+<U203E> \xBC |1
+<UFF01> \x5A |1
+<UFF02> \x7F |1
+<UFF03> \x7B |1
+<UFF04> \x5B |1
+<UFF05> \x6C |1
+<UFF06> \x50 |1
+<UFF07> \x7D |1
+<UFF08> \x4D |1
+<UFF09> \x5D |1
+<UFF0A> \x5C |1
+<UFF0B> \x4E |1
+<UFF0C> \x6B |1
+<UFF0D> \x60 |1
+<UFF0E> \x4B |1
+<UFF0F> \x61 |1
+<UFF10> \xF0 |1
+<UFF11> \xF1 |1
+<UFF12> \xF2 |1
+<UFF13> \xF3 |1
+<UFF14> \xF4 |1
+<UFF15> \xF5 |1
+<UFF16> \xF6 |1
+<UFF17> \xF7 |1
+<UFF18> \xF8 |1
+<UFF19> \xF9 |1
+<UFF1A> \x7A |1
+<UFF1B> \x5E |1
+<UFF1C> \x4C |1
+<UFF1D> \x7E |1
+<UFF1E> \x6E |1
+<UFF1F> \x6F |1
+<UFF20> \x7C |1
+<UFF21> \xC1 |1
+<UFF22> \xC2 |1
+<UFF23> \xC3 |1
+<UFF24> \xC4 |1
+<UFF25> \xC5 |1
+<UFF26> \xC6 |1
+<UFF27> \xC7 |1
+<UFF28> \xC8 |1
+<UFF29> \xC9 |1
+<UFF2A> \xD1 |1
+<UFF2B> \xD2 |1
+<UFF2C> \xD3 |1
+<UFF2D> \xD4 |1
+<UFF2E> \xD5 |1
+<UFF2F> \xD6 |1
+<UFF30> \xD7 |1
+<UFF31> \xD8 |1
+<UFF32> \xD9 |1
+<UFF33> \xE2 |1
+<UFF34> \xE3 |1
+<UFF35> \xE4 |1
+<UFF36> \xE5 |1
+<UFF37> \xE6 |1
+<UFF38> \xE7 |1
+<UFF39> \xE8 |1
+<UFF3A> \xE9 |1
+<UFF3B> \xAD |1
+<UFF3C> \xE0 |1
+<UFF3D> \xBD |1
+<UFF3E> \x5F |1
+<UFF3F> \x6D |1
+<UFF40> \x79 |1
+<UFF41> \x81 |1
+<UFF42> \x82 |1
+<UFF43> \x83 |1
+<UFF44> \x84 |1
+<UFF45> \x85 |1
+<UFF46> \x86 |1
+<UFF47> \x87 |1
+<UFF48> \x88 |1
+<UFF49> \x89 |1
+<UFF4A> \x91 |1
+<UFF4B> \x92 |1
+<UFF4C> \x93 |1
+<UFF4D> \x94 |1
+<UFF4E> \x95 |1
+<UFF4F> \x96 |1
+<UFF50> \x97 |1
+<UFF51> \x98 |1
+<UFF52> \x99 |1
+<UFF53> \xA2 |1
+<UFF54> \xA3 |1
+<UFF55> \xA4 |1
+<UFF56> \xA5 |1
+<UFF57> \xA6 |1
+<UFF58> \xA7 |1
+<UFF59> \xA8 |1
+<UFF5A> \xA9 |1
+<UFF5B> \xC0 |1
+<UFF5C> \x4F |1
+<UFF5D> \xD0 |1
+<UFF5E> \xA1 |1
 END CHARMAP

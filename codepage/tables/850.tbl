@@ -1,12 +1,11 @@
-# Code page 850 -- PC, Latin-1 multilingual
-# One line per byte: byte in hex, then the Unicode code point in hex,
-# or "undefined". A byte marked undefined is never altered: it is
-# carried through unchanged, as framework.md section 2 requires of a
-# file written back byte for byte.
-# Generated 2026-12-27 from the table in Python's cp850 codec, which follows
-# the Unicode Consortium mapping files. VERIFY against the vendor's own
-# table before this is used on anyone's data: IBM CDRA for the EBCDIC
-# and PC pages, the ISO standard for the 8859 pages.
+# Code page 850 -- from microsoft-CP850.txt
+# One line per octet: octet in hex, then the Unicode code point in
+# hex, or "undefined". An undefined octet is never altered: it is
+# carried through unchanged, as framework.md section 2 requires of
+# a file written back octet for octet.
+# Made by codepage\mktable.rex from the Unicode Consortium
+# mapping file named above, which is the vendor's own table;
+# its provenance is in codepage\ucm\PROVENANCE.md.
 00 0000
 01 0001
 02 0002

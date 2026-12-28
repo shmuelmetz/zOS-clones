@@ -332,14 +332,15 @@ that was never tested.
 
 **The unit is the sector** (Shmuel, 28 December 2026: "unit=sector?"). It had
 been "block", which conflated two things. A block is a record-blocking unit --
-BLKSIZE, how many records go into one physical write -- and belongs to the
-record I/O service; the space a data set occupies is measured in what the
-device allocates under it. So the space words here are sectors, and BLKSIZE is
-a record attribute, not a space one. A real allocation is in tracks and
-cylinders above the sector, and a caller that cares converts: this simulation
-will not pretend to a geometry no file system has. The directory is still
-counted in directory blocks, because a partitioned data set's directory really
-is allocated in 256-octet blocks.
+BLKSIZE, how many records go into one physical write -- and on a PC it has no
+relevance at all: there is no channel program and no revolution to fill, and
+the natural unit of DASD I/O is the sector, which the file system chooses. The
+space a data set occupies is measured in that unit, so the space words here
+are sectors. A real allocation is in tracks and cylinders above the sector,
+and a caller that cares converts: this simulation will not pretend to a
+geometry no file system has. The directory is still counted in directory
+blocks, because a partitioned data set's directory really is allocated in
+256-octet blocks.
 
 | What | Where it comes from |
 |---|---|
@@ -368,11 +369,19 @@ record question that a line has no answer to.
 | V, VB | a four-octet descriptor word, length first, then the record; the descriptor describes the record and is not part of it |
 | U | no record structure: the member is one record |
 
-Blocking is not here. A block is how records were written to a device, and
-the working form has no devices, so F and FB give the same records; BLKSIZE
-is recorded for fidelity and changes nothing that is read. A spanned record
-is refused by name rather than read as an unspanned one, which would truncate
-it silently.
+**BLKSIZE has no relevance here** (Shmuel, 28 December 2026: "BLKSIZE has no
+relevance on PC, and the natural unit for DASD I/O on a PC is a sector"). A
+block size says how many records a channel program writes in one revolution
+of a device this software does not have; a PC reads and writes sectors, and
+the file system chooses them. So F and FB give the same records, V and VB
+give the same records, and nothing here takes a BLKSIZE as input. The space
+accounting is in sectors for the same reason (4.1, "The unit is the sector").
+
+A member carried in from a real data set may have had one, and where a user
+needs it kept for writing back it is an attribute to record beside the
+others -- a datum about where the member came from, never a number this
+service acts on. A spanned record is refused by name rather than read as an
+unspanned one, which would truncate it silently.
 
 **What it will not do**, which is the half that matters:
 

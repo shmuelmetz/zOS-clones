@@ -45,11 +45,17 @@ the brackets are among them: `[` is BA in 037 and AD in 1047, `]` is BB and BD.
 That is what section 2 means by damage without an error message, and
 `tests/codepage` asserts all six.
 
-The other eight tables -- 037, 437, 850, 8859-1, 8859-15, 862, 8859-8, 1255 --
-were generated on 27 December 2026 from the tables in Python's codecs, which
-follow the Unicode Consortium mapping files. **That is a convenience, not an
-authority, and they are owed the same treatment as 1047**: the vendor's own
-file (ICU's `ibm-*.ucm`, IBM CDRA) or the ISO standard, run through
-`mktable.rex`. Each file says so in its header. Issue #8 tracks it. The 037
-table's six differing positions do agree with the authoritative 1047 file,
-which is one check passed, not a verification.
+**All nine tables now come from the vendor's or the standard's own file**
+(28 December 2026, Shmuel: "Remake them"; issue #8). Each page's authority is
+whoever defines that page -- IBM through ICU's charset data for 037 and 1047,
+the Unicode Consortium's mapping of the ISO standard for 8859-1, 8859-8 and
+8859-15, and Microsoft's own published table for 437, 850, 862 and 1255 --
+and each file is recorded with its URL and its SHA-256 in
+[ucm/PROVENANCE.md](ucm/PROVENANCE.md), which also sets out the three places
+the sources disagree and why each was decided as it was. `mktable.rex` reads
+both source formats, telling them apart by what is in the file.
+
+Every regenerated table carries exactly the mappings the earlier
+Python-derived ones did, so that work is confirmed rather than corrected. What
+has changed is that the tables can now be checked against their sources, which
+is what makes them usable on anyone's data.

@@ -1,12 +1,10 @@
-# Code page 8859-8 -- ISO 8859-8, Hebrew
-# One line per byte: byte in hex, then the Unicode code point in hex,
-# or "undefined". A byte marked undefined is never altered: it is
-# carried through unchanged, as framework.md section 2 requires of a
-# file written back byte for byte.
-# Generated 2026-12-27 from the table in Python's iso8859_8 codec, which follows
-# the Unicode Consortium mapping files. VERIFY against the vendor's own
-# table before this is used on anyone's data: IBM CDRA for the EBCDIC
-# and PC pages, the ISO standard for the 8859 pages.
+# Code page 8859-8 -- from iso-8859_8-1999.ucm
+# One line per octet: octet in hex, then the Unicode code point in
+# hex, or "undefined". An undefined octet is never altered: it is
+# carried through unchanged, as framework.md section 2 requires of
+# a file written back octet for octet.
+# Made by codepage\mktable.rex from the round-trip mappings of the
+# ICU charset file named above; its provenance is in that file.
 00 0000
 01 0001
 02 0002

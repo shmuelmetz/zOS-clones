@@ -66,10 +66,12 @@ they differ it says both.
 **Difference from the original.** A record here is what RECFM and LRECL
 define, and nothing else. Three differences a user may meet:
 
-1. **Blocking is not simulated.** F and FB give the same records, and so do V
-   and VB: a block is how records reach a device, and the working form has no
-   devices. BLKSIZE is recorded and carried, so a member written back to a
-   real data set keeps it, but nothing here reads differently because of it.
+1. **Blocking is not simulated, and BLKSIZE has no relevance.** F and FB give
+   the same records, and so do V and VB: a block says how many records reach
+   a device in one write, and a PC has no such device -- its unit is the
+   sector, chosen by the file system. Nothing here takes a BLKSIZE as input.
+   A member brought from a real data set may carry one as a datum about its
+   origin, for writing back; it changes nothing that is read.
 2. **Spanned records are refused, not read.** A record whose descriptor
    carries segment flags is reported by name. Reading one as unspanned would
    truncate it, and truncating data silently is worse than declining.
