@@ -41,6 +41,7 @@ current and modified line counts, and the userid.
 | gz of an archive (`.tar.gz`, an unload) | one compressed stream | **Inherited** from the archive inside | what the inner format loses |
 | gz of one member (`PARSER.gz`) | one compressed stream | **By_Extension**: a gz extra subfield (section 5.1) | record format and length, code page, unless the keywords carry them |
 | bz2, xz, Z | one compressed stream | **Inherited**, or **None** for a single member | what the inner format loses; these three have no header field of their own |
+| TERSE (`.trs`, TRSMAIN and AMATERSE) | one compressed stream, written on the original | **Inherited** from what was tersed | what the inner format loses; the data set's own attributes survive (section 5.2) |
 | ar | one file, members with a short header | **None** | as 7z, and the names are short |
 
 Two notes on the table. A **directory** is two cases, not one: this project's
@@ -202,6 +203,40 @@ The field names, the flag bits that say which optional fields are present, and
 the subfield layout are **to be verified against RFC 1952** before code is
 written; this section is marked unverified until then, by the same rule as
 section 4.2.
+
+### 5.2 TERSE, the one the material actually arrives in
+
+TERSE is the mainframe's own compressed stream -- written by TRSMAIN, and by
+AMATERSE after it -- and it matters here out of proportion to its elegance,
+because it is how mainframe material is actually shipped: a file from the CBT
+tape, a vendor's package or a dump sent for diagnosis arrives as `.trs`, and
+very often as a terse of an XMIT of an unload. So the wrappers nest, and this
+project handles them by composing rather than by special cases:
+
+    SOMEFILE.trs  ->  terse      ->  XMIT     ->  unload   ->  the members
+                      (5.2)          (4.2)        (4.2)
+
+**Statistics: Inherited**, like any wrapper -- the compression records none
+and loses none, and the answer is whatever the unload inside carries, which is
+everything.
+
+What sets it apart from gz is the other half of the directory entry. A terse
+stream carries **the data set's own attributes** -- its record format, record
+length and block size -- because it was written to restore a data set and not
+merely a file. So a tersed *sequential* data set, which holds no directory at
+all and therefore no statistics, still yields a member that knows its record
+format and length, where the same data in a gz would know neither. That is
+worth having and is reported through the ordinary attributes, not through the
+statistics.
+
+Two methods have to be told apart (TRSMAIN's and AMATERSE's PACK and SPACK),
+and a stream whose method this build cannot decompress is refused with the
+method named, never read as though it were another.
+
+As with the other wrappers, the exact header layout, the method flags and the
+attribute fields are **to be verified against the documentation** -- *z/OS MVS
+Diagnosis: Tools and Service Aids* for AMATERSE, with the FORM code filled in
+from the edition used -- and this section is unverified until then.
 
 Whatever is inside, there is no reading one member out of the middle of a
 compressed stream: it is decompressed from its start, so listing a compressed
