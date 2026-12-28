@@ -15,9 +15,20 @@
 # it is. A missing GNAT stops the Ada targets, never the test suites.
 
 REXX    ?= rexx
-GNATMAKE?= gnatmake
-GPRBUILD?= gprbuild
 BUILD   ?= build
+
+# GNAT may be on PATH, or installed by Alire, which keeps each toolchain in a
+# cache directory of its own rather than on PATH. Look on PATH first, then ask
+# Alire where its selected toolchain is, so a developer who installed GNAT
+# either way needs no setting here. ALIRE_BIN can be set to override.
+ALIRE_BIN ?= $(firstword $(wildcard $(LOCALAPPDATA)/alire/cache/toolchains/gnat_native_*/bin \
+                                    $(HOME)/.local/share/alire/cache/toolchains/gnat_native_*/bin \
+                                    $(HOME)/.alire/cache/toolchains/gnat_native_*/bin))
+GNATMAKE ?= $(if $(shell command -v gnatmake 2>/dev/null),gnatmake,$(ALIRE_BIN)/gnatmake)
+GPR_BIN  ?= $(firstword $(wildcard $(LOCALAPPDATA)/alire/cache/toolchains/gprbuild_*/bin \
+                                   $(HOME)/.local/share/alire/cache/toolchains/gprbuild_*/bin \
+                                   $(HOME)/.alire/cache/toolchains/gprbuild_*/bin))
+GPRBUILD ?= $(if $(shell command -v gprbuild 2>/dev/null),gprbuild,$(GPR_BIN)/gprbuild)
 
 PROJECTS = framework dcf ispf wylbur
 
