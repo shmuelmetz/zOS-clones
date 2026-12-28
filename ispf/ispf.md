@@ -25,17 +25,14 @@ with Unicode support.
    map to PC files, and where RECFM, LRECL and the code page are kept.
 2. **Platforms.** Decided: Linux, macOS, Windows, BSD, in that order; ArcaOS only
    once it has ooRexx 5.3 or an equivalent.
-3. **Display. Decided: drawn by the program itself** (Shmuel, 27 December
-   2026, asking where the 3270 data stream came from). It came from no
-   source: `git log -S` finds it only in the first draft of these
-   specifications, 20 December 2026, written by Claude, and no statement of
-   his asks for it. A real data stream would oblige the project to carry a
-   telnet-3270 server and leave its users dependent on an emulator to run a
-   program already on their own machine, so the option falls away and the
-   program draws its own screens. The 3270 remains as a specification of
-   behavior, not as a protocol: the geometries of section 4, and Enter and
-   newline as separate keys, are what we reproduce. The dialog manager owns
-   the drawing: see the dependency below.
+3. **Display: drawn by the program itself.** Nothing in the project depends
+   on a 3270 terminal, an emulator or a telnet-3270 server; that dependence
+   was excluded at the start (Shmuel, 17 December 2026: "They're not 3270
+   screens"). What the 3270 contributes is screen geometry: its model sizes
+   are sizes we handle, with 24 by 80 not the basis of the design and custom
+   geometries beside them (section 4). The dialog manager owns the drawing:
+   see the dependency below.
+
 4. **The dialog manager comes first.** "ISPF/PDF EDIT is dependent on the
    dialog manager" (Shmuel, 27 December 2026). EDIT is a dialog: it uses
    panels, the variable pool, messages and the service calls, and its macros
