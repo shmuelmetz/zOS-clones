@@ -1030,6 +1030,25 @@ platform are separate, in section 5.1.
    The familiar answer to avoid was the linear search, not the structure that
    the facts pointed at.
 
+0b. **A challenge to a design choice is a call for analysis** (Shmuel,
+   28 December 2026). When the choice is questioned -- "is that the best
+   structure?", "X is an obvious category", "Y is not the only option" --
+   the answer is neither to defend it nor to replace it with whatever the
+   remark seems to favour. Set the candidates out, say what each costs for
+   this program, and choose on the costs, saying which fact decided it. A
+   remark is evidence that the reasoning was not shown, not an instruction
+   to switch.
+
+   Twice in one afternoon the opposite happened on the library directory: a
+   chain was replaced by a tree, and then the tree by one sorted stream, each
+   time by reading a one-line remark as a verdict. Both replacements were
+   linear searches, which was the thing the remark was against.
+
+   The same applies within a category: "B-tree" names a family, and its
+   members -- B, B+, B*, prefix B+, B-link -- differ in fanout, in how full a
+   node is kept and in what they cost to write. Choosing the family is not
+   choosing the structure (pds/FORMAT.md 3).
+
 1. **The specification comes first, and stays true.** Code is written from a
    written specification, never from a memory of how the original behaved.
    A change in behavior changes the specification in the same series of
