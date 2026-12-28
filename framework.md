@@ -1184,18 +1184,46 @@ exists for.
   UTF-8 and a byline carries Hebrew. HTML comes from `lwarp` or `tex4ht`,
   which is LaTeX's weakest side and the price of the rest.
 
-  Considered and not chosen: DocBook and DITA, built for manuals and good at
-  many outputs, but an XML toolchain few volunteers will touch; Sphinx, which
-  gives HTML, PDF, man pages and an index from reStructuredText, at the cost
-  of a Python toolchain beside the Ada and the ooRexx; and Markdown through
-  pandoc, which produces a PDF but still has no index and no checked
-  cross-references.
+  **What decides it is extensibility** (Shmuel, 28 December 2026: "DocBook
+  would be attractive were it extensible. DCF is attractive because it has
+  macros, but CTAN is a rich resource"). A manual for these projects needs
+  markup of its own -- a command's syntax, a panel field, a member name, a
+  return code, a message identifier -- and the question is whether the author
+  can define it:
+
+  | | Can the author define markup? | What comes with it |
+  |---|---|---|
+  | DocBook | not really: the vocabulary is fixed, and adding to it means a customization layer over the schema and matching work in the stylesheets, in two places, for every output | a good manual vocabulary, several outputs |
+  | DITA | yes, by specialization, which is the one answer in this list designed for the purpose: a new element type derives from an existing one and inherits its processing | the same, and the heaviest toolchain of the four |
+  | SCRIPT/DCF | yes: macros are the mechanism, and GML's tags are themselves macros, defined in the document or in a library beside it | nothing but what a shop writes, which is the point and the cost |
+  | LaTeX | yes: macros, and a package is how they are packaged | CTAN -- indexing, bibliography, syntax diagrams, tables, fonts, written and maintained by others |
+
+  LaTeX is chosen because it is the only one with both: DCF's answer to
+  extension, a macro the author writes, and a library the size of CTAN behind
+  it. DocBook has the library and not the extension; DCF has the extension
+  and no library; DITA has a real answer to both and asks for an XML
+  toolchain and the people who know it.
+
+  So the manuals get **a package of their own** -- semantic markup for what a
+  mainframe manual actually contains, in the manner of
+  [LaTeX-Semantic-Markup](https://github.com/shmuelmetz/LaTeX-Semantic-Markup):
+  the markup names the thing (`\member`, `\panelfield`, `\syntaxline`,
+  `\returncode`), and how it is set is decided once, in the package, not in
+  every manual that mentions one.
+
+  Considered and not chosen for the rest: Sphinx, which gives HTML, PDF, man
+  pages and an index from reStructuredText, at the cost of a Python
+  toolchain beside the Ada and the ooRexx; and Markdown through pandoc, which
+  produces a PDF but still has no index and no checked cross-references.
 
   **DCF's manual is to be written in SCRIPT/GML and formatted by the DCF
   clone itself**, once the clone can do it: that is the processor's own
   acceptance test and the best demonstration it can have. Until then it is
   LaTeX like the others, and it is migrated rather than duplicated -- two
-  sources for one manual is worse than either.
+  sources for one manual is worse than either. The package above is what makes
+  that migration tractable: markup that names the thing rather than its
+  appearance can be given a GML tag per macro, where markup written as
+  formatting could only be re-typed.
 
 - **Numbered sections.** Sections carry numbers so that one document can cite
   another by section ("framework.md section 4.1"), and so a decision can be
