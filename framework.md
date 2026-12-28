@@ -231,6 +231,81 @@ without changing its own code. Open: whether generations are kept as the
 original does, what a statistics-less member reports, and what happens to
 statistics a PC editor cannot maintain.
 
+#### The data model
+
+Written 27 December 2026 against issue 1. A project that has assumed a plain
+file per member cannot be given generations later without changing its own
+code, so this is settled first, and these are the parts that follow from what
+is already decided. The questions it cannot settle are listed at the end, and
+are marked in the issue as needing a decision.
+
+**A library is a directory; a member is a file in it.** The alternative, one
+container file holding every member, buys compaction and nothing else: it
+would put our own format between the user and every tool on the machine, and a
+member could not be opened by anything but us. A directory loses the 8-byte
+name limit, which is a loss worth having, and it costs the directory entry,
+which is why the entry is kept explicitly.
+
+**The directory entry is a file of its own**, one per library, holding what the
+file system does not: the member statistics ISPF keeps, the record format and
+length, the code page, and whatever generations turn out to be. It is a text
+file, in the project's own format, so that a user can read and repair it, and
+it is rewritten whole rather than updated in place: a directory that is
+half-written is a library nobody can open.
+
+**What a directory entry carries, per member:**
+
+| Field | From | Notes |
+|---|---|---|
+| Name | The file name | Case as the user gave it; see below |
+| Version, modification level | ISPF statistics | |
+| Created, last changed (date and time) | ISPF statistics | |
+| Current, initial and modified line counts | ISPF statistics | |
+| Userid | ISPF statistics | The PC user, where there is one |
+| RECFM, LRECL, BLKSIZE | Section 2 | BLKSIZE is recorded, never enforced |
+| Code page | Section 2 | Kept per member, since section 2 keeps it per file |
+| Alias of | PDS directory | An alias names its true member |
+
+**Case.** A member name is recorded as the user gave it and matched without
+regard to case, because the deployment target's file system is unknown
+(PERSONAL-RULES: do not assume case-insensitive lookup) and JFS and FAT32 both
+fold case. Two members whose names differ only in case are therefore the same
+member, and creating the second is an error that names both.
+
+**A member with no statistics** is not an error: it is what a file copied into
+the library from outside looks like. It reports blanks where ISPF would report
+statistics, as a PDS without SPF statistics does, and acquires them when it is
+first edited. Nothing is invented: a created date is never guessed from the
+file system's timestamp, because the file system's timestamp is when the file
+arrived, not when the member was created.
+
+**Statistics a PC editor cannot maintain** are recorded as unknown rather than
+as zero. A count of lines modified means nothing after a change made by another
+program, and a zero there would be a lie a user cannot tell from a fact.
+
+**The interface.** One package, with the operations the three projects need:
+open a library, list it, read a member, write a member, rename, delete, alias,
+and read or set statistics. Reading and writing records goes through the record
+I/O service of this section, so RECFM and LRECL are handled in one place, and
+the code page conversion service handles the bytes.
+
+**Concurrency.** ENQ has no equivalent here, so the package locks: a member
+being written is locked for the write, and a library whose directory is being
+rewritten is locked for that. A lock that cannot be taken is reported with the
+name of the library or member and what holds it, never waited on silently.
+
+**Still to decide** (issue 1):
+
+1. **Generations.** Whether member generations are kept as z/OS keeps them, and
+   if so how many and where. Until that is answered the directory entry carries
+   the field and nothing writes it.
+2. **Whether a library may be a container file after all**, for carrying a
+   library about as one object -- an export format rather than the working
+   form.
+3. **What a concatenation is** when the parts are directories on different
+   volumes with different code pages: whether that is allowed, and which part's
+   attributes a member inherits.
+
 ### 4.2 Workspace is not one requirement
 
 DCF needs an internal workspace, "but it is not clear that there is much
