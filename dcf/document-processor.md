@@ -180,7 +180,30 @@ and SGML considered separately. It must not shape the design.
 4. DocBook and Markdown
 5. BookManager BUILD, formulas, double-byte, and perhaps Waterloo SCRIPT
 
-## 8. Open questions
+## 8. Sources
+
+On IBM's public server, `https://public.dhe.ibm.com/printers/products/os390/`,
+checked 27 December 2026. The page itself says the content is publicly
+available and the directory traversable by design.
+
+| FORM | Title | Date | Size |
+|---|---|---|---|
+| SH20-9161-0 | *Document Composition Facility User's Guide* | Jul 1978 | 20M |
+| SH35-0050-2 | *Document Composition Facility: Generalized Markup Language Implementation Guide*, Release 3 | Mar 1985 | 15M |
+| SH35-0069-3 | *Document Composition Facility: SCRIPT/VS Text Programmer's Guide*, Release 3 | Jun 1986 | 17M |
+| GH20-9175-1 | *Document Composition Facility Release 2 Program Summary* | Oct 1979 | 232K |
+
+The file names on the server carry the FORM code and date, as in
+`SH20-9161-0_Document_Composition_Facility_Users_Guide_Jul78.pdf`.
+
+**None of these has been read.** They are named here, not quoted: nothing in
+this specification may cite them until a copy is in hand and ingested. What
+they are wanted for: SH35-0069-3 for the control words and the SCRIPT/VS
+language, SH35-0050-2 for GML and the Starter Set, SH20-9161-0 for what a user
+is promised, and GH20-9175-1 to date the releases. Still not found: BookMaster
+and BookManager BUILD, which are open question 2.
+
+## 9. Open questions
 
 1. How close must the output be: the same structure, line breaks or page breaks?
 2. Wanted: BookMaster and BookManager BUILD manuals, and documents to test with.
