@@ -58,10 +58,10 @@ package body Volume_Geometry is
    --  The mount point of the volume holding a path: "C:\", "C:\mnt\data\" or
    --  "\\server\share\", as the system reports it.
    function Mount_Point_Of (Path : String) return Interfaces.C.wchar_array is
-      Full_Path : constant String := Ada.Directories.Full_Name (Path);
+      Absolute_Path : constant String := Ada.Directories.Full_Name (Path);
       Wide_Path : constant Interfaces.C.wchar_array :=
         Interfaces.C.To_C
-          (Ada.Strings.UTF_Encoding.Wide_Strings.Decode (Full_Path));
+          (Ada.Strings.UTF_Encoding.Wide_Strings.Decode (Absolute_Path));
 
       Mount_Point : Interfaces.C.wchar_array (0 .. Longest_Path) :=
         [others => Interfaces.C.wide_nul];
@@ -76,7 +76,7 @@ package body Volume_Geometry is
       if Integer (Answered) = 0 then
          Diagnostics.Fail
            (Unknown'Identity,
-            "Windows would not say which volume holds " & Full_Path &
+            "Windows would not say which volume holds " & Absolute_Path &
             ", so its sector and cluster size could not be asked for");
       end if;
 

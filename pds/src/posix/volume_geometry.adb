@@ -89,11 +89,11 @@ package body Volume_Geometry is
    end Is_Power_Of_Two;
 
    function Of_Path (Path : String) return Units is
-      Full_Path : constant String := Ada.Directories.Full_Name (Path);
+      Absolute_Path : constant String := Ada.Directories.Full_Name (Path);
 
       Storage   : aliased Statvfs_Storage := (others => 0);
       Path_For_C : Interfaces.C.Strings.chars_ptr :=
-        Interfaces.C.Strings.New_String (Full_Path);
+        Interfaces.C.Strings.New_String (Absolute_Path);
 
       Answered       : Interfaces.C.int;
       Cluster_Octets : Natural;
@@ -104,7 +104,7 @@ package body Volume_Geometry is
       if Integer (Answered) /= 0 then
          Diagnostics.Fail
            (Unknown'Identity,
-            "statvfs could not read the file system holding " & Full_Path);
+            "statvfs could not read the file system holding " & Absolute_Path);
       end if;
 
       --  f_frsize is the allocation unit; a system that leaves it 0 means
@@ -121,7 +121,7 @@ package body Volume_Geometry is
       then
          Diagnostics.Fail
            (Unknown'Identity,
-            "statvfs on " & Full_Path & " answered with a block size of" &
+            "statvfs on " & Absolute_Path & " answered with a block size of" &
             Natural'Image (Cluster_Octets) & ", which no file system" &
             " allocates in: it must be a power of two, a multiple of the" &
             Natural'Image (POSIX_Block_Octets) & " octets POSIX counts" &

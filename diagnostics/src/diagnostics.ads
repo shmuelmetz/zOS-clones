@@ -15,7 +15,7 @@
 --  So a diagnostic is raised through Fail, which keeps the whole text here
 --  and puts as much of it as will fit in the exception message. A caller that
 --  knows nothing of this package still gets the beginning from
---  Ada.Exceptions.Exception_Message; one that calls Full_Text gets all of it.
+--  Ada.Exceptions.Exception_Message; one that calls Whole_Text_Of_Last_Diagnostic gets all of it.
 --
 --  This is shared by every project in the repository, like the code page and
 --  record I/O services: diagnostics/src is a source directory of pds.gpr and
@@ -31,7 +31,7 @@ package Diagnostics is
    --  dropped by the run-time, which is the reason for this package.
    Message_Limit : constant := 200;
 
-   --  Raise Id with Text. The whole of Text is kept for Full_Text; the
+   --  Raise Id with Text. The whole of Text is kept for Whole_Text_Of_Last_Diagnostic; the
    --  exception message carries its first Message_Limit characters, so a
    --  handler that reads only Exception_Message loses the tail but not the
    --  beginning.
@@ -40,12 +40,12 @@ package Diagnostics is
 
    --  The whole text of the last Fail, or "" where none has happened since
    --  the last Clear. A handler prints this in place of Exception_Message.
-   function Full_Text return String;
+   function Whole_Text_Of_Last_Diagnostic return String;
 
    --  Forget it, so a later handler cannot print a stale diagnostic. Text_Of
    --  calls this once it has given the text away, so a program that handles
    --  one diagnostic and goes on needs no call of its own; a program that
-   --  reads Full_Text directly calls it when done.
+   --  reads Whole_Text_Of_Last_Diagnostic directly calls it when done.
    procedure Clear;
 
    --  The text to print for an occurrence: the whole text where it is the

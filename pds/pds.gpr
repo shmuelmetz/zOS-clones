@@ -1,13 +1,19 @@
 --  pds.gpr -- the simulated partitioned data set and its utility.
 --
---  TARGET_OS picks the body of File_Attributes: extended attributes are the
---  one thing here that cannot be written portably, so there is one body per
---  operating system and no conditional code above it (framework.md 5.1).
---  The Makefile passes -XTARGET_OS from uname; the default suits a plain
---  gprbuild on this machine.
+--  TARGET_OS picks the bodies of File_Attributes and Volume_Geometry:
+--  extended attributes and a volume's units are what cannot be written
+--  portably here, so there is one body per operating system and no
+--  conditional code above it (framework.md 5.1).
+--
+--  The default is posix, which is the order this project works in: Linux,
+--  macOS, Windows and BSD (README.md, framework.md 9, "Ports"). It said
+--  windows until 28 December 2026, which put the third platform first for
+--  anyone running gprbuild without the Makefile -- Shmuel: "windoze is not
+--  the only platform". The Makefile passes -XTARGET_OS from the system it is
+--  run on, so a build through make is unaffected either way.
 project Pds is
-   type OS_Kind is ("windows", "posix");
-   TARGET_OS : OS_Kind := external ("TARGET_OS", "windows");
+   type OS_Kind is ("posix", "windows");
+   TARGET_OS : OS_Kind := external ("TARGET_OS", "posix");
 
    --  The shared services are sources of this build rather than libraries
    --  of it: there is one code_pages.ads and one record_io.ads in the

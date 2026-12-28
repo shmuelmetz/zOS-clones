@@ -15,28 +15,29 @@ package body Diagnostics is
 
    use Ada.Strings.Unbounded;
 
-   Current : Unbounded_String := Null_Unbounded_String;
+   Kept_Whole_Text : Unbounded_String := Null_Unbounded_String;
 
    --  What went into the exception message, kept so that Text_Of can tell
    --  this occurrence from any other by comparing the whole of it.
-   Raised_As : Unbounded_String := Null_Unbounded_String;
+   Kept_Message : Unbounded_String := Null_Unbounded_String;
 
    procedure Fail (Id : Ada.Exceptions.Exception_Id; Text : String) is
       Message : constant String :=
         (if Text'Length <= Message_Limit then Text
          else Text (Text'First .. Text'First + Message_Limit - 1));
    begin
-      Current   := To_Unbounded_String (Text);
-      Raised_As := To_Unbounded_String (Message);
+      Kept_Whole_Text := To_Unbounded_String (Text);
+      Kept_Message    := To_Unbounded_String (Message);
       Ada.Exceptions.Raise_Exception (Id, Message);
    end Fail;
 
-   function Full_Text return String is (To_String (Current));
+   function Whole_Text_Of_Last_Diagnostic return String is
+     (To_String (Kept_Whole_Text));
 
    procedure Clear is
    begin
-      Current   := Null_Unbounded_String;
-      Raised_As := Null_Unbounded_String;
+      Kept_Whole_Text := Null_Unbounded_String;
+      Kept_Message    := Null_Unbounded_String;
    end Clear;
 
    function Text_Of
@@ -45,14 +46,14 @@ package body Diagnostics is
       Message : constant String :=
         Ada.Exceptions.Exception_Message (Occurrence);
    begin
-      if Message'Length > 0 and then Message = To_String (Raised_As) then
+      if Message'Length > 0 and then Message = To_String (Kept_Message) then
          declare
-            Whole : constant String := To_String (Current);
+            Whole_Text : constant String := To_String (Kept_Whole_Text);
          begin
             --  Given away: a later handler that asks again is asking about
             --  some other occurrence, and must not be told this one's text.
             Clear;
-            return Whole;
+            return Whole_Text;
          end;
       end if;
       return Message;

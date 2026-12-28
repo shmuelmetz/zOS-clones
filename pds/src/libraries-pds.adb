@@ -505,6 +505,27 @@ package body Libraries.PDS is
    --  Open
    --------------------------------------------------------------------
 
+   --  The volume's own units, read and not stated by anybody. A volume that
+   --  cannot be asked leaves both 0, which reads as "space not modelled" --
+   --  the same answer as a library with no allocation, and for the same
+   --  reason: there is nothing to measure against.
+   --
+   --  The reading is a statement and not the initialization of a constant,
+   --  because an exception raised while a declaration is elaborated
+   --  propagates out of the block the declaration belongs to: a handler
+   --  written beside such a declaration never runs.
+   procedure Read_Volume_Units (L : in out Handle) is
+      Volume : Volume_Geometry.Units;
+   begin
+      Volume := Volume_Geometry.Of_Path (L.Path);
+      L.Sector_Size  := Volume.Sector_Octets;
+      L.Cluster_Size := Volume.Cluster_Octets;
+   exception
+      when Volume_Geometry.Unknown =>
+         L.Sector_Size  := 0;
+         L.Cluster_Size := 0;
+   end Read_Volume_Units;
+
    function Open (Path : String) return Handle is
       use Ada.Directories;
    begin
@@ -518,23 +539,7 @@ package body Libraries.PDS is
          L.Entries := null;
          L.Used    := 0;
 
-         --  The volume's own units, not anybody's statement of them. A
-         --  volume that cannot be asked leaves both 0, which reads as "space
-         --  not modelled" -- the same answer as a library with no allocation,
-         --  and for the same reason: nothing to measure against.
-         begin
-            declare
-               U : constant Volume_Geometry.Units :=
-                 Volume_Geometry.Of_Path (Path);
-            begin
-               L.Sector_Size  := U.Sector_Octets;
-               L.Cluster_Size := U.Cluster_Octets;
-            end;
-         exception
-            when Volume_Geometry.Unknown =>
-               L.Sector_Size  := 0;
-               L.Cluster_Size := 0;
-         end;
+         Read_Volume_Units (L);
 
          Read_Entry_File (L);
 
