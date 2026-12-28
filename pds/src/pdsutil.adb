@@ -15,8 +15,14 @@ with Ada.Command_Line;
 with Ada.Text_IO;
 with Ada.Exceptions;
 with Ada.Strings.Fixed;
+with Ada.Characters.Handling;
 with Ada.Calendar.Formatting;
+with Ada.Directories;
 with Libraries;
+with Archives;
+with Archives.Tar;
+with Text_Files;
+with Concatenations;
 with Members;
 with Sources;
 
@@ -28,6 +34,27 @@ procedure Pdsutil is
 
    Absent : constant String := ".";
 
+   --  Open whatever kind of source the path names: a directory is a library,
+   --  a file whose name ends in .tar is a tar archive, any other file is a
+   --  file holding one member (Shmuel, 27 December 2026: "a source can be a
+   --  text file, with or without EA"). Nothing below this knows which it got.
+   subtype Source_Access is Sources.Source_Access;
+
+   function Open_Source (Path : String) return Source_Access is
+      use Ada.Directories;
+   begin
+      if Exists (Path) and then Kind (Path) = Directory then
+         return new Libraries.Library'(Libraries.Open (Path));
+      elsif Path'Length > 4
+        and then Ada.Characters.Handling.To_Lower
+                   (Path (Path'Last - 3 .. Path'Last)) = ".tar"
+      then
+         return new Archives.Tar.Handle'(Archives.Tar.Open (Path));
+      else
+         return new Text_Files.Handle'(Text_Files.Open (Path));
+      end if;
+   end Open_Source;
+
    procedure Usage is
    begin
       Put_Line (Standard_Error, "usage:");
@@ -35,6 +62,10 @@ procedure Pdsutil is
       Put_Line (Standard_Error, "  pdsutil --show <library> <member>");
       Put_Line (Standard_Error,
                 "  pdsutil --set  <library> <member> <field>=<value> ...");
+      Put_Line (Standard_Error,
+                "  pdsutil --concat <source> <source> ...   (any kinds)");
+      Put_Line (Standard_Error,
+                "A source is a directory, a .tar archive, or a plain file.");
       Ada.Command_Line.Set_Exit_Status (2);
    end Usage;
 
@@ -43,12 +74,16 @@ procedure Pdsutil is
       else Ada.Strings.Fixed.Trim
              (Members.Count'Image (C), Ada.Strings.Both));
 
-   procedure Show (L : Libraries.Library; Name : String) is
-      A : constant Members.Member_Attributes := Libraries.Attributes (L, Name);
+   procedure Show (S : Sources.Source'Class; Name : String) is
+      A : constant Members.Member_Attributes := S.Attributes (Name);
    begin
-      --  The spelling the library holds, not the one typed on the command
+      Put_Line ("kind            " & S.Kind);
+      Put_Line ("cannot-hold     " &
+                (if S.Cannot_Represent = "" then "nothing"
+                 else S.Cannot_Represent));
+      --  The spelling the holder keeps, not the one typed on the command
       --  line: a caseless match must not hide which case is recorded.
-      Put_Line ("member          " & Libraries.Canonical_Name (L, Name));
+      Put_Line ("member          " & S.Canonical_Name (Name));
       Put_Line ("statistics      " & (if A.Has_Stats then "yes" else "none"));
       Put_Line ("version         " & Image (A.Stats.Version));
       Put_Line ("modification    " & Image (A.Stats.Modification));
@@ -90,7 +125,14 @@ procedure Pdsutil is
       Put_Line ("attribute-page  " &
                 (if A.Attribute_Length = 0 then "none"
                  else A.Attribute_Page (1 .. A.Attribute_Length)));
-      Put_Line ("path            " & Libraries.Member_Path (L, Name));
+      Put_Line ("bytes           " &
+                (if A.Byte_Length = 0 then "unknown"
+                 else Ada.Strings.Fixed.Trim
+                        (Natural'Image (A.Byte_Length), Ada.Strings.Both)));
+      if S in Libraries.Library'Class then
+         Put_Line ("path            " &
+                   Libraries.Member_Path (Libraries.Library (S), Name));
+      end if;
    end Show;
 
    procedure Apply
@@ -177,13 +219,13 @@ begin
    begin
       if Command = "--list" then
          declare
-            L : constant Libraries.Library := Libraries.Open (Path);
+            S : constant Source_Access := Open_Source (Path);
          begin
-            for I in 1 .. Libraries.Member_Count (L) loop
+            for I in 1 .. S.Member_Count loop
                declare
-                  Name : constant String := Libraries.Member_Name (L, I);
+                  Name : constant String := S.Member_Name (I);
                   A    : constant Members.Member_Attributes :=
-                    Libraries.Attributes (L, Name);
+                    S.Attributes (Name);
                begin
                   Put_Line (Name & " " &
                             (if A.Has_Stats then "stats" else "no-stats"));
@@ -197,9 +239,45 @@ begin
             return;
          end if;
          declare
-            L : constant Libraries.Library := Libraries.Open (Path);
+            S : constant Source_Access := Open_Source (Path);
          begin
-            Show (L, Ada.Command_Line.Argument (3));
+            Show (S.all, Ada.Command_Line.Argument (3));
+         end;
+
+      elsif Command = "--concat" then
+         --  Parts of any kind, in search order: a directory, a tar, a plain
+         --  file, in any mixture (Shmuel, 27 December 2026).
+         declare
+            C : Concatenations.Chain;
+         begin
+            for I in 2 .. Ada.Command_Line.Argument_Count loop
+               Concatenations.Append
+                 (C, Open_Source (Ada.Command_Line.Argument (I)));
+            end loop;
+            Put_Line ("parts          " &
+                      Ada.Strings.Fixed.Trim
+                        (Natural'Image (Concatenations.Part_Count (C)),
+                         Ada.Strings.Both));
+            for P in 1 .. Concatenations.Part_Count (C) loop
+               Put_Line ("part" & Positive'Image (P) & "          " &
+                         Concatenations.Part_Kind (C, P));
+            end loop;
+            Put_Line ("cannot-hold    " &
+                      (if Concatenations.Cannot_Represent (C) = ""
+                       then "nothing"
+                       else Concatenations.Cannot_Represent (C)));
+            for I in 1 .. Concatenations.Member_Count (C) loop
+               declare
+                  Name : constant String :=
+                    Concatenations.Member_Name (C, I);
+               begin
+                  Put_Line
+                    (Name & " from part" &
+                     Natural'Image (Concatenations.Part_Holding (C, Name)) &
+                     " " & Concatenations.Part_Kind
+                             (C, Concatenations.Part_Holding (C, Name)));
+               end;
+            end loop;
          end;
 
       elsif Command = "--set" then

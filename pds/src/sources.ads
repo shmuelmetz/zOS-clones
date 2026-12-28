@@ -24,6 +24,12 @@ package Sources is
 
    type Source is limited interface;
 
+   --  One access type for the class, declared here so that every holder and
+   --  every caller uses the same one: a concatenation keeps its parts as
+   --  these, and converting between access types of different lifetimes is
+   --  what an accessibility check exists to stop.
+   type Source_Access is access all Source'Class;
+
    --  What this kind is, for a diagnostic: "library", "tar", "zip",
    --  "concatenation". Not a switch for callers to branch on.
    function Kind (S : Source) return String is abstract;

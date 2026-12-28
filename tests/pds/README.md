@@ -18,3 +18,20 @@ What it holds the package to, from framework.md section 4.1:
 - a member that is not there, and an entry file that cannot be understood,
   fail with a message naming the member, or the line number and the text that
   was wrong.
+
+`t-sources.rex` drives the abstract class and its concrete kinds: a
+directory library, a tar archive built by `tar` itself, a plain file as a
+source of one member, and a concatenation of all three. It holds them to:
+
+- each kind naming itself and saying what its format cannot hold -- nothing
+  for a directory library, statistics and code pages for a tar, more than one
+  member for a file;
+- a concatenation taking parts of different kinds, in search order;
+- the first part holding a name winning, as on z/OS, with that name listed
+  once;
+- what the concatenation cannot hold being the union of its parts', named
+  part by part, and the library contributing nothing to it.
+
+It is skipped with a message where `tar` cannot be reached. GNU tar reads
+`C:\...` as a remote host, so the archive is built from relative names with
+the current directory moved.
