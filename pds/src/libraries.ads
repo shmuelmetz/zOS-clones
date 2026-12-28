@@ -51,6 +51,62 @@ package Libraries is
    --  pages" for tar, "" for a directory library.
    function Cannot_Represent (L : Library) return String is abstract;
 
+   --  WHETHER THE FORMAT CAN KEEP ISPF STATISTICS, AND HOW (Shmuel,
+   --  28 December 2026: "some, e.g., iebcopy, can carry ispf statistics, but
+   --  others, e.g., directory, 7z, cannot. for those formats with A support,
+   --  define mappings").
+   --
+   --  Cannot_Represent says what is lost in words, for a person. This says
+   --  it in a form a program can act on before it writes: a copy utility
+   --  asks here, and warns, or refuses, or picks another format, instead of
+   --  discovering the loss after the fact.
+   type Statistics_Support is
+     (None,          --  nowhere in the format to put them: 7z, a bare
+                     --  directory, a plain tar. Reading gives nothing and
+                     --  writing drops them.
+      Native,        --  the format's own fields hold them, as the original
+                     --  wrote them: an IEBCOPY unload, an XMIT, this
+                     --  project's own library format.
+      By_Extension,  --  the format has room for data of a vendor's own, and
+                     --  this project defines what goes there: a pax header
+                     --  in a tar, an extra field in a zip. Written by us,
+                     --  read by us, ignored by everything else.
+      Inherited);    --  the holder keeps no statistics itself and passes
+                     --  through whatever it contains: a tape image of an
+                     --  unload, a compressed archive, a concatenation.
+
+   function Statistics_Held (L : Library) return Statistics_Support
+     is abstract;
+
+   --  Field by field, because support is not all or nothing: a format may
+   --  keep the version and lose the line counts, or keep a date to the day
+   --  where ISPF keeps it to the second.
+   type Statistic_Field is
+     (Version_Number, Modification_Number,
+      Created_Date, Changed_Date, Changed_Time,
+      Initial_Line_Count, Current_Line_Count, Modified_Line_Count,
+      Userid);
+
+   type Field_Fidelity is
+     (Absent,     --  the format has no room for it; it is lost on a write
+      Kept,       --  stored and read back as it was
+      Narrowed,   --  stored with less precision or range than ISPF's own
+      Derived);   --  not stored, but computable from what is: a line count
+                  --  from the member's records, say
+
+   type Statistics_Fidelity is array (Statistic_Field) of Field_Fidelity;
+
+   All_Absent : constant Statistics_Fidelity := [others => Absent];
+   All_Kept   : constant Statistics_Fidelity := [others => Kept];
+
+   function Statistics_Of_Format (L : Library) return Statistics_Fidelity
+     is abstract;
+
+   --  Where each statistic actually goes in this format, in words, for the
+   --  documentation and for a diagnostic: "pax header keywords
+   --  ZOSCLONES.version, ...". Empty where Statistics_Held is None.
+   function Statistics_Mapping (L : Library) return String is abstract;
+
    --  Space, in octets, because the octet is the only unit a concatenation
    --  can share: its parts may sit on different file systems, each
    --  allocating in clusters of its own size, and a part that is a tar, a

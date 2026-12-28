@@ -272,6 +272,17 @@ package Libraries.PDS is
    --  The class's operations.
    overriding function Kind (L : Handle) return String;
    overriding function Cannot_Represent (L : Handle) return String;
+
+   --  This form keeps every statistic, in the entry file among the members
+   --  (PDSDIR), because a file system's own directory entry has no room for
+   --  them. That is a place of this project's making, which is what
+   --  By_Extension says: a directory read by anything else carries none, and
+   --  a library written here is read back whole. The mapping is in
+   --  pds/FORMATS.md.
+   overriding function Statistics_Held (L : Handle) return Statistics_Support;
+   overriding function Statistics_Of_Format (L : Handle)
+      return Statistics_Fidelity;
+   overriding function Statistics_Mapping (L : Handle) return String;
    --  The space in octets, for a caller that must put this library beside
    --  others -- a concatenation -- where the cluster differs from part to
    --  part and only the octet is shared.

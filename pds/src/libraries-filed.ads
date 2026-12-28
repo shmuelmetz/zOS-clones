@@ -61,6 +61,18 @@ package Libraries.Filed is
    overriding function Space_Of (A : Base) return Libraries.Space is
      (Level => Libraries.Space_Level, Modelled => False, others => 0);
 
+   --  Statistics, settled here for every format that has nowhere to put
+   --  them, which is the common case among archives: tar as it is written by
+   --  tar, 7z, ar, a compressed stream. A format with room of its own --
+   --  an IEBCOPY unload's directory entries, a pax header, a zip extra
+   --  field -- overrides these three (libraries.ads, and pds/FORMATS.md for
+   --  the mapping each defines).
+   overriding function Statistics_Held (A : Base) return Statistics_Support
+     is (None);
+   overriding function Statistics_Of_Format (A : Base)
+      return Statistics_Fidelity is (All_Absent);
+   overriding function Statistics_Mapping (A : Base) return String is ("");
+
    overriding function Member_Count (A : Base) return Natural;
    overriding function Member_Name (A : Base; Index : Positive)
       return String;

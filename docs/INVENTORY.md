@@ -152,6 +152,30 @@ Six differences a user may meet:
 Met in `pdsutil --space`, in `--add` and `--replace` when they run out of
 room, and in the refusals above.
 
+### What each archive format can keep of a member
+
+The original keeps the ISPF statistics in a directory entry's user data, so
+every format that carries a directory entry carries them and every format that
+does not, does not. This project reads several formats, and says which is which
+before anything is written (Shmuel, 28 December 2026: "some, e.g., iebcopy, can
+carry ispf statistics, but others, e.g., directory, 7z, cannot. for those
+formats with A support, define mappings").
+
+Ours: the abstract class (`pds/src/libraries.ads`) asks three questions of
+every format -- whether it keeps statistics at all (None, Native,
+By_Extension, Inherited), how faithfully field by field (Absent, Kept,
+Narrowed, Derived), and where in the format each statistic goes. `pdsutil
+--format <library>` prints all three. The mappings are defined in
+[pds/FORMATS.md](../pds/FORMATS.md): one keyword vocabulary for the formats
+that have room for a vendor's own data (tar's pax header, a zip entry
+comment), the user data layout for this project's own library format, and the
+original's own layout, read as it stands, for an IEBCOPY unload.
+
+Met today by the directory form, which keeps every statistic in its entry file,
+and by tar, which keeps none and says so. The other formats are drafted and not
+built (`pds/src/draft/`): the byte-stream library, IEBCOPY, XMIT, AWS tape,
+zip, 7z, and the compressed wrappers.
+
 ### The directory is indexed, not searched from one end
 
 The original has two forms, and this project follows the later one in its

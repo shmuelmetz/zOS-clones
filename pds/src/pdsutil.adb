@@ -22,6 +22,7 @@ with Ada.Text_IO;
 with Ada.Exceptions;
 with Diagnostics;
 with Ada.Strings.Fixed;
+with Ada.Strings.Maps;
 with Ada.Characters.Handling;
 with Ada.Calendar.Formatting;
 with Ada.Directories;
@@ -190,6 +191,8 @@ procedure Pdsutil is
                 " reuse=compress|atonce");
       Put_Line (Standard_Error,
                 "  pdsutil --space <library>");
+      Put_Line (Standard_Error,
+                "  pdsutil --format <library>");
       Put_Line (Standard_Error,
                 "  pdsutil --add|--replace <library> <member> <file>");
       Put_Line (Standard_Error,
@@ -899,6 +902,42 @@ begin
                       Count (Libraries.PDS.Directory_Octets_Used (L)) & " of " &
                       Count (Libraries.PDS.Directory_Octets (L)));
             Put_Line ("members         " & Count (L.Member_Count));
+         end;
+
+      elsif Command = "--format" then
+         --  What this format can and cannot keep, for a caller that is about
+         --  to write into it: the kind, what it cannot represent at all, and
+         --  the statistics contract field by field (libraries.ads,
+         --  pds/FORMATS.md). Answered for any format this utility can open.
+         declare
+            L : constant Libraries.Library_Access := Open_Library (Path);
+            Held : constant Libraries.Statistics_Support :=
+              L.Statistics_Held;
+            Fidelity : constant Libraries.Statistics_Fidelity :=
+              L.Statistics_Of_Format;
+            function Field_Name (F : Libraries.Statistic_Field) return String
+            is
+              (Ada.Characters.Handling.To_Lower
+                 (Ada.Strings.Fixed.Translate
+                    (Libraries.Statistic_Field'Image (F),
+                     Ada.Strings.Maps.To_Mapping ("_", "-"))));
+         begin
+            Put_Line ("kind            " & L.Kind);
+            Put_Line ("cannot-hold     " &
+                      (if L.Cannot_Represent = "" then "nothing"
+                       else L.Cannot_Represent));
+            Put_Line ("statistics      " &
+                      Ada.Characters.Handling.To_Lower
+                        (Libraries.Statistics_Support'Image (Held)));
+            if Libraries."/=" (Held, Libraries.None) then
+               Put_Line ("mapping         " & L.Statistics_Mapping);
+               for F in Libraries.Statistic_Field loop
+                  Put_Line ("  " & Field_Name (F) &
+                            [1 .. 22 - Field_Name (F)'Length => ' '] &
+                            Ada.Characters.Handling.To_Lower
+                              (Libraries.Field_Fidelity'Image (Fidelity (F))));
+               end loop;
+            end if;
          end;
 
       elsif Command = "--compress" then

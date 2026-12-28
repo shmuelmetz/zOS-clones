@@ -678,6 +678,18 @@ package body Libraries.PDS is
    --  model names, which is why it is the working form.
    overriding function Cannot_Represent (L : Handle) return String is ("");
 
+   overriding function Statistics_Held (L : Handle) return Statistics_Support
+     is (By_Extension);
+
+   overriding function Statistics_Of_Format (L : Handle)
+      return Statistics_Fidelity is (All_Kept);
+
+   overriding function Statistics_Mapping (L : Handle) return String is
+     ("the entry file PDSDIR, one line a member: version and modification" &
+      " as decimal numbers, created and changed as ISO dates with the" &
+      " change time to the second, the three line counts as decimal" &
+      " numbers, and the userid as up to eight characters");
+
    overriding function Content (L : Handle; Name : String) return String is
      (Whole_File (Member_Path (L, Name)));
 

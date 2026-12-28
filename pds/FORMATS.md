@@ -1,0 +1,190 @@
+# The archive formats, and what each can keep
+
+## 1. What this is
+
+A library is a holder of named members. This project reads and writes several
+kinds, and they are not equal: some record everything a partitioned data set's
+directory entry holds, some record a name and the octets and nothing else.
+This document says, format by format, what is kept and what is lost, and
+**defines the mapping** for every format that can keep the ISPF statistics at
+all.
+
+It exists because a copy must be able to say what it will cost before it is
+made (Shmuel, 28 December 2026: "some, e.g., iebcopy, can carry ispf
+statistics, but others, e.g., directory, 7z, cannot. for those formats with A
+support, define mappings"). The abstract class asks the question in a form a
+program can act on, in `src/libraries.ads`:
+
+    Statistics_Held       None | Native | By_Extension | Inherited
+    Statistics_Of_Format  Absent | Kept | Narrowed | Derived, per field
+    Statistics_Mapping    where each statistic goes, in words
+
+`pdsutil --format <library>` prints all three.
+
+The statistics themselves are the nine fields of `Members.Statistics`:
+version, modification, created date, changed date, changed time, initial,
+current and modified line counts, and the userid.
+
+## 2. The formats
+
+| Format | Where the members sit | Statistics | What else is lost |
+|---|---|---|---|
+| this project's library ([FORMAT.md](FORMAT.md)) | one byte stream, in clusters | **Native** | nothing |
+| directory with an entry file (`Libraries.PDS`) | files of the file system | **By_Extension**: the entry file PDSDIR | nothing |
+| directory with no entry file | files of the file system | **None** | statistics, record format and length, code page, numbering |
+| IEBCOPY unload | one file, the original's own unload | **Native** | nothing of the directory; the host's code page needs converting |
+| XMIT (TSO TRANSMIT) | one file, an unload inside control records | **Native** | as IEBCOPY |
+| AWS tape image | blocks of whatever was dumped | **Inherited** | what the dumped thing loses |
+| tar | one file, a header and the octets per member | **None** as tar writes it; **By_Extension** with a pax header | record format and length, code page |
+| zip | one file, compressed entries | **None** as zip writes it; **By_Extension** with a field of ours | record format and length, code page |
+| 7z | one file, compressed entries in a solid block | **None** | statistics, record format and length, code page, numbering |
+| gz, bz2, xz, Z | one compressed stream | **Inherited** from what is inside | what the inner format loses |
+| ar | one file, members with a short header | **None** | as 7z, and the names are short |
+
+Two notes on the table. A **directory** is two cases, not one: this project's
+own directory form keeps every statistic in the entry file PDSDIR among the
+members, and a directory written by anything else carries none -- which is why
+`Libraries.PDS` answers By_Extension rather than Native. And **tar and zip**
+are each one case in the code today, None, because nothing yet reads or writes
+the extension defined in section 3: the format could carry the statistics, the
+program does not. That is stated as unbuilt rather than claimed.
+
+## 3. The mapping for By_Extension formats: one vocabulary
+
+Tar and zip both have room for data of a vendor's own. Rather than a scheme
+per format, there is **one set of keywords**, written as `keyword=value` text,
+and each format says only where that text sits:
+
+| Keyword | Value | Statistic |
+|---|---|---|
+| `ZOSCLONES.level` | `1` | the level of this vocabulary, written first, so a reader knows what follows |
+| `ZOSCLONES.version` | decimal | version number |
+| `ZOSCLONES.modification` | decimal | modification number |
+| `ZOSCLONES.created` | `YYYY-MM-DD` | created date |
+| `ZOSCLONES.changed` | `YYYY-MM-DDThh:mm:ss` | changed date and time, one keyword for both |
+| `ZOSCLONES.lines.initial` | decimal | initial line count |
+| `ZOSCLONES.lines.current` | decimal | current line count |
+| `ZOSCLONES.lines.modified` | decimal | modified line count |
+| `ZOSCLONES.userid` | up to 8 characters | userid |
+| `ZOSCLONES.recfm` | `F`, `V`, `U` | record format: not a statistic, but lost with them |
+| `ZOSCLONES.lrecl` | decimal | record length |
+| `ZOSCLONES.codepage` | a code page name the service knows | the member's code page |
+| `ZOSCLONES.numbering` | `none`, `std`, `cob`, `std+cob`, `wylbur` | the numbering the member carries |
+
+Values are UTF-8. A keyword that is absent means the statistic is unknown,
+which is not the same as zero; a reader ignores keywords it does not know; a
+writer never invents a value to fill a keyword.
+
+**Where the text sits:**
+
+- **tar**: a pax extended header (type `x`) before the member's own header, in
+  pax's own `length key=value\n` form, so that every pax-aware tar reads and
+  copies it and no other tar is disturbed by it. The dates stay in the
+  keywords above rather than in pax's `mtime`, because `mtime` is the file's
+  modification time and the ISPF changed date is not that.
+- **zip**: the entry's own comment, as lines of `keyword=value`. The comment
+  is proposed over an extra field because an extra field needs a header id
+  assigned by the format's keeper, and an unregistered id collides silently,
+  whereas a comment is defined to be text and is visible to anyone listing the
+  archive. **[proposed]**
+
+## 4. The mapping for Native formats
+
+### 4.1 This project's own library format
+
+The directory entry's user data field ([FORMAT.md](FORMAT.md) section 3) holds
+the statistics in a fixed layout, octets most significant first, because the
+format travels between machines:
+
+| Octets | Field |
+|---|---|
+| 1 | level of this layout, 1 |
+| 1 | flags: which of the fields below were recorded |
+| 2 | version number |
+| 2 | modification number |
+| 4 | created date: year 2, month 1, day 1 |
+| 7 | changed date and time: year 2, month 1, day 1, hour, minute, second |
+| 4 | initial line count |
+| 4 | current line count |
+| 4 | modified line count |
+| 8 | userid, left justified, blank filled |
+
+Four octets to a line count, not two, because a member of this format may hold
+more lines than the original's halfword allowed, and a count that cannot be
+stored is a count that will be wrong. The flags octet is what keeps "not
+recorded" distinct from zero, which `Members.Statistics` already distinguishes
+in the program. **[proposed]**
+
+### 4.2 IEBCOPY unload, and XMIT
+
+An unload carries the data set's own directory entries, and the ISPF
+statistics sit in a directory entry's **user data**, which is where ISPF put
+them and where ISPF reads them. A member's entry in an unload therefore needs
+no mapping of ours: it needs the original's layout, read and written as it
+stands. The fields line up one for one --
+
+| Ours | Theirs |
+|---|---|
+| version, modification | the version and modification level in the user data |
+| created, changed | the creation and last-change dates, and the change time |
+| initial, current, modified lines | the three line counts |
+| userid | the userid, in the host's code page |
+
+-- with three things to settle before any code is written:
+
+1. the user data is in the host's code page, so the userid is converted
+   through the code page service and never copied octet for octet;
+2. the original's line counts are **halfwords**, so a member with more lines
+   than a halfword holds already had a wrong count on the original. Read it as
+   it stands and say so; never silently widen it;
+3. the exact offsets, the packing of the dates and the width of each field are
+   **not written here from memory**. They are to be taken from *z/OS ISPF
+   Services Guide* and *z/OS DFSMSdfp Utilities* (FORM codes to be filled in
+   from the editions used), and this section is **unverified until then**, per
+   framework.md section 8.2: a document that has not been read is named, not
+   quoted.
+
+XMIT wraps an unload in control records, so its mapping is 4.2 and nothing
+more: what remains to be written is the unwrapping, not another statistics
+layout.
+
+## 5. Inherited
+
+A tape image holds blocks of whatever was dumped to it; a compressed stream
+holds one archive of another format. Neither records a statistic of its own
+and neither loses one: the answer is whatever is inside. A holder of this kind
+reports `Inherited` and, asked for the mapping, gives the mapping of the
+format it found inside.
+
+## 6. What a program does with the answer
+
+- **Reading**: nothing changes. A member from a format with no statistics has
+  `Has_Stats` false, as it always has; no value is invented.
+- **Writing**: a copy into a format that cannot keep what the source has warns
+  and names the fields, which `Statistics_Of_Format` gives it field by field,
+  and the caller decides. A utility told to preserve the statistics and unable
+  to refuses, rather than writing half of them.
+- **Round trip**: a copy out and back into this project's own format keeps
+  everything only where the format in the middle was Native or By_Extension.
+  Through 7z, ar or a plain tar the statistics are gone for good, and the copy
+  says so before it starts rather than after.
+
+## 7. Open questions
+
+- Whether the zip mapping should use the entry comment (section 3) or ask the
+  format's keeper for an extra field id. The comment is proposed.
+- Whether a `Derived` line count -- counted from the member's records where
+  the format kept none -- should be offered at all, or whether an unknown
+  count should stay unknown. The fidelity type carries the case either way,
+  since a format may keep some fields and derive others.
+- Whether writing the pax header should be optional, since it makes an archive
+  that an old tar lists with an extra entry per member.
+
+## 8. Who decided what
+
+The requirement, the formats to cover and the distinction between those that
+can carry the statistics and those that cannot are Shmuel's (28 December 2026,
+quoted in section 1). The vocabulary of section 3, the layout of section 4.1
+and everything marked `[proposed]` are Claude's (Opus 5) draft, to be
+confirmed or replaced. Section 4.2 is unverified until the manuals it names
+are read.
