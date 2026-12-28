@@ -116,13 +116,47 @@ call check 'and who changed it', ,
 call check 'a member with none says no-stats', ,
     field(list, 'BETA'), 'no-stats'
 
+/* The allocation is the VOLUME's unit, not the library's property, so it is
+   restated and not carried (Shmuel, 28 December 2026: "a copy to a new pds
+   should use the target volume's geometry, not take it from the source").
+   A library created on a volume that allocates in 512 octets states its own
+   unit in its entry file, which is how one arrives here from elsewhere; the
+   copy must hold the same ROOM in the clusters of the volume it lands on. */
+hdr = work || sep || 'FROM512'
+call SysMkDir hdr
+call writeFile hdr || sep || 'PDSDIR', ,
+    'PDSDIR 2 lrecl=80 cluster=512 allocated=64 dirblocks=2' || '0A'x ,
+    || '# member|version|modification|created|changed|initial|current' ,
+    || '|modified|userid|recfm|lrecl|codepage|codepage-origin|numbering' ,
+    || '0A'x || 'GAMMA|.|.|.|.|.|.|.|.|.|.|.|.|none'
+call writeFile hdr || sep || 'GAMMA', 'gamma'
+
+space = run(exe, '--space' quoted(hdr))
+call check 'a library keeps the unit it was created with', ,
+    field(space, 'cluster-octets')~word(1), '512'
+call check 'and the allocation counted in it', field(space, 'allocated'), '64'
+
+restated = work || sep || 'RESTATED'
+out = run(exe, '--copy' quoted(hdr) quoted(restated))
+call check 'the copy takes its geometry from the volume it is on', ,
+    field(out, 'geometry')~word(1) \== '512', .true
+call check 'and restates the room rather than the number', ,
+    field(out, 'allocation')~caselessPos('restated') > 0, .true
+
+space = run(exe, '--space' quoted(restated))
+here512 = field(out, 'geometry')~word(1)
+call check 'the room is the same in octets', ,
+    field(space, 'allocated') * here512, 64 * 512
+call check 'and the copy allocates in the unit of its own volume', ,
+    field(space, 'cluster-octets')~word(1), here512
+
 /* A copy into a library that is already there leaves that library's own
    space alone: an allocation is somebody's choice, not a copy's. */
 other = work || sep || 'OTHER'
 call run exe, '--create' quoted(other) 'allocated=20'
 out = run(exe, '--copy' quoted(lib) quoted(other))
 call check 'a copy into an existing library keeps its space', ,
-    field(out, 'definition')~caselessPos('keeps its own space') > 0, .true
+    field(out, 'allocation')~caselessPos('untouched') > 0, .true
 after = run(exe, '--space' quoted(other))
 call check 'so its allocation is untouched', field(after, 'allocated'), '20'
 

@@ -1049,6 +1049,40 @@ platform are separate, in section 5.1.
    node is kept and in what they cost to write. Choosing the family is not
    choosing the structure (pds/FORMAT.md 3).
 
+0c. **Orthogonality: any instance of foo with any instance of bar**
+   (Shmuel, 24 December 2026, "plan for orthogonality", and 28 December 2026,
+   "orthogonality is a CS principle. support any instance of foo with any
+   instance of bar").
+
+   Where a facility has two independent things in it, **every** pairing of
+   them works, not the pairings somebody happened to try. Features are
+   dimensions, not a list of cases, and a gap in the grid is a defect even
+   when nobody has asked for that square yet.
+
+   The rule caught a real one here. `pdsutil --copy` has two independent
+   things: the library being copied, which carries the cluster size of the
+   volume it was created on, and the volume the copy is being written to,
+   which has a cluster size of its own. Any library with any volume -- and the
+   command supported only the diagonal, where the two sizes agree, because it
+   carried the source's allocation as a bare number of clusters. A library
+   from a 512-octet volume copied onto a 4096-octet one came out claiming 64
+   clusters of 4096: eight times the room it was given.
+
+   What makes the whole grid work is to keep the two apart:
+
+     * properties of the object itself -- record length, generations kept,
+       reuse policy, directory blocks -- are true wherever it sits, and are
+       copied as they stand;
+     * anything counted in a unit the surroundings define -- clusters of a
+       volume, sectors of a device, a host's code page -- is restated in the
+       units of the destination, or left unset with the reason given. Never
+       carried as a bare number.
+
+   So the copy now reads the cluster size of the volume it is writing to and
+   restates the room the source was given -- its clusters times its cluster
+   size -- in that unit, rounding up, which is every square of the grid and
+   not merely the diagonal.
+
 1. **The specification comes first, and stays true.** Code is written from a
    written specification, never from a memory of how the original behaved.
    A change in behavior changes the specification in the same series of

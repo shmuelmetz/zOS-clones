@@ -1074,8 +1074,36 @@ begin
                --  (pds/REQUIREMENTS.md, "What the library carries"). Only a
                --  source that is a library of this kind has them to give; an
                --  archive states none, and then the target keeps its own.
+               --
+               --  ANY LIBRARY WITH ANY VOLUME (Shmuel, 28 December 2026: "a
+               --  copy to a new pds should use the target volume's geometry,
+               --  not take it from the source", and "orthogonality is a CS
+               --  principle. support any instance of foo with any instance of
+               --  bar"). The two independent things here are the library
+               --  being copied, which carries the cluster size of the volume
+               --  it was created on, and the volume being written to, which
+               --  has its own. Every pairing must work, not the diagonal
+               --  where the two agree. What a library carries therefore falls
+               --  into two kinds, and one step cannot carry both:
+               --
+               --    LOGICAL -- lrecl, maxgens, reuse, dirblocks. Properties of
+               --      the library itself, in units of their own, true wherever
+               --      it sits. These travel.
+               --    PHYSICAL -- the allocation, counted in CLUSTERS, which is
+               --      the unit of the volume the library was created on. A
+               --      number of clusters means nothing away from that volume,
+               --      so it is NOT carried: what is carried is the room it
+               --      stood for, in octets, which the target then expresses in
+               --      its own cluster size.
                Source_Is_A_PDS : constant Boolean :=
                  Exists (Path) and then Kind (Path) = Directory;
+               Target_Cluster : constant Natural :=
+                 Libraries.PDS.Cluster_Octets (To);
+               Converted : Boolean := False;   --  the room was restated
+               Room_Lost : Boolean := False;   --  one side has no geometry
+               Source_Cluster : Natural := 0;
+               Source_Clusters : Natural := 0;
+               Target_Clusters : Natural := 0;
             begin
                if Source_Is_A_PDS then
                   declare
@@ -1087,15 +1115,42 @@ begin
                      Libraries.PDS.Set_Maximum_Generations
                        (To, Libraries.PDS.Maximum_Generations (S));
                      Libraries.PDS.Set_Reuse (To, Libraries.PDS.Reuse (S));
-                     --  The space is carried only into a library this command
-                     --  created. A library that was already there has an
-                     --  allocation of somebody's choosing, and a copy into it
-                     --  is not licence to change it.
+                     --  Logical, and therefore carried as it stands: a
+                     --  directory block is 256 octets by the original's
+                     --  definition, not by any volume's.
+                     Libraries.PDS.Set_Directory_Blocks
+                       (To, Libraries.PDS.Directory_Blocks (S));
+
+                     --  Physical, and therefore restated. The room the source
+                     --  was given is its clusters times its cluster size; the
+                     --  target expresses that room in the cluster size of the
+                     --  volume it is on, rounding up, because a part cluster
+                     --  is a cluster. Only into a library this command
+                     --  created: one that was already there has an allocation
+                     --  of somebody's choosing, and a copy into it is not
+                     --  licence to change it.
                      if Fresh then
-                        Libraries.PDS.Set_Allocated_Clusters
-                          (To, Libraries.PDS.Allocated_Clusters (S));
-                        Libraries.PDS.Set_Directory_Blocks
-                          (To, Libraries.PDS.Directory_Blocks (S));
+                        Source_Cluster := Libraries.PDS.Cluster_Octets (S);
+                        Source_Clusters :=
+                          Libraries.PDS.Allocated_Clusters (S);
+                        if Source_Clusters = 0 then
+                           null;   --  the source states no allocation; so
+                                   --  does the copy, and --space says so
+                        elsif Source_Cluster = 0 or else Target_Cluster = 0
+                        then
+                           --  One of the two file systems did not say how it
+                           --  allocates, so there is no honest conversion.
+                           --  Nothing is set, and the report says why: a
+                           --  guessed allocation is worse than none.
+                           Room_Lost := True;
+                        else
+                           Target_Clusters :=
+                             (Source_Clusters * Source_Cluster
+                              + Target_Cluster - 1) / Target_Cluster;
+                           Libraries.PDS.Set_Allocated_Clusters
+                             (To, Target_Clusters);
+                           Converted := True;
+                        end if;
                      end if;
                   end;
                end if;
@@ -1140,13 +1195,42 @@ begin
                Put_Line ("waste-after     " &
                          Count (Libraries.PDS.Wasted_Clusters (To)) &
                          " clusters");
+               --  The two dimensions are reported apart, because they
+               --  travelled differently.
                Put_Line ("definition      " &
                          (if Source_Is_A_PDS
-                          then "carried: lrecl, maxgens, reuse" &
-                               (if Fresh then ", allocated, dirblocks"
-                                else " (the target keeps its own space)")
+                          then "carried: lrecl, maxgens, reuse, dirblocks"
                           else "the source is a " & From.Kind &
                                " and states none; the target keeps its own"));
+               Put_Line ("geometry        " &
+                         (if Target_Cluster = 0
+                          then "not modelled: this file system did not say" &
+                               " how it allocates"
+                          else Count (Target_Cluster) &
+                               " octets to the cluster, from the volume the" &
+                               " copy is on"));
+               Put_Line ("allocation      " &
+                         (if not Fresh
+                          then "untouched: the target was already there"
+                          elsif not Source_Is_A_PDS
+                          then "none stated: the source is a " & From.Kind
+                          elsif Room_Lost
+                          then "not stated: the source has " &
+                               Count (Source_Clusters) & " clusters and one" &
+                               " of the two file systems did not say how it" &
+                               " allocates, so the room cannot be restated" &
+                               " here. Give it with --set-library" &
+                               " allocated=<clusters>"
+                          elsif Converted
+                          then Count (Target_Clusters) & " clusters of " &
+                               Count (Target_Cluster) & ", for the " &
+                               Count (Source_Clusters) & " of " &
+                               Count (Source_Cluster) &
+                               " the source was given" &
+                               (if Source_Cluster = Target_Cluster
+                                then " (the same unit)"
+                                else " (the same room, restated)")
+                          else "none: the source states none"));
                Put_Line ("statistics      " &
                          (if Libraries."=" (From.Statistics_Held,
                                             Libraries.None)
