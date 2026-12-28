@@ -155,7 +155,8 @@ package body Volume_Geometry is
          --  A file system with no device behind it -- a tmpfs, a procfs, an
          --  overlay -- leaves the sector 0. The cluster is what a library is
          --  counted in, so space is still modelled there.
-         return (Cluster_Octets => Cluster_Octets,
+         return (Level          => Units_Level,
+                 Cluster_Octets => Cluster_Octets,
                  Sector_Octets  => Natural'Max (Device_Sector, 0));
       end;
    end Of_Path;

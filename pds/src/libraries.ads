@@ -53,7 +53,11 @@ package Libraries is
    --  December 2026: "it's an allocation and chaining issue, not just
    --  quota"). A holder that models no space answers Modelled => False,
    --  and its other fields are then 0.
+   --  The level of this structure, carried in it, by the same rule.
+   Space_Level : constant := 1;
+
    type Space is record
+      Level            : Positive := Space_Level;
       Modelled         : Boolean := False;
       Unit_Octets      : Natural := 0;   --  0 where the holder allocates none
       Allocated_Octets : Natural := 0;

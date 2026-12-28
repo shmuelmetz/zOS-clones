@@ -258,7 +258,8 @@ package body Volume_Geometry is
          --  A device that will not answer leaves the sector 0: a network
          --  share, or a driver without the alignment query. The cluster is
          --  what a library is counted in, so space is still modelled.
-         return (Cluster_Octets => Cluster_Octets,
+         return (Level          => Units_Level,
+                 Cluster_Octets => Cluster_Octets,
                  Sector_Octets  => Device_Sector);
       end;
    exception

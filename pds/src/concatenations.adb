@@ -58,7 +58,7 @@ package body Concatenations is
       Check_Index (C, Index);
       case C.Parts (Index).Sort is
          when A_Library       => return C.Parts (Index).Held.Space_Of;
-         when A_Concatenation => return (Modelled => False, others => 0);
+         when A_Concatenation => return (Level => Libraries.Space_Level, Modelled => False, others => 0);
       end case;
    end Part_Space;
 

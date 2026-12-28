@@ -825,7 +825,8 @@ package body Libraries.PDS is
       --  rule lives that a file occupies whole clusters; two copies of that
       --  arithmetic is two answers waiting to differ.
       return Volume_Geometry.Clusters_Occupied
-               ((Cluster_Octets => L.Cluster_Size,
+               ((Level          => Volume_Geometry.Units_Level,
+                 Cluster_Octets => L.Cluster_Size,
                  Sector_Octets  => L.Device_Sector),
                 Octets);
    end Clusters_For;
@@ -890,8 +891,9 @@ package body Libraries.PDS is
    end Directory_Octets_Used;
 
    overriding function Space_Of (L : Handle) return Libraries.Space is
-     (if not Space_Modelled (L) then (Modelled => False, others => 0)
-      else (Modelled         => True,
+     (if not Space_Modelled (L) then (Level => Libraries.Space_Level, Modelled => False, others => 0)
+      else (Level            => Libraries.Space_Level,
+            Modelled         => True,
             Unit_Octets      => L.Cluster_Size,
             Allocated_Octets => L.Allocation * L.Cluster_Size,
             Used_Octets      => Used_Clusters (L) * L.Cluster_Size,

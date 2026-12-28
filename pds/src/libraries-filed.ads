@@ -37,7 +37,7 @@ package Libraries.Filed is
    --  nothing of its own: its room is the file system's business and not
    --  the library's, so there is no quota here to model.
    overriding function Space_Of (A : Base) return Libraries.Space is
-     (Modelled => False, others => 0);
+     (Level => Libraries.Space_Level, Modelled => False, others => 0);
 
    overriding function Member_Count (A : Base) return Natural;
    overriding function Member_Name (A : Base; Index : Positive)

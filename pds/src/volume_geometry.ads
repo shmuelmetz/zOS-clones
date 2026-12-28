@@ -45,7 +45,15 @@ package Volume_Geometry is
    --  volume without a device is still a volume whose space is modelled.
    --  That is the difference between the two fields, and the reason only one
    --  of them is required.
+   --  The level of this structure, carried in it: his rule of 28 December
+   --  2026, "in all visible major data structures, include an architectural
+   --  level ... part of the structure itself". A caller that is handed a
+   --  Units can see which shape it is in; level 1 is the cluster, the
+   --  device sector, and nothing else.
+   Units_Level : constant := 1;
+
    type Units is record
+      Level          : Positive := Units_Level;
       Cluster_Octets : Positive;
       Sector_Octets  : Natural;
    end record;
