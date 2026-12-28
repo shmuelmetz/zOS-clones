@@ -294,15 +294,30 @@ being written is locked for the write, and a library whose directory is being
 rewritten is locked for that. A lock that cannot be taken is reported with the
 name of the library or member and what holds it, never waited on silently.
 
+**Generations are kept, and are built in from the start.** Decided by Claude
+from his standing rules, 27 December 2026, and subject to his correction: the
+rule for this repository is to design clean rather than leave a mess to clear
+up, and this section's own reason for settling the data model first is that
+generations cannot be added later without changing every caller. Deferring
+them would also drop a requirement of the original to save work now, which
+needs his permission, not mine.
+
+How they work: a member's generations are numbered relative to the current
+one, 0 for current and negative backwards, as z/OS numbers them. The library
+records how many it keeps, nothing is kept for a library whose limit is zero,
+and a member list shows what exists. Where they live is the directory entry's
+business, not the caller's: a generation is reached through the package, never
+by naming a file, so the layout on disk can change without touching a caller.
+What is not promised is the original's physical organization -- GDGs, a
+maximum, and the rules for rolling off are inventory entries to write, not
+behavior to guess at here.
+
 **Still to decide** (issue 1):
 
-1. **Generations.** Whether member generations are kept as z/OS keeps them, and
-   if so how many and where. Until that is answered the directory entry carries
-   the field and nothing writes it.
-2. **Whether a library may be a container file after all**, for carrying a
+1. **Whether a library may be a container file after all**, for carrying a
    library about as one object -- an export format rather than the working
    form.
-3. **What a concatenation is** when the parts are directories on different
+2. **What a concatenation is** when the parts are directories on different
    volumes with different code pages: whether that is allowed, and which part's
    attributes a member inherits.
 
