@@ -48,7 +48,7 @@ package body File_Attributes is
       use Interfaces.C.Strings;
       P      : chars_ptr := New_String (Path);
       N      : chars_ptr := New_String (Full_Name (Name));
-      Buffer : aliased char_array (1 .. Max_Value) := (others => char'First);
+      Buffer : aliased char_array (1 .. Max_Value) := [others => char'First];
       Length : int;
    begin
       Length := C_Get (P, N, Buffer (1)'Access, int (Max_Value));

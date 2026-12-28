@@ -36,8 +36,20 @@ with Diagnostics;
 
 package body Volume_Geometry is
 
-   --  The unit POSIX counts a file's allocation in, and so the sector here.
+   --  The unit POSIX counts a file's allocation in (st_blocks). It is an
+   --  accounting unit, not a medium's, so it is not reported as the sector;
+   --  it survives here only as the figure a cluster must be a multiple of.
    POSIX_Block_Octets : constant := 512;
+
+   --  The device's own sector, from the operating-system layer in
+   --  posix/c_volume.c: the octets the device reads and writes, which
+   --  statvfs does not report. -1 where there is no device to ask -- a
+   --  tmpfs, a procfs, an overlay, a driver that does not answer -- and then
+   --  this body refuses rather than inventing a figure (Shmuel, 28 December
+   --  2026: "Report the device's sector").
+   function Device_Sector_Octets
+     (Path : Interfaces.C.Strings.chars_ptr) return Interfaces.C.int
+   with Import, Convention => C, External_Name => "zc_physical_sector";
 
    --  Bigger than any allocation unit a file system uses, and small enough
    --  that a word read from the wrong position is unlikely to pass for one.
@@ -94,6 +106,8 @@ package body Volume_Geometry is
       Storage   : aliased Statvfs_Storage := [others => 0];
       Path_For_C : Interfaces.C.Strings.chars_ptr :=
         Interfaces.C.Strings.New_String (Absolute_Path);
+      Path_For_Device : Interfaces.C.Strings.chars_ptr :=
+        Interfaces.C.Strings.New_String (Absolute_Path);
 
       Answered       : Interfaces.C.int;
       Cluster_Octets : Natural;
@@ -132,8 +146,26 @@ package body Volume_Geometry is
             " the call wrote nothing");
       end if;
 
-      return (Sector_Octets  => POSIX_Block_Octets,
-              Cluster_Octets => Cluster_Octets);
+      declare
+         Device_Sector : constant Integer :=
+           Integer (Device_Sector_Octets (Path_For_Device));
+      begin
+         Interfaces.C.Strings.Free (Path_For_Device);
+
+         if Device_Sector <= 0 then
+            Diagnostics.Fail
+              (Unknown'Identity,
+               "the device holding " & Absolute_Path & " would not say how" &
+               " large its sectors are. The file system allocates in blocks" &
+               " of" & Natural'Image (Cluster_Octets) & " octets, but what" &
+               " the device itself reads and writes is what this reports," &
+               " and a file system with no device behind it -- a tmpfs, a" &
+               " procfs, an overlay -- has no such figure to give");
+         end if;
+
+         return (Sector_Octets  => Device_Sector,
+                 Cluster_Octets => Cluster_Octets);
+      end;
    end Of_Path;
 
 end Volume_Geometry;

@@ -23,8 +23,10 @@
 --
 --  Written by Claude (Opus 5) for the zOS-clones project, 28 December 2026.
 
+with Interfaces;
 with Interfaces.C;
 with Ada.Directories;
+with System;
 with Ada.Strings.UTF_Encoding.Wide_Strings;
 with Diagnostics;
 
@@ -55,6 +57,69 @@ package body Volume_Geometry is
       Buffer_Length    : DWORD) return Interfaces.C.int
    with Import, Convention => Stdcall, External_Name => "GetVolumePathNameW";
 
+   --  What follows asks the device itself for its sector, which
+   --  GetDiskFreeSpaceW does not report: that call answers the sector the
+   --  volume presents, and on an Advanced Format disk the device writes
+   --  4096 octets while presenting 512 (Shmuel, 28 December 2026: "Report
+   --  the device's sector"). The query is StorageAccessAlignmentProperty,
+   --  put to a handle on the volume opened with no access rights at all,
+   --  which asks for information about the device without asking to read it
+   --  and so needs no privilege.
+   Storage_Access_Alignment_Property : constant DWORD := 6;
+   Property_Standard_Query           : constant DWORD := 0;
+
+   --  IOCTL_STORAGE_QUERY_PROPERTY, as winioctl.h composes it.
+   Ioctl_Storage_Query_Property : constant DWORD := 16#2D1400#;
+
+   Open_Existing     : constant DWORD := 3;
+   File_Share_Read   : constant DWORD := 1;
+   File_Share_Write  : constant DWORD := 2;
+   Invalid_Handle    : constant := -1;
+
+   type Handle is new Interfaces.Integer_64;
+
+   type Storage_Property_Query is record
+      Property_Id           : DWORD;
+      Query_Type            : DWORD;
+      Additional_Parameters : DWORD;
+   end record
+   with Convention => C;
+
+   type Storage_Access_Alignment_Descriptor is record
+      Version                         : DWORD;
+      Size                            : DWORD;
+      Bytes_Per_Cache_Line            : DWORD;
+      Bytes_Offset_For_Cache_Alignment : DWORD;
+      Bytes_Per_Logical_Sector        : DWORD;
+      Bytes_Per_Physical_Sector       : DWORD;
+      Bytes_Offset_For_Sector_Alignment : DWORD;
+   end record
+   with Convention => C;
+
+   function Create_File
+     (File_Name             : Interfaces.C.wchar_array;
+      Desired_Access        : DWORD;
+      Share_Mode            : DWORD;
+      Security_Attributes   : System.Address;
+      Creation_Disposition  : DWORD;
+      Flags_And_Attributes  : DWORD;
+      Template_File         : System.Address) return Handle
+   with Import, Convention => Stdcall, External_Name => "CreateFileW";
+
+   function Close_Handle (Object : Handle) return Interfaces.C.int
+   with Import, Convention => Stdcall, External_Name => "CloseHandle";
+
+   function Device_Io_Control
+     (Device          : Handle;
+      Control_Code    : DWORD;
+      In_Buffer       : access Storage_Property_Query;
+      In_Size         : DWORD;
+      Out_Buffer      : access Storage_Access_Alignment_Descriptor;
+      Out_Size        : DWORD;
+      Bytes_Returned  : access DWORD;
+      Overlapped      : System.Address) return Interfaces.C.int
+   with Import, Convention => Stdcall, External_Name => "DeviceIoControl";
+
    --  The mount point of the volume holding a path: "C:\", "C:\mnt\data\" or
    --  "\\server\share\", as the system reports it.
    function Mount_Point_Of (Path : String) return Interfaces.C.wchar_array is
@@ -83,6 +148,76 @@ package body Volume_Geometry is
       return Mount_Point;
    end Mount_Point_Of;
 
+   --  The device's own sector, for the volume mounted at Mount_Point, or 0
+   --  where there is no device to ask: a network share, a volume whose
+   --  driver does not answer the query. 0 means "not available", and Of_Path
+   --  turns it into a refusal rather than a number.
+   function Device_Sector_Octets
+     (Mount_Point : Interfaces.C.wchar_array) return Natural
+   is
+      --  "\\.\C:" -- the volume as a device, which is the mount point
+      --  without its trailing separator. A mount point that is not a drive
+      --  letter (a share, a volume mounted on a directory) names no device
+      --  this way, and the open fails, which is the answer.
+      Device_Prefix : constant Wide_String := "\\.\";
+
+      Mounted_At : constant Wide_String :=
+        Interfaces.C.To_Ada (Mount_Point);
+      Without_Separator : constant Wide_String :=
+        (if Mounted_At'Length > 0
+           and then Mounted_At (Mounted_At'Last) = '\'
+         then Mounted_At (Mounted_At'First .. Mounted_At'Last - 1)
+         else Mounted_At);
+
+      Volume : Handle;
+      Query  : aliased Storage_Property_Query :=
+        (Property_Id           => Storage_Access_Alignment_Property,
+         Query_Type            => Property_Standard_Query,
+         Additional_Parameters => 0);
+      Alignment : aliased Storage_Access_Alignment_Descriptor :=
+        (others => 0);
+      Returned  : aliased DWORD := 0;
+      Answered  : Interfaces.C.int;
+   begin
+      Volume :=
+        Create_File
+          (File_Name            =>
+             Interfaces.C.To_C (Device_Prefix & Without_Separator),
+           Desired_Access       => 0,   --  information only: no privilege
+           Share_Mode           => File_Share_Read + File_Share_Write,
+           Security_Attributes  => System.Null_Address,
+           Creation_Disposition => Open_Existing,
+           Flags_And_Attributes => 0,
+           Template_File        => System.Null_Address);
+
+      if Volume = Invalid_Handle then
+         return 0;
+      end if;
+
+      Answered :=
+        Device_Io_Control
+          (Device         => Volume,
+           Control_Code   => Ioctl_Storage_Query_Property,
+           In_Buffer      => Query'Access,
+           In_Size        => Query'Size / 8,
+           Out_Buffer     => Alignment'Access,
+           Out_Size       => Alignment'Size / 8,
+           Bytes_Returned => Returned'Access,
+           Overlapped     => System.Null_Address);
+
+      declare
+         Closed : constant Interfaces.C.int := Close_Handle (Volume);
+         pragma Unreferenced (Closed);
+      begin
+         null;
+      end;
+
+      if Integer (Answered) = 0 then
+         return 0;
+      end if;
+      return Natural (Alignment.Bytes_Per_Physical_Sector);
+   end Device_Sector_Octets;
+
    function Of_Path (Path : String) return Units is
       Mount_Point : constant Interfaces.C.wchar_array := Mount_Point_Of (Path);
 
@@ -107,13 +242,35 @@ package body Volume_Geometry is
       then
          Diagnostics.Fail
            (Unknown'Identity,
-            "the volume holding " & Path & " did not answer with its sector" &
-            " and cluster size");
+            "the volume holding " & Path & " did not answer with its" &
+            " allocation unit");
       end if;
 
-      return (Sector_Octets  => Positive (Octets_Per_Sector),
-              Cluster_Octets =>
-                Positive (Octets_Per_Sector * Sectors_Per_Cluster));
+      --  The cluster is the file system's: the sectors it presents, times
+      --  the octets it presents in each. The sector reported is the
+      --  device's, which is a different question and is asked of the device.
+      declare
+         Cluster_Octets : constant Positive :=
+           Positive (Octets_Per_Sector * Sectors_Per_Cluster);
+         Device_Sector  : constant Natural :=
+           Device_Sector_Octets (Mount_Point);
+      begin
+         if Device_Sector = 0 then
+            Diagnostics.Fail
+              (Unknown'Identity,
+               "the device holding " & Path & " would not say how large its" &
+               " sectors are. The volume allocates in clusters of" &
+               Natural'Image (Cluster_Octets) & " octets and presents" &
+               Natural'Image (Natural (Octets_Per_Sector)) &
+               "-octet sectors, but what the device itself reads and writes" &
+               " is what this reports, and a network share or a driver that" &
+               " does not answer the alignment query has no such figure to" &
+               " give");
+         end if;
+
+         return (Sector_Octets  => Device_Sector,
+                 Cluster_Octets => Cluster_Octets);
+      end;
    exception
       when Ada.Strings.UTF_Encoding.Encoding_Error =>
          Diagnostics.Fail
