@@ -312,22 +312,41 @@ What is not promised is the original's physical organization -- GDGs, a
 maximum, and the rules for rolling off are inventory entries to write, not
 behavior to guess at here.
 
-**Still open, and of which kind** (issue 1). He asked on 27 December 2026 what
+**Both answered, 27 December 2026** (issue 1). He asked what
 these two were, which was fair: neither was stated plainly enough to act on.
-Restated, one is his and one is ours.
+Restated and then settled by him, both turned out to be design, not scope.
 
-1. **Carrying a library about as one object** -- a requirement question. The
-   working form is settled above: a directory. What is not settled is whether
-   the package must also read and write a whole library as a single file, and
-   if so, in whose format. Two different things wear that name. A plain
-   archive, `tar` or `zip` of the directory, needs no decision and no code of
-   ours: the platform already has it. An **IEBCOPY unload data set** is
-   another matter -- a z/OS-format sequential file produced by `IEBCOPY ...
-   UNLOAD`, which is how a PDS actually travels between mainframe sites. To
-   read or write one is to implement its record format, and it is worth doing
-   only if libraries must be interchanged with a real z/OS system. That is
-   scope, which is why it is his: **must a library move to and from z/OS, or
-   only between our own installations?**
+1. **Carrying a library about as one object -- answered, and it was never a
+   scope question** (Shmuel, 27 December 2026): "archives are archives; who
+   creates them is irrelevant. This is a use case for subclassing." I had
+   split the question by who wrote the format -- a `tar` or `zip` the platform
+   already makes, against an IEBCOPY unload data set from z/OS -- and asked
+   whether z/OS interchange was in scope. That is the wrong axis. What every
+   one of them is, is a file holding a set of named members with their
+   attributes.
+
+   So: **an abstract archive class**, with one subclass per format. The class
+   settles what an archive does -- open, list the members, read one, write
+   one, close, and say what it cannot represent -- and each subclass knows
+   only its own format: `tar`, `zip`, an IEBCOPY unload data set, a TSO
+   `TRANSMIT` (XMIT) file, an AWS tape image. A new format is a new subclass
+   and nothing else changes; no format is privileged, and none has to be
+   written before the others. The rest of the system sees only the abstract
+   class, so an export is "write this library to that archive" whatever the
+   archive turns out to be, and the library itself stays a directory.
+
+   **Code pages across that boundary** follow his second note of the same
+   day, taken as the design: a **default code page for external files**, which
+   an installation sets and a caller may override; a way to **name a code page
+   with the archive**, since the archive as a whole is usually in one; and a
+   way to **assign a code page to an individual member of a simulated PDS**,
+   for the archive that mixes them. The member's code page belongs in the
+   directory entry, which 4.1 already keeps as a file of its own, so a member
+   read later is read in the page it was written in. A member whose page is
+   not recorded is read in the default, and that it was the default and not a
+   recorded value is itself recorded, so a later correction knows what it is
+   correcting. An archive format that cannot carry a code page at all says so
+   through the class's "what it cannot represent", rather than guessing.
 2. **A concatenation whose parts are in different code pages** -- a design
    decision, and here it is. Mixing is allowed: a concatenation is a search
    order over libraries, and nothing about it requires the parts to agree.
