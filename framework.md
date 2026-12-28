@@ -264,25 +264,39 @@ the name.
 
 **Extended attributes, which he raised in the same breath** ("whether to
 exploit extended attributes where they're supported"): worth exploiting, but
-not as the store. Three platforms offer them in three shapes -- OS/2 and
-ArcaOS have real extended attributes on JFS and HPFS, Linux and the BSDs have
-`user.*` extended attributes, Windows has alternate data streams on NTFS --
-and all three are lost by the ordinary ways a file travels: FAT32 keeps none
-of them, most archive formats drop them, and a file sent through mail or a
-web form arrives bare. A store that vanishes when a member is e-mailed is not
-a store.
+not as the store.
+
+**Support is a property of the file system, not of the platform.** On Linux
+ext2, ext3, ext4, XFS, Btrfs, JFS, ZFS, F2FS, UBIFS and others carry extended
+attributes, in the `user.` namespace for anything that is not the kernel's
+own; `tmpfs` does for `user.` attributes on current kernels, and `vfat`,
+`exfat` and `ntfs3` mounted for interchange carry none -- so the same Linux
+system both has them and has not, depending on where a library sits. The same
+holds elsewhere: OS/2 and ArcaOS have them on JFS and HPFS but not on FAT or
+FAT32; the BSDs have them on UFS2 and ZFS, FreeBSD in its own namespaces;
+macOS has them on APFS and HFS+; Windows has alternate data streams on NTFS
+and nothing on FAT32 or exFAT. So the package never decides this from the
+platform it was built for: it asks the file system the library is on, at run
+time, and remembers the answer per library.
+
+Where they do exist, they are still lost by the ordinary ways a file travels:
+a copy to a FAT32 stick keeps none of them, most archive formats drop them
+unless asked (GNU `tar` needs `--xattrs`, `zip` does not carry them at all),
+and a file sent through mail or a web form arrives bare. A store that
+vanishes when a member is e-mailed is not a store, which is why the entry
+file is the store wherever the library lives.
 
 So they are used for the one thing the entry file cannot do: **a member
 carried on its own**, away from its library, where the entry file does not
-travel with it. On a platform that has them, the package also writes a
+travel with it. Where the file system carries them, the package also writes a
 member's statistics, record format and code page into that member's own
 extended attributes, and reads them when a loose file is brought into a
 library -- which turns "a file copied in has no statistics" into "a file
 copied in keeps what it knew". The entry file stays authoritative where the
 two disagree, because it is the one a user can see and fix, and the
 disagreement is reported rather than resolved silently. Which platforms get
-this, and in what order, follows 5.1; a platform without extended attributes
-loses nothing it has today. The access itself belongs behind the
+this, and in what order, follows 5.1; a file system without extended
+attributes loses nothing a library on it has today. The access itself belongs behind the
 operating-system layer, like every other platform difference, so no caller
 knows which of the three shapes it is talking to.
 
