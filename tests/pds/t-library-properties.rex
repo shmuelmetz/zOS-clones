@@ -1,0 +1,162 @@
+/* t-library-properties.rex -- what the LIBRARY carries, and what a member
+   name may be.
+
+   Shmuel, 25 December 2026 (the original simulated-PDS todo) and his
+   corrections of 28 December:
+
+       Member names may use any Unicode alphanumeric, #, $, @, _
+       library carries default record length
+       library: generations, statistics
+       sequnce #: do you believe in magic?  (a sequence number is recorded,
+           in contrast to a physical line number, which is derived)
+
+   Written with LLM assistance from Claude (Opus 5), 28 December 2026.
+
+   Needs build\pds\pdsutil (make pds). */
+
+repo = '..\..\'
+exe = repo'build\pds\pdsutil.exe'
+if \ .File~new(exe)~exists then do
+    exe = repo'build\pds\pdsutil'
+    if \ .File~new(exe)~exists then do
+        say 'skip: build\pds\pdsutil is not built; run make pds'
+        return 0
+    end
+end
+
+sep = .File~separator
+work = value('TEMP',,'ENVIRONMENT')
+if work == '' then work = '.'
+work = work || sep || 'zos-clones-libprops-test'
+call cleanUp work
+call SysMkDir work
+lib = work || sep || 'LIB'
+call SysMkDir lib
+
+call writeFile lib || sep || 'ALPHA', 'alpha' || '0D0A'x
+call writeFile lib || sep || 'BET$A#1', 'the mainframe characters' || '0D0A'x
+call writeFile lib || sep || 'TAKE_2', 'and the underscore' || '0D0A'x
+
+/* The names rule: Unicode letters and digits, #, $, @, _ and nothing else. */
+out = run(exe, '--list' quoted(lib))
+call check 'a plain name is a member name', out~pos('ALPHA') > 0, .true
+call check 'so is one with $ and #', out~pos('BET$A#1') > 0, .true
+call check 'and one with an underscore', out~pos('TAKE_2') > 0, .true
+
+/* A file whose name is not a member name is refused, and the message names
+   the character and where it is, not just the rule. */
+call writeFile lib || sep || 'HAS SPACE', 'not a member name' || '0D0A'x
+out = run(exe, '--list' quoted(lib))
+call check 'a name with a space is refused', ,
+    out~caselessPos('member name') > 0, .true
+call check 'and the character is named', out~pos('U+0020') > 0, .true
+call SysFileDelete lib || sep || 'HAS SPACE'
+
+/* The library carries a default record length: a member with no length of
+   its own takes the library's, and where neither states one it is not
+   known rather than invented. */
+call run exe, '--set' quoted(lib) 'ALPHA lrecl=100'
+show = run(exe, '--show' quoted(lib) 'ALPHA')
+call check 'a member may carry its own record length', ,
+    field(show, 'lrecl'), '100'
+show = run(exe, '--show' quoted(lib) 'TAKE_2')
+call check 'and where it does not, the length is not known', ,
+    field(show, 'lrecl'), 'unspecified'
+
+/* The library's own properties: a default record length and how many
+   generations it keeps. They are recorded in the entry file's header, so
+   they survive a reload, and they read as "unset" where nothing was
+   recorded -- "unset" is not a length. */
+out = run(exe, '--list' quoted(lib))
+call check 'a library with nothing recorded has no default length', ,
+    field(out, 'library-lrecl'), 'unset'
+call check 'and keeps no stated number of generations', ,
+    field(out, 'library-maxgens'), 'unset'
+
+call run exe, '--set-library' quoted(lib) 'lrecl=80 maxgens=3'
+out = run(exe, '--list' quoted(lib))
+call check 'a library carries a default record length', ,
+    field(out, 'library-lrecl'), '80'
+call check 'and the generations it keeps', ,
+    field(out, 'library-maxgens'), '3'
+call check 'and its members are still all there', ,
+    out~pos('BET$A#1') > 0, .true
+
+/* A property the version does not know is a complaint, not something to
+   pass over: a reader that ignored it would drop what a writer meant. */
+out = run(exe, '--set-library' quoted(lib) 'blocksize=27998')
+call check 'a library property this version does not know is refused', ,
+    out~caselessPos('lrecl and maxgens') > 0, .true
+
+/* Statistics are per member, in the entry, as before: the library's entry
+   file is where both live. */
+call run exe, '--set' quoted(lib) 'ALPHA version=1 modified=3 userid=SHMUEL'
+show = run(exe, '--show' quoted(lib) 'ALPHA')
+call check 'the library keeps the member statistics', ,
+    field(show, 'version'), '1'
+call check 'including who changed it', field(show, 'userid'), 'SHMUEL'
+
+/* A physical line number is derived and always there; a sequence number is
+   recorded, and where none is recorded there is none to show. */
+lines = run(exe, '--lines' quoted(lib) 'ALPHA')
+call check 'an unnumbered member still has its lines', ,
+    lines~caselessPos('alpha') > 0, .true
+call check 'and claims no sequence number', ,
+    lines~pos('0.000') = 0, .true
+
+call cleanUp work
+return 0
+
+/* ------------------------------------------------------------------ */
+
+quoted: procedure
+    return '"' || arg(1) || '"'
+
+writeFile: procedure
+    use strict arg path, text
+    s = .Stream~new(path)
+    s~open('write replace')
+    s~charout(text)
+    s~close
+    return
+
+run: procedure
+    use strict arg exe, args
+    out = .array~new
+    err = .array~new
+    address system '"'exe'"' args with output using (out) error using (err)
+    text = ''
+    do line over out
+        text = text || line || '0A'x
+    end
+    do line over err
+        text = text || line || '0A'x
+    end
+    return text
+
+field: procedure
+    use strict arg text, name
+    rest = text
+    do while rest \== ''
+        parse var rest line '0A'x rest
+        if line~caselessAbbrev(name) then
+            return line~substr(name~length + 1)~strip
+    end
+    return '<no line labelled' name'>'
+
+cleanUp: procedure
+    use strict arg dir
+    if .File~new(dir)~exists then do
+        call SysFileTree dir || .File~separator || '*', 'found.', 'FOS'
+        do i = found.0 to 1 by -1
+            call SysFileDelete found.i
+        end
+        call SysFileTree dir || .File~separator || '*', 'dirs.', 'DOS'
+        do i = dirs.0 to 1 by -1
+            call SysRmDir dirs.i
+        end
+        call SysRmDir dir
+    end
+    return
+
+::requires '..\testlib.cls'

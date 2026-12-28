@@ -34,7 +34,10 @@ names = .set~new
 do while list \== ''
     parse var list line '0A'x list
     parse var line name rest
-    if name \== '' then names~put(name~upper)
+    /* --list opens with what the library itself carries; the members
+       follow. */
+    if name \== '' & \ name~caselessAbbrev('library-') then
+        names~put(name~upper)
 end
 call check 'ALPHA is a member', names~hasIndex('ALPHA'), .true
 call check 'Beta is a member', names~hasIndex('BETA'), .true

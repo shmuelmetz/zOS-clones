@@ -59,3 +59,13 @@ numbering read as a WYLBUR stream with no columns involved; a member said to
 be STD numbered with no record format refused, with the member still
 showable; and text read as a sequence field refused rather than taken as a
 number.
+
+`t-library-properties.rex` drives the rest of the original simulated-PDS todo
+of 25 December 2026: what a member may be called (Unicode letters and digits,
+`#`, `$`, `@`, `_`, with a name refused by the character and its position);
+what the library itself carries, as against what a member carries -- a default
+record length and how many generations it keeps, recorded in the entry file's
+header and read back as `unset` where nothing was recorded; the member
+statistics the library keeps; and the distinction his correction of 28 December
+turns on, that a physical line number is derived and always there while a
+sequence number is recorded and is absent when nothing recorded it.

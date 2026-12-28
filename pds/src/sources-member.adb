@@ -57,9 +57,9 @@ package body Sources.Member is
 
    --  Until the record I/O service reads a sequenced member as such, a
    --  member carries no numbers of its own.
-   overriding function Numbered (S : Handle) return Boolean is (False);
+   overriding function Has_Sequence_Numbers (S : Handle) return Boolean is (False);
 
-   overriding function Line_Number_Of (S : Handle; Index : Positive)
+   overriding function Sequence_Number_Of (S : Handle; Index : Positive)
       return Line_Number is (Line_Stores.Number (S.Lines, Index));
 
    function Part_Number (S : Handle) return Positive is (S.Part);

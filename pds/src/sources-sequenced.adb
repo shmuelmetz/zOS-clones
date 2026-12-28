@@ -11,10 +11,8 @@ package body Sources.Sequenced is
       end if;
    end Check_Columns;
 
-   function Open
-     (Path  : String;
-      First : Column := Default_First;
-      Last  : Column := Default_Last) return Handle
+   function Open (Path : String; First : Column; Last : Column)
+      return Handle
    is
    begin
       Check_Columns (First, Last);
@@ -30,8 +28,8 @@ package body Sources.Sequenced is
       Bytes : String;
       Attr  : Members.Member_Attributes;
       From  : String;
-      First : Column := Default_First;
-      Last  : Column := Default_Last) return Handle
+      First : Column;
+      Last  : Column) return Handle
    is
    begin
       Check_Columns (First, Last);
@@ -49,7 +47,7 @@ package body Sources.Sequenced is
      ("fractional line numbers, statistics" &
       (if Code_Page_Unknown (S) then ", code pages" else ""));
 
-   overriding function Numbered (S : Handle) return Boolean is (True);
+   overriding function Has_Sequence_Numbers (S : Handle) return Boolean is (True);
 
    function First_Column (S : Handle) return Column is (S.From);
    function Last_Column (S : Handle) return Column is (S.To);

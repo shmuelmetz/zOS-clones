@@ -31,20 +31,26 @@ package Sources.Sequenced is
 
    type Handle (<>) is limited new Streamed.Base with private;
 
-   --  The columns a sequence number is in, 1-based and inclusive.
+   --  The columns a sequence number is in, 1-based and inclusive. There is
+   --  no default pair, by Shmuel's correction of 28 December 2026 ("sequnce
+   --  #: do you believe in magic?"): a reader either knows where the field
+   --  is, from what the member records (sources-opening.ads), or is told; it
+   --  never assumes columns 73 to 80 because they are the usual ones. A
+   --  wrong guess reads data as a number and numbers as data.
    subtype Column is Positive range 1 .. 32_767;
 
-   Default_First : constant Column := 73;
-   Default_Last  : constant Column := 80;
+   --  The width of an ISPF sequence field: eight characters (Shmuel,
+   --  25 December 2026, "member may have 8 character sequence #"). It is
+   --  here for a caller that must say how wide a field it is making, not as
+   --  a default for reading one.
+   Sequence_Width : constant := 8;
 
    --  Open a file as a sequenced stream, saying which columns hold the
    --  number. Raises Sources.Streamed.Not_A_Stream when the path is not an
    --  ordinary file, Constraint_Error when Last is before First, and
    --  Sources.Malformed when a sequence field is neither digits nor blank.
-   function Open
-     (Path  : String;
-      First : Column := Default_First;
-      Last  : Column := Default_Last) return Handle;
+   function Open (Path : String; First : Column; Last : Column)
+      return Handle;
 
    --  The same over a member's bytes: a member whose records carry a
    --  sequence field. From names the library, for the diagnostics.
@@ -53,12 +59,12 @@ package Sources.Sequenced is
       Bytes : String;
       Attr  : Members.Member_Attributes;
       From  : String;
-      First : Column := Default_First;
-      Last  : Column := Default_Last) return Handle;
+      First : Column;
+      Last  : Column) return Handle;
 
    overriding function Kind (S : Handle) return String;
    overriding function Cannot_Represent (S : Handle) return String;
-   overriding function Numbered (S : Handle) return Boolean;
+   overriding function Has_Sequence_Numbers (S : Handle) return Boolean;
    overriding procedure Parse (S : in out Handle);
 
    --  The columns this stream's numbers are in, for a caller writing it
@@ -69,8 +75,8 @@ package Sources.Sequenced is
 private
 
    type Handle is limited new Streamed.Base with record
-      From : Column := Default_First;
-      To   : Column := Default_Last;
+      From : Column := 1;
+      To   : Column := 1;
    end record;
 
 end Sources.Sequenced;

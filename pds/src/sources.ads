@@ -81,13 +81,26 @@ package Sources is
    function Line_Text (S : Source; Index : Positive) return String
      is abstract;
 
-   --  Does this source carry numbers of its own? False for an unsequenced
-   --  stream, and for a member until the record I/O service reads a
-   --  sequenced member as such.
-   function Numbered (S : Source) return Boolean is abstract;
+   --  TWO NUMBERS, and they are not the same thing (Shmuel, 28 December
+   --  2026: "figuring out a sequence # not stored is magic. that's in
+   --  contrast to physical line #").
+   --
+   --  The PHYSICAL LINE NUMBER is where a line sits: the first record is 1,
+   --  the second 2. It is derived from the source as it stands, so it is
+   --  always there, nothing stores it, and it changes the moment a line is
+   --  inserted or deleted. ISPF shows it when NUM is OFF, and a range or a
+   --  destination in a command means it.
+   function Physical_Line (S : Source'Class; Index : Positive)
+      return Positive;
 
-   --  The number of a line, No_Number where the source carries none.
-   function Line_Number_Of (S : Source; Index : Positive) return Line_Number
+   --  The SEQUENCE NUMBER is a datum: ISPF's, stored in the record's
+   --  sequence field; WYLBUR's, stored beside the text. It survives
+   --  insertion and deletion, which is what it is for -- and where it was
+   --  never stored there is none, and none can be worked out. A source that
+   --  stores none answers No_Number, and no caller may read that as zero or
+   --  fill it in from the position: that would be inventing a datum.
+   function Has_Sequence_Numbers (S : Source) return Boolean is abstract;
+   function Sequence_Number_Of (S : Source; Index : Positive) return Line_Number
      is abstract;
 
    --  The code page the source is in, "" where none is known, and the

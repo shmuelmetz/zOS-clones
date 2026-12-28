@@ -13,6 +13,7 @@ with File_Attributes;
 with Members; use Members;
 
 with Numbering;
+with Member_Names;
 
 package body Libraries.PDS is
 
@@ -75,6 +76,12 @@ package body Libraries.PDS is
    is
       At_Index : constant Natural := Find (L, Name);
    begin
+      --  A name the library writes down is a member name by Shmuel's rule of
+      --  25 December 2026: Unicode letters and digits, #, $, @, _ and
+      --  nothing else (member_names.ads). A file in the directory whose name
+      --  is not one is not a member, and saying so names the file.
+      Member_Names.Check (Name);
+
       if At_Index /= 0 then
          --  Already known: fill in what the other source adds.
          if In_Entry then
@@ -153,6 +160,66 @@ package body Libraries.PDS is
    --------------------------------------------------------------------
    --  Reading the directory entry file
    --------------------------------------------------------------------
+
+   --  The header line: the entry-file version, then the library's own
+   --  properties as name=value words. An unknown word is a complaint, not
+   --  something to pass over: a reader that ignores what it does not know
+   --  would silently drop a property a writer meant.
+   procedure Parse_Header
+     (L       : in out Handle;
+      Line    : String;
+      Line_No : Positive;
+      Path    : String)
+   is
+      First : Natural := Line'First;
+      Word  : Natural := 0;
+   begin
+      while First <= Line'Last loop
+         --  One word at a time, blanks between.
+         while First <= Line'Last and then Line (First) = ' ' loop
+            First := First + 1;
+         end loop;
+         exit when First > Line'Last;
+         declare
+            Stop : Natural := First;
+         begin
+            while Stop <= Line'Last and then Line (Stop) /= ' ' loop
+               Stop := Stop + 1;
+            end loop;
+            declare
+               Item : constant String := Line (First .. Stop - 1);
+               Eq   : constant Natural :=
+                 Ada.Strings.Fixed.Index (Item, "=");
+            begin
+               Word := Word + 1;
+               if Word <= 2 then
+                  null;        --  "PDSDIR" and its version number
+               elsif Eq = 0 then
+                  Complain (Path, Line_No,
+                            "the header word """ & Item &
+                            """ is not name=value");
+               elsif Item (Item'First .. Eq - 1) = "lrecl" then
+                  L.Default_Len :=
+                    Natural'Value (Item (Eq + 1 .. Item'Last));
+               elsif Item (Item'First .. Eq - 1) = "maxgens" then
+                  L.Max_Gens := Natural'Value (Item (Eq + 1 .. Item'Last));
+               else
+                  Complain (Path, Line_No,
+                            "the header names """ &
+                            Item (Item'First .. Eq - 1) &
+                            """, which this version does not know");
+               end if;
+            exception
+               when Malformed =>
+                  raise;
+               when others =>
+                  Complain (Path, Line_No,
+                            """" & Item & """ has no whole number in it");
+            end;
+            First := Stop;
+         end;
+      end loop;
+   end Parse_Header;
 
    procedure Parse_Line
      (L       : in out Handle;
@@ -306,7 +373,7 @@ package body Libraries.PDS is
                                 Line'First + Directory_Entry_Name'Length - 1)
                           = Directory_Entry_Name
                then
-                  null;   --  the header line
+                  Parse_Header (L, Line, Line_No, Path);
                else
                   Parse_Line (L, Line, Line_No, Path);
                end if;
@@ -532,6 +599,30 @@ package body Libraries.PDS is
       L.Dirty                := True;
    end Set_Attributes;
 
+   function Default_Length (L : Handle) return Natural is (L.Default_Len);
+
+   procedure Set_Default_Length (L : in out Handle; Length : Natural) is
+   begin
+      L.Default_Len := Length;
+      L.Dirty := True;
+   end Set_Default_Length;
+
+   function Maximum_Generations (L : Handle) return Natural is (L.Max_Gens);
+
+   procedure Set_Maximum_Generations (L : in out Handle; Kept : Natural) is
+   begin
+      L.Max_Gens := Kept;
+      L.Dirty := True;
+   end Set_Maximum_Generations;
+
+   function Length_Of (L : Handle; Name : String) return Natural is
+      A : constant Member_Attributes := Attributes (L, Name);
+   begin
+      --  The member's own length first, then the library's default. Where
+      --  neither states one it is not known, and nothing is invented.
+      return (if A.Length /= 0 then A.Length else L.Default_Len);
+   end Length_Of;
+
    procedure Save (L : in out Handle) is
       use Ada.Text_IO;
       Final : constant String :=
@@ -551,7 +642,14 @@ package body Libraries.PDS is
             when Unspecified => Absent);
    begin
       Create (File, Out_File, Temp);
-      Put_Line (File, Directory_Entry_Name & " 1");
+      --  The header carries the library's own properties. A reader of an
+      --  older header, which has the version alone, gets 0 for both, which
+      --  is "not recorded" and not a value.
+      Put_Line (File, Directory_Entry_Name & " 1" &
+                (if L.Default_Len /= 0
+                 then " lrecl=" & Image (L.Default_Len) else "") &
+                (if L.Max_Gens /= 0
+                 then " maxgens=" & Image (L.Max_Gens) else ""));
       Put_Line (File,
         "# member|version|modification|created|changed|initial|current|" &
         "modified|userid|recfm|lrecl|codepage|codepage-origin|numbering");

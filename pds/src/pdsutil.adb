@@ -86,15 +86,15 @@ procedure Pdsutil is
    procedure List_Lines (Datum : Sources.Source'Class) is
    begin
       for I in 1 .. Datum.Line_Count loop
-         if not Datum.Numbered then
+         if not Datum.Has_Sequence_Numbers then
             Put_Line (Datum.Line_Text (I));
-         elsif Datum.Line_Number_Of (I) = Sources.No_Number then
+         elsif Datum.Sequence_Number_Of (I) = Sources.No_Number then
             --  A numbered source may still hold a line with no number of
             --  its own -- a record too short for the sequence field. Saying
             --  0.000 would claim a number it has not got.
             Put_Line ("........ " & Datum.Line_Text (I));
          else
-            Put_Line (Sources.Image (Datum.Line_Number_Of (I)) & " " &
+            Put_Line (Sources.Image (Datum.Sequence_Number_Of (I)) & " " &
                       Datum.Line_Text (I));
          end if;
       end loop;
@@ -108,6 +108,8 @@ procedure Pdsutil is
                 "  pdsutil --show <library> <member>   or   --show <stream>");
       Put_Line (Standard_Error,
                 "  pdsutil --set  <library> <member> <field>=<value> ...");
+      Put_Line (Standard_Error,
+                "  pdsutil --set-library <library> lrecl=<n> maxgens=<n>");
       Put_Line (Standard_Error,
                 "  pdsutil --concat <library> <library> ...");
       Put_Line (Standard_Error,
@@ -142,7 +144,7 @@ procedure Pdsutil is
                 Ada.Strings.Fixed.Trim
                   (Natural'Image (Datum.Line_Count), Ada.Strings.Both));
       Put_Line ("numbered        " &
-                (if Datum.Numbered then "yes" else "no"));
+                (if Datum.Has_Sequence_Numbers then "yes" else "no"));
       Put_Line ("numbering       " & Numbering.Image (A.Numbers));
       if Numbering.In_The_Record (A.Numbers) then
          declare
@@ -320,6 +322,32 @@ begin
          declare
             C : constant Libraries.Library_Access := Open_Library (Path);
          begin
+            --  What the library itself carries comes first: it is the
+            --  context for every length below it (pds/REQUIREMENTS.md).
+            if Ada.Directories.Exists (Path)
+              and then Ada.Directories.Kind (Path) = Ada.Directories.Directory
+            then
+               declare
+                  L : constant Libraries.PDS.Handle :=
+                    Libraries.PDS.Open (Path);
+               begin
+                  Put_Line
+                    ("library-lrecl " &
+                     (if Libraries.PDS.Default_Length (L) = 0 then "unset"
+                      else Ada.Strings.Fixed.Trim
+                             (Natural'Image (Libraries.PDS.Default_Length (L)),
+                              Ada.Strings.Both)));
+                  Put_Line
+                    ("library-maxgens " &
+                     (if Libraries.PDS.Maximum_Generations (L) = 0
+                      then "unset"
+                      else Ada.Strings.Fixed.Trim
+                             (Natural'Image
+                                (Libraries.PDS.Maximum_Generations (L)),
+                              Ada.Strings.Both)));
+               end;
+            end if;
+
             for I in 1 .. C.Member_Count loop
                declare
                   Name : constant String := C.Member_Name (I);
@@ -407,11 +435,15 @@ begin
                   Equal : constant Natural :=
                     Ada.Strings.Fixed.Index (Second, "=");
                begin
-                  if Equal = 0 then
-                     List_Lines (Sources.Sequenced.Open (Path));
-                  elsif Colon = 0 then
+                  if Equal = 0 or else Colon = 0 then
+                     --  No default columns: a sequence number that is not
+                     --  stored cannot be worked out, and one that is stored
+                     --  is somewhere the caller or the member says.
                      Put_Line (Standard_Error,
-                               "--seq takes first:last, as --seq=73:80");
+                               "--seq takes the columns, as --seq=73:80:" &
+                               " there is no default field, since a" &
+                               " sequence number is recorded and not" &
+                               " guessed");
                      Ada.Command_Line.Set_Exit_Status (2);
                   else
                      List_Lines
@@ -465,12 +497,12 @@ begin
                           Ada.Strings.Fixed.Index (Third, "=");
                      begin
                         if Equal = 0 or else Colon = 0 then
-                           List_Lines
-                             (Sources.Sequenced.Open_Member
-                                (Lib.Canonical_Name (Second),
-                                 Lib.Content (Second),
-                                 Lib.Attributes (Second),
-                                 Lib.Kind));
+                           Put_Line (Standard_Error,
+                                     "--seq takes the columns, as" &
+                                     " --seq=73:80, or leave it off to read" &
+                                     " the member as the numbering its" &
+                                     " entry records");
+                           Ada.Command_Line.Set_Exit_Status (2);
                         else
                            List_Lines
                              (Sources.Sequenced.Open_Member
@@ -526,6 +558,49 @@ begin
                              (C, Concatenations.Part_Holding (C, Name)));
                end;
             end loop;
+         end;
+
+      elsif Command = "--set-library" then
+         --  What the library carries, as against what a member carries: its
+         --  default record length and how many generations it keeps
+         --  (pds/REQUIREMENTS.md).
+         if Ada.Command_Line.Argument_Count < 3 then
+            Usage;
+            return;
+         end if;
+         declare
+            L : Libraries.PDS.Handle := Libraries.PDS.Open (Path);
+         begin
+            for I in 3 .. Ada.Command_Line.Argument_Count loop
+               declare
+                  Pair  : constant String := Ada.Command_Line.Argument (I);
+                  At_Eq : constant Natural :=
+                    Ada.Strings.Fixed.Index (Pair, "=");
+               begin
+                  if At_Eq = 0 then
+                     raise Constraint_Error
+                       with "expected field=value, not " & Pair;
+                  end if;
+                  declare
+                     Field : constant String :=
+                       Pair (Pair'First .. At_Eq - 1);
+                     Value : constant String := Pair (At_Eq + 1 .. Pair'Last);
+                  begin
+                     if Field = "lrecl" then
+                        Libraries.PDS.Set_Default_Length
+                          (L, Natural'Value (Value));
+                     elsif Field = "maxgens" then
+                        Libraries.PDS.Set_Maximum_Generations
+                          (L, Natural'Value (Value));
+                     else
+                        raise Constraint_Error
+                          with "a library carries lrecl and maxgens, not " &
+                               Field;
+                     end if;
+                  end;
+               end;
+            end loop;
+            Libraries.PDS.Save (L);
          end;
 
       elsif Command = "--set" then

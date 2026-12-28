@@ -37,8 +37,8 @@ package Sources.Member is
    overriding function Content (S : Handle) return String;
    overriding function Line_Count (S : Handle) return Natural;
    overriding function Line_Text (S : Handle; Index : Positive) return String;
-   overriding function Numbered (S : Handle) return Boolean;
-   overriding function Line_Number_Of (S : Handle; Index : Positive)
+   overriding function Has_Sequence_Numbers (S : Handle) return Boolean;
+   overriding function Sequence_Number_Of (S : Handle; Index : Positive)
       return Line_Number;
 
    --  Which part of the concatenation it was found in, and the library that

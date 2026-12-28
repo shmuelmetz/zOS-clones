@@ -114,7 +114,7 @@ package body Sources.Streamed is
    overriding function Line_Text (S : Base; Index : Positive)
       return String is (Line_Stores.Text (S.Store, Index));
 
-   overriding function Line_Number_Of (S : Base; Index : Positive)
+   overriding function Sequence_Number_Of (S : Base; Index : Positive)
       return Line_Number is (Line_Stores.Number (S.Store, Index));
 
    function Path (S : Base) return String is (S.File_Path.all);

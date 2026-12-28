@@ -81,6 +81,20 @@ package body Sources is
       return Whole * 1000 + Part;
    end Value;
 
+   --  Derived, not stored: where the line sits in the source as it stands.
+   function Physical_Line (S : Source'Class; Index : Positive)
+      return Positive
+   is
+   begin
+      if Index > S.Line_Count then
+         Ada.Exceptions.Raise_Exception
+           (No_Such_Line'Identity,
+            "this source has" & Natural'Image (S.Line_Count) &
+            " lines; there is no number" & Positive'Image (Index));
+      end if;
+      return Index;
+   end Physical_Line;
+
    function Code_Page (S : Source'Class) return String is
       A : constant Members.Member_Attributes := S.Attributes;
    begin

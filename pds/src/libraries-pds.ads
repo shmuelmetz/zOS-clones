@@ -35,6 +35,30 @@ package Libraries.PDS is
    --  simply have no statistics yet.
    function Open (Path : String) return Handle;
 
+   --  What the LIBRARY carries, beside what each member carries (Shmuel,
+   --  25 and 28 December 2026: "library carries default record length",
+   --  "library: generations, statistics").
+   --
+   --  The default record length is the length a member has when its own
+   --  entry records none: a library of FB 80 members states 80 once instead
+   --  of eighty times. 0 means the library states none either, and then a
+   --  member's length is simply not known -- it is not invented.
+   function Default_Length (L : Handle) return Natural;
+   procedure Set_Default_Length (L : in out Handle; Length : Natural);
+
+   --  How many generations of a member the library keeps, the current one
+   --  included: 1 keeps only the current one, 0 means nothing is recorded.
+   --  Rotation on write is not written yet; what is here is the recording,
+   --  so that a library carrying generations is not read as one that does
+   --  not (pds/REQUIREMENTS.md).
+   function Maximum_Generations (L : Handle) return Natural;
+   procedure Set_Maximum_Generations (L : in out Handle; Kept : Natural);
+
+   --  A member's length: its own where it records one, else the library's
+   --  default, else 0. This is the answer a reader wants, and working it out
+   --  here keeps every caller from repeating the rule.
+   function Length_Of (L : Handle; Name : String) return Natural;
+
    --  The class's operations.
    overriding function Kind (L : Handle) return String;
    overriding function Cannot_Represent (L : Handle) return String;
@@ -84,6 +108,9 @@ private
       Entries : Member_Array_Access;
       Used    : Natural := 0;
       Dirty   : Boolean := False;
+      --  What the library itself carries (see Default_Length above).
+      Default_Len : Natural := 0;
+      Max_Gens    : Natural := 0;
    end record;
 
 end Libraries.PDS;

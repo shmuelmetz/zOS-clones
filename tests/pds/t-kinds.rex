@@ -59,7 +59,10 @@ seq = left('FIRST STATEMENT', 72) || '00000100' || '0D0A'x ,
     || left('SECOND STATEMENT', 72) || '00000200' || '0D0A'x ,
     || 'THIRD, UNNUMBERED' || '0D0A'x
 call writeFile work || sep || 'SEQ.TXT', seq
-lines = run(exe, '--lines' quoted(work || sep || 'SEQ.TXT') '--seq')
+lines = run(exe, '--lines' quoted(work || sep || 'SEQ.TXT') '--seq=73:80')
+refused = run(exe, '--lines' quoted(work || sep || 'SEQ.TXT') '--seq')
+call check 'asking for a sequenced read with no columns is refused', ,
+    refused~caselessPos('no default field') > 0, .true
 call check 'a sequence number is read as a whole number', ,
     numberOf(lines, 1), '100.000'
 call check 'the second as well', numberOf(lines, 2), '200.000'
@@ -122,7 +125,9 @@ if made \== 0 then do
     call check 'a WYLBUR member is read as a wylbur stream', ,
         numberOf(lines, 1), '1.000'
     call check 'with its fractional numbers', numberOf(lines, 3), '12.345'
-    lines = run(exe, '--lines' quoted(lib) 'SEQMEM --seq')
+    /* Either the columns are given, or the member's entry says what it
+       carries; nothing is assumed. Here they are given. */
+    lines = run(exe, '--lines' quoted(lib) 'SEQMEM --seq=73:80')
     call check 'a sequenced member is read as a sequenced stream', ,
         numberOf(lines, 1), '100.000'
     call check 'and its number comes out of the text', ,

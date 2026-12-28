@@ -53,6 +53,11 @@ package Members is
       Has_Stats   : Boolean          := False;
       Format      : Record_Format    := Unspecified;
       Numbers     : Numbering_Kind   := Unnumbered;
+      --  How many generations of this member the library is keeping, the
+      --  current one included: 1 where only the current one is kept, 0 where
+      --  nothing is recorded (Shmuel, 28 December 2026: "library:
+      --  generations, statistics").
+      Generations : Natural           := 0;
       Length      : Natural          := 0;        --  0 = not stated
       Page_Origin : Code_Page_Origin := Unset;
       Page_Length : Natural          := 0;

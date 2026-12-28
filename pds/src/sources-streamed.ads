@@ -32,7 +32,7 @@ package Sources.Streamed is
    overriding function Content (S : Base) return String;
    overriding function Line_Count (S : Base) return Natural;
    overriding function Line_Text (S : Base; Index : Positive) return String;
-   overriding function Line_Number_Of (S : Base; Index : Positive)
+   overriding function Sequence_Number_Of (S : Base; Index : Positive)
       return Line_Number;
 
    --  Where it was read from: the file's path, or "member X of a pds" for a
