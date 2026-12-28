@@ -58,6 +58,6 @@ package Diagnostics is
    --  message happened to begin the same way, and a handler printing somebody
    --  else's message is exactly the fault this package exists to prevent.
    function Text_Of
-     (X : Ada.Exceptions.Exception_Occurrence) return String;
+     (Occurrence : Ada.Exceptions.Exception_Occurrence) return String;
 
 end Diagnostics;

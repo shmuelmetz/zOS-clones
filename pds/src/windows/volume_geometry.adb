@@ -12,10 +12,6 @@
 --  volume did not answer", which reads as a volume without geometry rather
 --  than as a name this program could not spell.
 --
---  The logical sector it reports is what the file system sees: on a 512e
---  drive that is 512 while the medium writes 4096. That is the right number
---  here, because it is the unit this software's own reads and writes go in.
---
 --  Written by Claude (Opus 5) for the zOS-clones project, 28 December 2026.
 
 with Interfaces.C;
@@ -29,68 +25,107 @@ package body Volume_Geometry is
 
    subtype DWORD is Interfaces.C.unsigned_long;
 
+   --  The parameter names are the vendor's, as its documentation has them:
+   --  what GetDiskFreeSpaceW calls bytes this package calls octets, but the
+   --  name of somebody else's field is theirs (framework.md 8.2).
    function Get_Disk_Free_Space
-     (Root                 : Interfaces.C.wchar_array;
-      Sectors_Per_Cluster  : access DWORD;
-      Bytes_Per_Sector     : access DWORD;
-      Free_Clusters        : access DWORD;
-      Total_Clusters       : access DWORD) return Interfaces.C.int
+     (Root_Path_Name      : Interfaces.C.wchar_array;
+      Sectors_Per_Cluster : access DWORD;
+      Bytes_Per_Sector    : access DWORD;
+      Free_Clusters       : access DWORD;
+      Total_Clusters      : access DWORD) return Interfaces.C.int
    with Import, Convention => Stdcall, External_Name => "GetDiskFreeSpaceW";
 
-   --  The root of the volume a path is on: "C:\", or "\\server\share\".
+   Separator : constant Character := '\';
+
+   --  A UNC root is "\\server\share\": the fourth separator ends it.
+   Separators_In_UNC_Root : constant := 4;
+
+   --  The root of the volume a path is on, which is what the system call
+   --  wants: "C:\" for a lettered volume, "\\server\share\" for a share, and
+   --  the path itself where it is neither, so that the call may say what is
+   --  wrong with it rather than this function guessing.
    function Root_Of (Path : String) return String is
       Full : constant String := Ada.Directories.Full_Name (Path);
-   begin
-      if Full'Length >= 2
-        and then Full (Full'First + 1) = ':'
-      then
-         return Full (Full'First .. Full'First + 1) & "\";
-      elsif Full'Length > 2
-        and then Full (Full'First .. Full'First + 1) = "\\"
-      then
-         --  \\server\share\ : keep up to the fourth backslash.
-         declare
-            Seen : Natural := 0;
-         begin
-            for I in Full'Range loop
-               if Full (I) = '\' then
-                  Seen := Seen + 1;
-                  if Seen = 4 then
-                     return Full (Full'First .. I);
-                  end if;
+
+      function Has_Drive_Letter return Boolean is
+        (Full'Length >= 2 and then Full (Full'First + 1) = ':');
+
+      function Is_UNC return Boolean is
+        (Full'Length > 2
+         and then Full (Full'First .. Full'First + 1) = Separator & Separator);
+
+      function End_Of_UNC_Root return Natural is
+         Separators_Seen : Natural := 0;
+      begin
+         for Position in Full'Range loop
+            if Full (Position) = Separator then
+               Separators_Seen := Separators_Seen + 1;
+               if Separators_Seen = Separators_In_UNC_Root then
+                  return Position;
                end if;
-            end loop;
-            return Full & "\";
-         end;
-      else
-         return Full;
+            end if;
+         end loop;
+         return 0;
+      end End_Of_UNC_Root;
+
+   begin
+      if Has_Drive_Letter then
+         return Full (Full'First .. Full'First + 1) & Separator;
       end if;
+
+      if Is_UNC then
+         declare
+            Last : constant Natural := End_Of_UNC_Root;
+         begin
+            --  A share named without its trailing separator is still a root
+            --  once one is added.
+            if Last = 0 then
+               return Full & Separator;
+            end if;
+            return Full (Full'First .. Last);
+         end;
+      end if;
+
+      return Full;
    end Root_Of;
 
    function Of_Path (Path : String) return Units is
-      Root     : constant String := Root_Of (Path);
-      Per_Clus : aliased DWORD := 0;
-      Per_Sect : aliased DWORD := 0;
-      Free     : aliased DWORD := 0;
-      Total    : aliased DWORD := 0;
-      Ok       : Interfaces.C.int;
+      Root : constant String := Root_Of (Path);
+
+      Sectors_Per_Cluster : aliased DWORD := 0;
+      Octets_Per_Sector   : aliased DWORD := 0;
+      Free_Clusters       : aliased DWORD := 0;
+      Total_Clusters      : aliased DWORD := 0;
+
+      Answered : Interfaces.C.int;
    begin
       --  GNAT hands file names over as UTF-8 here, so the root is decoded
       --  rather than widened character by character: a name outside Latin-1
       --  would otherwise arrive at the system as mojibake.
-      Ok := Get_Disk_Free_Space
-              (Interfaces.C.To_C
-                 (Ada.Strings.UTF_Encoding.Wide_Strings.Decode (Root)),
-               Per_Clus'Access, Per_Sect'Access,
-               Free'Access, Total'Access);
-      if Integer (Ok) = 0 or else Per_Sect = 0 or else Per_Clus = 0 then
+      Answered :=
+        Get_Disk_Free_Space
+          (Root_Path_Name      =>
+             Interfaces.C.To_C
+               (Ada.Strings.UTF_Encoding.Wide_Strings.Decode (Root)),
+           Sectors_Per_Cluster => Sectors_Per_Cluster'Access,
+           Bytes_Per_Sector    => Octets_Per_Sector'Access,
+           Free_Clusters       => Free_Clusters'Access,
+           Total_Clusters      => Total_Clusters'Access);
+
+      if Integer (Answered) = 0
+        or else Octets_Per_Sector = 0
+        or else Sectors_Per_Cluster = 0
+      then
          Diagnostics.Fail
            (Unknown'Identity,
             "the volume at " & Root & " did not answer with its sector and" &
             " cluster size");
       end if;
-      return (Sector_Octets  => Positive (Per_Sect),
-              Cluster_Octets => Positive (Per_Sect * Per_Clus));
+
+      return (Sector_Octets  => Positive (Octets_Per_Sector),
+              Cluster_Octets =>
+                Positive (Octets_Per_Sector * Sectors_Per_Cluster));
    exception
       when Ada.Strings.UTF_Encoding.Encoding_Error =>
          Diagnostics.Fail

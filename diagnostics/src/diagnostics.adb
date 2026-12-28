@@ -40,9 +40,10 @@ package body Diagnostics is
    end Clear;
 
    function Text_Of
-     (X : Ada.Exceptions.Exception_Occurrence) return String
+     (Occurrence : Ada.Exceptions.Exception_Occurrence) return String
    is
-      Message : constant String := Ada.Exceptions.Exception_Message (X);
+      Message : constant String :=
+        Ada.Exceptions.Exception_Message (Occurrence);
    begin
       if Message'Length > 0 and then Message = To_String (Raised_As) then
          declare

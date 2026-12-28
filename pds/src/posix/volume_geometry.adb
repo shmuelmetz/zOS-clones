@@ -10,21 +10,22 @@
 --  a privilege a user program may not have; that is a port's business, not
 --  this layer's.
 --
---  The two fields are read by offset, which is a layout assumption and is
---  therefore checked rather than trusted. Verified on openSUSE Leap 16.1
---  under WSL, 28 December 2026, with a C program using offsetof: unsigned
---  long is 8 octets, f_bsize sits at 0 and f_frsize at 8, the structure is
---  112 octets, and /tmp reports 4096 for both. The Ada here is NOT compiled
---  on that system -- GNAT is not installed there and installing it wants a
---  password that is his to type -- so what is verified is the layout, which
---  was the risk; the code itself awaits a build on a POSIX system.
+--  The two fields are read by position in the structure, which is a layout
+--  assumption and is therefore checked rather than trusted. Verified on
+--  openSUSE Leap 16.1 under WSL, 28 December 2026, with a C program using
+--  offsetof: unsigned long is 8 octets, f_bsize sits at 0 and f_frsize at 8,
+--  the structure is 112 octets, and /tmp reports 4096 for both. The Ada here
+--  is NOT built on that system -- GNAT is not installed there and installing
+--  it wants a password that is his to type -- so what is verified is the
+--  layout, which was the risk, and that the body passes GNAT's semantic
+--  analysis. What awaits a POSIX build is running it.
 --
---  Because it is an assumption, Of_Path refuses a figure that cannot be a
---  file system's allocation unit rather than passing it on: a wrong offset
---  shows up as a number that is not a power of two in the range a file
---  system uses, and a refusal naming the figure tells whoever ports this
---  exactly what to look at. A silently wrong cluster size would charge every
---  member wrongly, which is the fault this package was written to end.
+--  Because it stays an assumption, Of_Path refuses a figure that cannot be a
+--  file system's allocation unit rather than passing it on: a wrong position
+--  shows up as a number that is not a power of two in the range file systems
+--  use, and a refusal naming the figure tells whoever ports this exactly what
+--  to look at. A silently wrong cluster size would charge every member
+--  wrongly, which is the fault this layer was written to end.
 --
 --  Written by Claude (Opus 5) for the zOS-clones project, 28 December 2026.
 
@@ -35,85 +36,104 @@ with Diagnostics;
 
 package body Volume_Geometry is
 
-   POSIX_Block : constant := 512;
+   --  The unit POSIX counts a file's allocation in, and so the sector here.
+   POSIX_Block_Octets : constant := 512;
 
    --  Bigger than any allocation unit a file system uses, and small enough
-   --  that a word read from the wrong offset is unlikely to pass for one.
-   Largest_Cluster : constant := 2 ** 20;
+   --  that a word read from the wrong position is unlikely to pass for one.
+   Largest_Cluster_Octets : constant := 2 ** 20;
 
-   function Is_Power_Of_Two (N : Positive) return Boolean is
-      Value : Positive := N;
+   --  struct statvfs, as much of it as this body needs: it is read for two
+   --  words at the front and the rest is room for the system to write into,
+   --  since the structure's length differs between systems.
+   Statvfs_Octets : constant := 256;
+
+   type Statvfs_Storage is
+     array (1 .. Statvfs_Octets) of Interfaces.C.unsigned_char;
+
+   --  Which word of the structure holds what, counting from one.
+   Word_Of_Block_Size      : constant := 1;   --  f_bsize
+   Word_Of_Fragment_Size   : constant := 2;   --  f_frsize
+
+   function Statvfs
+     (Path    : Interfaces.C.Strings.chars_ptr;
+      Storage : access Statvfs_Storage) return Interfaces.C.int
+   with Import, Convention => C, External_Name => "statvfs";
+
+   --  One unsigned long out of the structure, least significant octet first,
+   --  as every system this builds for stores it.
+   function Word
+     (Storage : Statvfs_Storage; Which : Positive) return Natural
+   is
+      Octets_Per_Word : constant := Interfaces.C.unsigned_long'Size / 8;
+      First_Octet     : constant Positive :=
+        (Which - 1) * Octets_Per_Word + 1;
+      Value           : Natural := 0;
    begin
-      while Value > 1 loop
-         if Value mod 2 /= 0 then
+      for Offset in reverse 0 .. Octets_Per_Word - 1 loop
+         Value := Value * 256 + Natural (Storage (First_Octet + Offset));
+      end loop;
+      return Value;
+   end Word;
+
+   function Is_Power_Of_Two (Number : Positive) return Boolean is
+      Remaining : Positive := Number;
+   begin
+      while Remaining > 1 loop
+         if Remaining mod 2 /= 0 then
             return False;
          end if;
-         Value := Value / 2;
+         Remaining := Remaining / 2;
       end loop;
       return True;
    end Is_Power_Of_Two;
 
-   --  Only the two fields this package reads are named; the rest of the
-   --  structure is carried as filler, since its size differs by system and
-   --  the call writes into it.
-   type Statvfs_Buffer is array (1 .. 256) of Interfaces.C.unsigned_char;
-
-   function C_Statvfs
-     (Path : Interfaces.C.Strings.chars_ptr;
-      Buf  : access Statvfs_Buffer) return Interfaces.C.int
-   with Import, Convention => C, External_Name => "statvfs";
-
-   --  f_bsize then f_frsize, each an unsigned long at the front of the
-   --  structure on the systems this builds for.
-   function Word_At (Buf : Statvfs_Buffer; Index : Positive) return Natural is
-      Value : Natural := 0;
-      Size  : constant := Interfaces.C.unsigned_long'Size / 8;
-      First : constant Positive := (Index - 1) * Size + 1;
-   begin
-      for I in reverse 0 .. Size - 1 loop
-         Value := Value * 256 + Natural (Buf (First + I));
-      end loop;
-      return Value;
-   end Word_At;
-
    function Of_Path (Path : String) return Units is
-      Full : constant String := Ada.Directories.Full_Name (Path);
-      Buf  : aliased Statvfs_Buffer := (others => 0);
-      Name : Interfaces.C.Strings.chars_ptr :=
-        Interfaces.C.Strings.New_String (Full);
-      Ok   : Interfaces.C.int;
-      Frag : Natural;
+      Full_Path : constant String := Ada.Directories.Full_Name (Path);
+
+      Storage   : aliased Statvfs_Storage := (others => 0);
+      Path_For_C : Interfaces.C.Strings.chars_ptr :=
+        Interfaces.C.Strings.New_String (Full_Path);
+
+      Answered       : Interfaces.C.int;
+      Cluster_Octets : Natural;
    begin
-      Ok := C_Statvfs (Name, Buf'Access);
-      Interfaces.C.Strings.Free (Name);
-      if Integer (Ok) /= 0 then
+      Answered := Statvfs (Path_For_C, Storage'Access);
+      Interfaces.C.Strings.Free (Path_For_C);
+
+      if Integer (Answered) /= 0 then
          Diagnostics.Fail
            (Unknown'Identity,
-            "statvfs could not read the file system holding " & Full);
+            "statvfs could not read the file system holding " & Full_Path);
       end if;
-      --  f_frsize is the second word; a system that leaves it 0 means
-      --  f_bsize, the first.
-      Frag := Word_At (Buf, 2);
-      if Frag = 0 then
-         Frag := Word_At (Buf, 1);
+
+      --  f_frsize is the allocation unit; a system that leaves it 0 means
+      --  f_bsize, which is then the only size it reports.
+      Cluster_Octets := Word (Storage, Word_Of_Fragment_Size);
+      if Cluster_Octets = 0 then
+         Cluster_Octets := Word (Storage, Word_Of_Block_Size);
       end if;
-      if Frag = 0 or else Frag mod POSIX_Block /= 0
-        or else Frag > Largest_Cluster
-        or else not Is_Power_Of_Two (Frag)
+
+      if Cluster_Octets = 0
+        or else Cluster_Octets mod POSIX_Block_Octets /= 0
+        or else Cluster_Octets > Largest_Cluster_Octets
+        or else not Is_Power_Of_Two (Cluster_Octets)
       then
          Diagnostics.Fail
            (Unknown'Identity,
-            "statvfs on " & Full & " answered with a block size of" &
-            Natural'Image (Frag) & ", which no file system allocates in: it" &
-            " must be a power of two, a multiple of the" &
-            Natural'Image (POSIX_Block) & " octets POSIX counts allocation" &
-            " in, and no larger than" & Natural'Image (Largest_Cluster) &
-            ". Either this system's struct statvfs is laid out differently" &
-            " from the offsets this body reads (f_bsize at 0, f_frsize at" &
-            " one word) or the call wrote nothing");
+            "statvfs on " & Full_Path & " answered with a block size of" &
+            Natural'Image (Cluster_Octets) & ", which no file system" &
+            " allocates in: it must be a power of two, a multiple of the" &
+            Natural'Image (POSIX_Block_Octets) & " octets POSIX counts" &
+            " allocation in, and no larger than" &
+            Natural'Image (Largest_Cluster_Octets) & ". Either this system's" &
+            " struct statvfs holds f_bsize and f_frsize somewhere other than" &
+            " its first two words, which is where this body reads them, or" &
+            " the call wrote nothing");
       end if;
-      return (Sector_Octets  => POSIX_Block,
-              Cluster_Octets => Frag);
+
+      return (Sector_Octets  => POSIX_Block_Octets,
+              Cluster_Octets => Cluster_Octets);
    end Of_Path;
 
 end Volume_Geometry;
