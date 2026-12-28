@@ -3,6 +3,7 @@
 
 with Ada.Text_IO;
 with Ada.Strings.Fixed;
+with Ada.Strings.Maps;
 with Ada.Directories;
 with Ada.Characters.Handling;
 
@@ -55,8 +56,21 @@ package body Code_Pages is
             Line  : constant String := Ada.Text_IO.Get_Line (File);
             Where : constant String :=
               File_Name & " line" & Natural'Image (Line_No + 1);
+            --  Trim takes spaces and tabs; a carriage return is neither, and
+            --  a table written on Windows carries one at the end of every
+            --  line. Read on a POSIX system -- from a shared drive, a thumb
+            --  drive or a working tree copied across -- such a file would
+            --  otherwise be refused at its first mapping, with the CR
+            --  counted as part of the code point: "0000" is not a
+            --  hexadecimal number. A table is text, and both line endings
+            --  are text (Shmuel, 28 December 2026: "windoze is not the only
+            --  platform").
             Trimmed : constant String :=
-              Ada.Strings.Fixed.Trim (Line, Ada.Strings.Both);
+              Ada.Strings.Fixed.Trim
+                (Ada.Strings.Fixed.Trim
+                   (Line, Ada.Strings.Maps.To_Set (ASCII.CR),
+                    Ada.Strings.Maps.To_Set (ASCII.CR)),
+                 Ada.Strings.Both);
             Space : Natural;
          begin
             Line_No := Line_No + 1;

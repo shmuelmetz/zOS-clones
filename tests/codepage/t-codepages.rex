@@ -4,16 +4,16 @@
    Needs build/codepage/cpconv (make codepage). A test that needs a build
    says so and is skipped with a message, never silently. */
 
-repo = '..\..\'
-exe = repo'build\codepage\cpconv.exe'
+repo = path('..', '..')
+exe = path(repo, 'build', 'codepage', 'cpconv.exe')
 if \ .File~new(exe)~exists then do
-    exe = repo'build\codepage\cpconv'
+    exe = path(repo, 'build', 'codepage', 'cpconv')
     if \ .File~new(exe)~exists then do
-        say 'skip: build\codepage\cpconv is not built; run make codepage'
+        say 'skip: build/codepage/cpconv is not built; run make codepage'
         return 0
     end
 end
-tables = repo'codepage\tables'
+tables = path(repo, 'codepage', 'tables')
 
 /* Latin-1 and Latin-9 differ in exactly eight positions, the euro among
    them (framework.md section 2). */
@@ -118,5 +118,5 @@ octetsOf: procedure
     s~close
     return c2x(data)
 
-::requires '..\testlib.cls'
+::requires '../testlib.cls'
 ::requires 'rexxutil' library

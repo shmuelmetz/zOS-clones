@@ -22,12 +22,12 @@
    repos\tools\src\wylbur.cls, through tests\pds\wylfixture.cls; they are
    skipped with a message, never silently. */
 
-repo = '..\..\'
-exe = repo'build\pds\pdsutil.exe'
+repo = path('..', '..')
+exe = path(repo, 'build', 'pds', 'pdsutil.exe')
 if \ .File~new(exe)~exists then do
-    exe = repo'build\pds\pdsutil'
+    exe = path(repo, 'build', 'pds', 'pdsutil')
     if \ .File~new(exe)~exists then do
-        say 'skip: build\pds\pdsutil is not built; run make pds'
+        say 'skip: build/pds/pdsutil is not built; run make pds'
         return 0
     end
 end
@@ -87,9 +87,9 @@ call check 'the columns are the caller''s to say', numberOf(lines, 1), '100.000'
 
 /* A WYLBUR stream: numbers out of the text, fractional, and the text
    compressed. Encoded by the tools' own encoder, in both number forms. */
-made = wylFiles(work, repo'codepage\tables\037.tbl')
+made = wylFiles(work, path(repo, 'codepage', 'tables', '037.tbl'))
 if made == 0 then
-    say 'skip: repos\tools\src\wylbur.cls is not available'
+    say 'skip: repos/tools/src/wylbur.cls is not available'
 else do form over .array~of('F', 'H')
     path = work || sep || 'WYL' || form || '.wyl'
     lines = run(exe, '--lines' quoted(path) '--wylbur')
@@ -231,5 +231,5 @@ cleanUp: procedure
     end
     return
 
-::requires '..\testlib.cls'
+::requires '../testlib.cls'
 ::requires 'wylfixture.cls'

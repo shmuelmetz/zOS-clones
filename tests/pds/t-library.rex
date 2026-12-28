@@ -5,12 +5,12 @@
    Needs build\pds\pdsutil (make pds). A test that needs a build says so
    and is skipped with a message, never silently. */
 
-repo = '..\..\'
-exe = repo'build\pds\pdsutil.exe'
+repo = path('..', '..')
+exe = path(repo, 'build', 'pds', 'pdsutil.exe')
 if \ .File~new(exe)~exists then do
-    exe = repo'build\pds\pdsutil'
+    exe = path(repo, 'build', 'pds', 'pdsutil')
     if \ .File~new(exe)~exists then do
-        say 'skip: build\pds\pdsutil is not built; run make pds'
+        say 'skip: build/pds/pdsutil is not built; run make pds'
         return 0
     end
 end
@@ -143,7 +143,26 @@ return 0
    does its own writing, because the program under test only reads: a file
    system that carries no attributes makes this return .false and the tests
    that need one are skipped. */
+/* Write a member's code page as an extended attribute, the way the file
+   system in front of us keeps one, and report whether it is really there.
+
+   Each platform has its own: Windows an alternate data stream named on the
+   file, POSIX a user.* attribute reached with setfattr. The two are not
+   interchangeable, and the Windows form is not merely unavailable on POSIX
+   -- it is worse than that. A colon is a legal character in a POSIX file
+   name, so "DELTA:zosclones.codepage" opened there creates an ordinary file
+   of that name, writes to it and reads it back: the fixture reported success
+   while the library, looking for an attribute, found none, and six tests
+   failed for a reason that had nothing to do with the library (Shmuel, 28
+   December 2026: "windoze is not the only platform"). A fixture that cannot
+   write the attribute must say so, so that the tests needing it are skipped
+   rather than failed. */
 attributeWritten: procedure
+    use strict arg path, value
+    if .File~separator == '\' then return adsWritten(path, value)
+    return xattrWritten(path, value)
+
+adsWritten: procedure
     use strict arg path, value
     name = path':zosclones.codepage'       /* an NTFS alternate data stream */
     signal on any name noAttribute
@@ -158,6 +177,19 @@ attributeWritten: procedure
     return back == value
 noAttribute:
     return .false
+
+xattrWritten: procedure
+    use strict arg path, value
+    out = .array~new
+    address system 'setfattr -n user.zosclones.codepage -v' value quoted(path) ,
+        with output using (out) error using (out)
+    if rc \= 0 then return .false
+    back = .array~new
+    address system 'getfattr -n user.zosclones.codepage --only-values' quoted(path) ,
+        with output using (back) error using (back)
+    if rc \= 0 then return .false
+    if back~items = 0 then return .false
+    return back[1]~strip == value
 
 quoted: procedure
     return '"' || arg(1) || '"'
@@ -221,4 +253,4 @@ cleanUp: procedure
     end
     return
 
-::requires '..\testlib.cls'
+::requires '../testlib.cls'

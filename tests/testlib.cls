@@ -37,3 +37,23 @@ caught:
     end
     say 'FAIL' what'-- expected the condition' code', got' got
     return 0
+
+/* A path built from its parts with this system's separator.
+
+   A test runs the programs it tests through ADDRESS SYSTEM, and on Windows
+   that goes to cmd.exe, which reads a command beginning "../.." as the
+   command ".." with switches: "'..' is not recognized as an internal or
+   external command". Written with backslashes instead, the same literal
+   fails on every POSIX system. So no test spells a separator; it says
+
+       exe = path('..', '..', 'build', 'pds', 'pdsutil.exe')
+
+   and this routine supplies the separator (Shmuel, 28 December 2026:
+   "windoze is not the only platform"). */
+::routine path public
+    joined = ''
+    do i = 1 to arg()
+        if joined \== '' then joined = joined || .File~separator
+        joined = joined || arg(i)
+    end
+    return joined

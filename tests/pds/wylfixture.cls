@@ -30,7 +30,7 @@
 ::routine toolsSrc public
   src = value('TOOLS_SRC', , 'ENVIRONMENT')
   if src \== '' then return src
-  return .File~new(.File~new('.')~absolutePath || '\..\..\..\tools\src')~absolutePath
+  return .File~new(.File~new('.')~absolutePath || '/../../../tools/src')~absolutePath
 
 /* The 037 table, reversed: a code point -> the octet that carries it. */
 ::routine ebcdicOf public
@@ -60,13 +60,13 @@
 ::routine makeWylbur public
   use strict arg path, numform, lines, tablePath
   src = toolsSrc()
-  if \ .File~new(src || '\wylbur.cls')~exists then return 0
+  if \ .File~new(src || '/wylbur.cls')~exists then return 0
 
   work = .File~new(path)~parent
-  script = work || '\wylenc.rex'
+  script = work || '/wylenc.rex'
   s = .Stream~new(script)
   s~open('write replace')
-  s~lineout('/* Written by tests\pds\wylfixture.cls; deleted after the run. */')
+  s~lineout('/* Written by tests/pds/wylfixture.cls; deleted after the run. */')
   s~lineout('lines = .array~new')
   do n = 1 to lines~items
     text = ebcdicOf(lines[n][2], tablePath)
@@ -89,7 +89,7 @@
   s~lineout('end')
   s~lineout('out~close')
   s~lineout('return 0')
-  s~lineout("::requires '" || src || "\wylbur.cls'")
+  s~lineout("::requires '" || src || "/wylbur.cls'")
   s~close
 
   address system 'rexx "' || script || '"' with output stem o. error stem e.

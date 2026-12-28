@@ -17,4 +17,4 @@ call check 'check returns 0 on a mismatch', r, 0
     if actual == expected then return 1
     return 0
 
-::requires '..\testlib.cls'
+::requires '../testlib.cls'

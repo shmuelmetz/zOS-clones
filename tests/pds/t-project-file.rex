@@ -12,8 +12,8 @@
 
    Written with LLM assistance from Claude (Opus 5), 28 December 2026. */
 
-gpr = .stream~new('..\..\pds\pds.gpr')~charin(1, 65536)
-call stream '..\..\pds\pds.gpr', 'c', 'close'
+gpr = .stream~new('../../pds/pds.gpr')~charin(1, 65536)
+call stream '../../pds/pds.gpr', 'c', 'close'
 
 call check 'the project file defaults to the first platform, not windows', ,
     gpr~pos('external ("TARGET_OS", "posix")') > 0, .true
@@ -23,4 +23,4 @@ call check 'and posix is the first of the kinds it lists', ,
 
 exit 0
 
-::requires '..\testlib.cls'
+::requires '../testlib.cls'

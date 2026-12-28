@@ -12,12 +12,12 @@
 
    Needs build\recordio\recio (make recordio). */
 
-repo = '..\..\'
-exe = repo'build\recordio\recio.exe'
+repo = path('..', '..')
+exe = path(repo, 'build', 'recordio', 'recio.exe')
 if \ .File~new(exe)~exists then do
-    exe = repo'build\recordio\recio'
+    exe = path(repo, 'build', 'recordio', 'recio')
     if \ .File~new(exe)~exists then do
-        say 'skip: build\recordio\recio is not built; run make recordio'
+        say 'skip: build/recordio/recio is not built; run make recordio'
         return 0
     end
 end
@@ -199,4 +199,4 @@ cleanUp: procedure
     end
     return
 
-::requires '..\testlib.cls'
+::requires '../testlib.cls'

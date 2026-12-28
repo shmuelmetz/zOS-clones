@@ -48,7 +48,7 @@ end
 
 total = 0; failed = 0; files = 0
 do suite over suites
-    call SysFileTree suite'\t-*.rex', 'f.', 'FO'
+    call SysFileTree suite || sep || 't-*.rex', 'f.', 'FO'
     do i = 1 to f.0
         files = files + 1
         if verbose then say '--' f.i

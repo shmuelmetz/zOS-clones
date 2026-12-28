@@ -16,12 +16,12 @@
    Needs build\pds\pdsutil (make pds) and tar on PATH. A test that needs
    either says so and is skipped with a message, never silently. */
 
-repo = '..\..\'
-exe = repo'build\pds\pdsutil.exe'
+repo = path('..', '..')
+exe = path(repo, 'build', 'pds', 'pdsutil.exe')
 if \ .File~new(exe)~exists then do
-    exe = repo'build\pds\pdsutil'
+    exe = path(repo, 'build', 'pds', 'pdsutil')
     if \ .File~new(exe)~exists then do
-        say 'skip: build\pds\pdsutil is not built; run make pds'
+        say 'skip: build/pds/pdsutil is not built; run make pds'
         return 0
     end
 end
@@ -69,7 +69,7 @@ call check 'and holds everything the model names', field(show, 'cannot-hold'), '
 /* A tar archive, built by tar itself: the members are read from its
    headers, and it says plainly what the format cannot carry. */
 tarfile = work || sep || 'bundle.tar'
-/* GNU tar reads "C:\..." as a remote host (host:path), so the archive is
+/* GNU tar reads "C:/..." as a remote host (host:path), so the archive is
    built from relative names with the current directory moved instead. */
 here = directory()
 call directory work || sep || 'tarsrc'
@@ -192,4 +192,4 @@ cleanUp: procedure
     end
     return
 
-::requires '..\testlib.cls'
+::requires '../testlib.cls'

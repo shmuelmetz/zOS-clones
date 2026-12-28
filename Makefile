@@ -26,6 +26,7 @@ ALIRE_BIN ?= $(firstword $(wildcard $(LOCALAPPDATA)/alire/cache/toolchains/gnat_
                                     $(HOME)/.alire/cache/toolchains/gnat_native_*/bin))
 GNATMAKE ?= $(if $(shell command -v gnatmake 2>/dev/null),gnatmake,$(ALIRE_BIN)/gnatmake)
 GPR_BIN  ?= $(firstword $(wildcard $(LOCALAPPDATA)/alire/cache/toolchains/gprbuild_*/bin \
+                                   $(HOME)/.local/share/alire/toolchains/gprbuild_*/bin \
                                    $(HOME)/.local/share/alire/cache/toolchains/gprbuild_*/bin \
                                    $(HOME)/.alire/cache/toolchains/gprbuild_*/bin))
 # $(LOCALAPPDATA) carries backslashes and a drive letter; neither survives a

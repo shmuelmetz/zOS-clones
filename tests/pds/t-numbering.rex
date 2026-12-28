@@ -27,12 +27,12 @@
    repos\tools\src\wylbur.cls, through tests\pds\wylfixture.cls; it is skipped
    with a message. */
 
-repo = '..\..\'
-exe = repo'build\pds\pdsutil.exe'
+repo = path('..', '..')
+exe = path(repo, 'build', 'pds', 'pdsutil.exe')
 if \ .File~new(exe)~exists then do
-    exe = repo'build\pds\pdsutil'
+    exe = path(repo, 'build', 'pds', 'pdsutil')
     if \ .File~new(exe)~exists then do
-        say 'skip: build\pds\pdsutil is not built; run make pds'
+        say 'skip: build/pds/pdsutil is not built; run make pds'
         return 0
     end
 end
@@ -159,8 +159,8 @@ call check 'an entry file without the field still loads', ,
     field(show, 'numbering'), 'none'
 
 /* WYLBUR numbering: fractional, and no columns at all. */
-if wylFile(work, repo'codepage\tables\037.tbl') == 0 then
-    say 'skip: repos\tools\src\wylbur.cls is not available'
+if wylFile(work, path(repo, 'codepage', 'tables', '037.tbl')) == 0 then
+    say 'skip: repos/tools/src/wylbur.cls is not available'
 else do
     call copyFile work || sep || 'WYLF.wyl', lib || sep || 'REPORT'
     call run exe, '--set' quoted(lib) 'REPORT numbering=wylbur'
@@ -268,5 +268,5 @@ cleanUp: procedure
     end
     return
 
-::requires '..\testlib.cls'
+::requires '../testlib.cls'
 ::requires 'wylfixture.cls'

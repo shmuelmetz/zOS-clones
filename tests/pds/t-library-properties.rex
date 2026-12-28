@@ -14,12 +14,12 @@
 
    Needs build\pds\pdsutil (make pds). */
 
-repo = '..\..\'
-exe = repo'build\pds\pdsutil.exe'
+repo = path('..', '..')
+exe = path(repo, 'build', 'pds', 'pdsutil.exe')
 if \ .File~new(exe)~exists then do
-    exe = repo'build\pds\pdsutil'
+    exe = path(repo, 'build', 'pds', 'pdsutil')
     if \ .File~new(exe)~exists then do
-        say 'skip: build\pds\pdsutil is not built; run make pds'
+        say 'skip: build/pds/pdsutil is not built; run make pds'
         return 0
     end
 end
@@ -201,4 +201,4 @@ cleanUp: procedure
     end
     return
 
-::requires '..\testlib.cls'
+::requires '../testlib.cls'
