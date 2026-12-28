@@ -35,7 +35,8 @@ beside the default record length.
 The structure below is what the list of 24 December asks for. Its two
 unbuilt items -- "space reuse" and "data structure for
 deleting/inserting/replacing" -- are operations on a pool of clusters inside
-one stream, and the directory form has no such pool. Shmuel spelled the
+one stream, and keeping each member as a file of the file system gives no
+such pool. Shmuel spelled the
 structure out on 28 December 2026 only because the code had gone another way.
 His words, verbatim:
 
@@ -87,13 +88,10 @@ the file system** and each member a **file in it**, so:
   from the entry file's `allocated=` and the members' sizes, and a deleted
   member's room returns to a figure, not to a pool this code owns.
 
-framework.md 4.1 records the choice of the directory form as a decision, for
-the reason that a member in one container file "could not be opened by
-anything but us". That reason stands on its own, but it is a decision about
-a *working* form, and it does not describe the structure above. Both can
-exist -- the original has a sequential form and an unloaded form beside the
-partitioned one -- but they are two formats, and only one of them is the
-library this section defines.
+framework.md 4.1 records the choice of files-as-members as a decision, for
+the reason that a member inside one container file "could not be opened by
+anything but us". That reason does not answer the requirement: what was asked
+for is a library format, and a set of files is not one.
 
 The format itself is specified in [FORMAT.md](FORMAT.md), written from this
 structure: the three regions, what the metadata holds, what a directory entry
@@ -102,10 +100,9 @@ library's free space. Everything that document decides beyond what Shmuel
 stated is marked **[proposed]**, to be overruled before code is written
 against it.
 
-**Still open:** whether this format replaces the directory form or stands
-beside it as the stored form, with the directory form kept as the working
-form -- the original has a sequential and an unloaded form beside the
-partitioned one. Nothing in the code has changed meanwhile.
+Nothing in the code has changed meanwhile: what is there keeps members as
+files, and the two requirement lines above stay unbuilt until the format is
+written.
 
 ## Where each one stands
 
@@ -118,9 +115,9 @@ partitioned one. Nothing in the code has changed meanwhile.
 | Member carries record length | done | `Members.Member_Attributes.Length` |
 | Member may have 8-character sequence number | done, with nothing assumed | `Numbering`, `Members.Numbering_Kind` |
 | Data structure for deleting, inserting, replacing **lines** | not here: the editors' shared workspace holds it (framework.md 4.2) | -- |
-| Data structure for deleting, inserting, replacing **members' space** | **not done**, for the same reason: the directory form leaves it to the file system, so there is no structure here to delete from, insert into or replace within. [FORMAT.md](FORMAT.md) sections 3 to 5 specify it | -- |
+| Data structure for deleting, inserting, replacing **members' space** | **not done**, for the same reason: while members are files the space is the file system's, so there is no structure here to delete from, insert into or replace within. [FORMAT.md](FORMAT.md) sections 3 to 5 specify it | -- |
 | Deleting, inserting, replacing **members** | done | `Libraries.PDS.Add_Member`, `Replace_Member`, `Delete_Member` |
-| Space management and reuse | **not done**: the figures are modelled, not allocated. The directory form has no pool of clusters to reuse: a deleted member's room returns to an arithmetic result, not to space this code owns. Answered only by the byte-stream format ([FORMAT.md](FORMAT.md) section 5) | -- |
+| Space management and reuse | **not done**: the figures are modelled, not allocated. There is no pool of clusters to reuse while members are files of the file system: a deleted member's room returns to an arithmetic result, not to space this code owns. Answered only by the byte-stream format ([FORMAT.md](FORMAT.md) section 5) | -- |
 | Use case: ISPF | numbering, statistics, record format and length done | `Numbering`, `Libraries.PDS` |
 | Use case: Wylbur | the edit format is read, numbers and all | `Sources.Wylbur` |
 

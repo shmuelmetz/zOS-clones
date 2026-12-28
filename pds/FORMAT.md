@@ -14,8 +14,9 @@ further decisions, and every place where it decides something Shmuel did not
 state is marked **[proposed]**, so that he can overrule it before code is
 written against it.
 
-Nothing here is built yet. What exists is the directory form (one file per
-member), which stays as the working form until he says otherwise.
+Nothing here is built yet. What `Libraries.PDS` does today -- keep each
+member as a file of the file system -- is not this format and does not
+implement the requirement; see pds/REQUIREMENTS.md.
 
 ## 1. The regions of the stream
 
@@ -31,13 +32,13 @@ The cluster is the unit of allocation inside the stream, and the unit every
 figure in region 1 and every pointer in region 2 is counted in. It is the
 library's own: fixed when the library is created, recorded in region 1, and
 unchanged by copying the library to another volume (the ruling of
-28 December 2026, already in the code for the directory form).
+28 December 2026).
 
-**[proposed]** Region 1 occupies cluster 0. Region 2 begins at cluster 1 and
-occupies a whole number of clusters, recorded in region 1. Region 3 is every
-cluster after it. A region boundary falls on a cluster so that nothing has to
-be moved when a member is written, and so that a pointer is a cluster number
-and not an octet offset.
+Only the first of the three is at a fixed place. **[proposed]** The metadata
+occupies cluster 0. Everything after it -- directory clusters and member
+clusters alike -- is allocated from the free cluster list, so there are no
+region boundaries to move and no reserved area to run out of. A pointer is a
+cluster number, never an octet offset.
 
 ## 2. Region 1: the metadata
 
@@ -49,7 +50,8 @@ Fixed length, one cluster, holding:
   level);
 - the cluster size in octets, the one figure that cannot be deduced from
   anything else in the stream;
-- the number of clusters the library has, and the number region 2 occupies;
+- the number of clusters the library has, and the number of the first
+  directory cluster;
 - the code page the members' octets are in, by name, for the shared code page
   service;
 - the default record format and length, which a member may override;
@@ -57,9 +59,9 @@ Fixed length, one cluster, holding:
 - the free-space anchor (section 5).
 
 **[proposed]** The region is text, in the project's own `keyword=value` form,
-one field to a line, as the entry file of the directory form already is: a
-user can read and repair it, which framework.md 4.1 asks of the directory
-entry, and the cost over a packed header is one cluster.
+one field to a line: a user can read and repair it, which framework.md 4.1
+asks of a library's own bookkeeping, and the cost over a packed header is one
+cluster.
 
 ## 3. Region 2: the library directory
 
@@ -67,9 +69,12 @@ One entry per member, each holding exactly what he listed:
 
 1. **name** -- any Unicode alphanumeric, `#`, `$`, `@`, `_` (`Member_Names`),
    in UTF-8;
-2. **pointer** -- the first cluster of the member, and the count of clusters
-   it occupies, so that the member can be read without a chain walk, and the
-   clusters can be returned to the free space when it is deleted;
+2. **pointer** -- where the member's clusters are: a list of extents, each a
+   first cluster and a count, since a member may be split (section 4). The
+   entry holds the first few extents itself and, where a member needs more,
+   the number of a map cluster holding the rest, taken from the free list
+   like any other cluster. Deleting the member returns every extent to the
+   free list;
 3. **user data** -- what ISPF keeps: created, changed, version, lines, the
    user who changed it. The original's 62 octets of user data are this and
    nothing else;
@@ -77,22 +82,39 @@ One entry per member, each holding exactly what he listed:
    in the record), the code page where it differs from the library's, and the
    octet length of the member's data, which the cluster count cannot give.
 
-**[proposed]** Entries are fixed length and the region is kept in name order,
-so that a lookup is a binary search and the original's "directory blocks"
-have a meaning here: a full directory is a real condition, reported as the
-original reports it, rather than a figure that cannot be reached. A name
-longer than the fixed field spills into a continuation entry.
+**The directory is expandable** (Shmuel, 28 December 2026): when the
+directory clusters are full, another is taken from the free cluster list, so
+the only limit on the number of members is the space in the library. The
+original's fixed directory, and its "directory full" condition, are not
+reproduced: nothing here has to be decided when the library is created.
+
+**[proposed]** The directory is a chain of clusters. The metadata names the
+first; each directory cluster carries the number of the next, zero at the
+end. Entries are fixed length within a cluster, so a cluster holds a known
+number of them, and a name longer than the fixed field spills into a
+continuation entry. A lookup walks the chain; the entries are not in name
+order, because an order cannot be kept across a chain without moving entries
+between clusters, and moving them is what expandability was meant to avoid.
+A caller that wants the names in order sorts them, which `--list` does
+already.
 
 ## 4. Region 3: the members
 
-A member occupies whole clusters, the first of which its entry points at. Its
-octets are its data as the record format says, through the record I/O service
-(recordio), not a copy of a file.
+A member occupies whole clusters, named by the extents in its entry. Its
+octets are its data as the record format says, through the record I/O
+service (recordio), not a copy of a file.
 
-A member is never split: its clusters are contiguous. **[proposed]** This
-costs fragmentation and buys a two-field pointer and a single read; the
-alternative, a chain of clusters per member, buys packing and costs a walk.
-The original is contiguous, and so is this.
+**A member may be split** (Shmuel, 28 December 2026: "never split costs
+[s]pace reuse"). Insisting on contiguous clusters would mean a member could
+be refused while the library had room for it, in enough pieces, which is the
+reuse the requirement asks for turned off. So a member takes whatever free
+clusters there are, in as many extents as it needs, and the entry says where
+they are.
+
+**[proposed]** Allocation prefers one extent where one will do, and splits
+only when no single extent is large enough; a member that is replaced by a
+longer one keeps the extents it has and takes another for the remainder,
+rather than being moved.
 
 ## 5. Free space and reuse
 
@@ -100,21 +122,26 @@ The original is contiguous, and so is this.
 deleted member return to this library's free space and are given to the next
 member that fits.
 
-**[proposed]** The free space is a list of extents -- first cluster and
-count -- held in region 1 up to a fixed number of extents, with the overflow
-written in a cluster of its own whose number region 1 carries. Allocation
-takes the first extent that fits; adjacent extents are merged when a member
-is deleted. The original's compress stays what it is in the code now: an
-emulation, since nothing has to be moved to make room.
+Every cluster that is not the metadata, a directory cluster, a map cluster or
+part of a member is free, and anything that needs a cluster -- a member, a
+new directory cluster, a map cluster -- takes it from the same list.
+
+**[proposed]** The free list is a list of extents, first cluster and count,
+held in the metadata up to a fixed number of them, with the overflow in a
+cluster of its own whose number the metadata carries. Allocation takes the
+smallest extent that holds what is wanted whole, and otherwise fills from the
+largest extents until the request is met; adjacent extents are merged when
+anything is deleted. Because members may be split and the directory may grow,
+nothing has to be moved to make room, and the original's compress is an
+emulation that does nothing but report.
 
 ## 6. What this changes elsewhere
 
 - `--space` reports what the stream itself says, and its figures stop being a
   model: allocated, used, wasted and free are read from region 1 and the free
   list, not computed from file sizes.
-- A member's attributes come from region 2 only. The extended-attribute path
-  of the directory form has no place here, because there is no file to carry
-  an attribute.
+- A member's attributes come from its directory entry only. There is no file
+  to carry an extended attribute, so that path goes.
 - Generations become clusters of their own, pointed at from the entry, rather
   than files beside the member.
 - The code page service, the record I/O service and `Member_Names` are used
@@ -123,21 +150,20 @@ emulation, since nothing has to be moved to make room.
 
 ## 7. What is open
 
-- Whether this format replaces the directory form, or is the stored form with
-  the directory form kept as the working form, in the way the original has a
-  sequential form and an unloaded form beside the partitioned one.
-- Whether a library must be a regular file, or may be a device or a raw
-  volume, which is what the original's data set on DASD actually is.
-- Whether the directory region may grow, and if so whether region 3 is moved
-  or a continuation region is chained.
+- Whether a member's entry should carry the octet length of its data as well
+  as its extents, or whether the last extent's partial cluster should record
+  it, which costs a read to find the length.
+- How many extents an entry holds before a map cluster is needed: too few
+  wastes a cluster on a map, too many wastes directory space on members that
+  are never split.
 
 ---
 
 The requirement ("design a library format", with space reuse and a structure
-for deleting, inserting and replacing) and the structure of the three regions
-are Seymour J. Metz's (H: Shmuel שמואל בן לייביש ולאה), given on 24 December
-2026 and spelled out on 28 December. Everything else here -- the regions'
-layout, the pointer as first cluster and count, the fixed-length entries in
-name order, the extent list and its first-fit allocation, and every item
+for deleting, inserting and replacing), the structure of the three regions,
+the expandable directory and the splitting of members are Seymour J. Metz's
+(H: Shmuel שמואל בן לייביש ולאה), given on 24 and 28 December 2026.
+Everything else here -- the chain of directory clusters, the extents and the
+map cluster, the free list and how it is allocated from, and every item
 marked [proposed] -- was drafted by Claude (Opus 5) on 28 December 2026 and
 is not his until he approves it.
