@@ -101,6 +101,52 @@ the model must record the tag before expanding it, and user-defined tags need a
 way to say what they mean. Text and PDF can work from layout alone; DocBook and
 Markdown can't.
 
+### Retaining tags, so that rendering can consider semantics
+
+His requirement, 27 December 2026. The mechanism that answers the problem
+above, stated so that no part of the processor may quietly lose it.
+
+**Every unit in the document model carries the tag context that produced it**:
+the tag's name as the source spells it, its attributes with their values, its
+nesting within the enclosing tags, and the source position -- file or member,
+line, column. A tag is recorded *before* its macro runs, so expansion adds to
+the record rather than replacing it, and the control words a macro generates
+are children of the tag, not orphans.
+
+**Nothing is normalized away.** A tag name no part of the program recognizes is
+kept verbatim, with its attributes, and is passed to the renderer as an unknown
+tag rather than dropped or folded into a known one: preserving semantic
+integrity is the rule, and where a target cannot hold something faithfully the
+processor says so instead of altering it (PERSONAL-RULES). The same holds for
+case, for attribute order, and for whitespace a tag declares significant.
+
+**A user-defined tag says what it means.** A tag definition may declare a
+semantic category -- that this tag is a heading at some level, a list, a list
+item, a term, a definition, an example, a quotation, a note, a cross-reference,
+an index entry -- and the declaration travels with the tag. A tag that declares
+nothing is still carried; it simply reaches the renderer without a category,
+which is honest about what is known.
+
+**What each renderer does with it:**
+
+| Format | Use of the tag record |
+|---|---|
+| Text | Ignores it, except in diagnostics |
+| PDF | Structure tags, so the PDF carries the document's own structure rather than only its appearance, with the reading order the tags give |
+| DocBook | Chooses the element from the tag and its category, not from the layout the macro produced |
+| Markdown | Chooses the construct, and reports what Markdown cannot hold (section 5) rather than silently flattening it |
+
+**Diagnostics use it too.** An error names the tag, its attributes and where it
+came from, as framework.md section 8, rule 8 requires: the file or member, the
+line and the column, and the tag that was open at the time. A macro several
+levels deep reports the tag the user wrote, not only the control word that
+failed.
+
+**What this costs.** Carrying the record is memory and work on every unit, and
+it is paid even when the output is text. It is paid anyway: retro-fitting it
+would mean rewriting the model, every macro's expansion and every renderer,
+which is the mess the repository's rules exist to avoid.
+
 ## 5. Output
 
 | Format | Notes |
