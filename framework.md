@@ -325,7 +325,7 @@ it does on the real thing. Nothing in the implementation depends on that mode,
 and nothing new should be written that needs it.
 
 **The simulation** (Claude, 28 December 2026). The space is simulated, not
-only the directory: a sector size, an allocation and a directory size, so
+only the directory: the volume's units, an allocation and a directory size, so
 that "out of space" and "directory full" can happen here as they do there --
 ISPF and Wylbur users meet both, and code that can never meet them is code
 that was never tested.
