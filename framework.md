@@ -330,24 +330,44 @@ that "out of space" and "directory full" can happen here as they do there --
 ISPF and Wylbur users meet both, and code that can never meet them is code
 that was never tested.
 
-**The unit is the sector** (Shmuel, 28 December 2026: "unit=sector?"). It had
-been "block", which conflated two things. A block is a record-blocking unit --
-BLKSIZE, how many records go into one physical write -- and on a PC it has no
-relevance at all: there is no channel program and no revolution to fill, and
-the natural unit of DASD I/O is the sector, which the file system chooses. The
-space a data set occupies is measured in that unit, so the space words here
-are sectors. A real allocation is in tracks and cylinders above the sector,
-and a caller that cares converts: this simulation will not pretend to a
-geometry no file system has. The directory is still counted in directory
-blocks, because a partitioned data set's directory really is allocated in
-256-octet blocks.
+**The unit is the cluster** (Shmuel, 28 December 2026: "Count in clusters").
+It had been "block", which conflated two things -- a block is a record-
+blocking unit, BLKSIZE, how many records go into one physical write, and on a
+PC it has no relevance at all -- and then the sector, which is the device's
+unit of transfer and not the file system's unit of allocation. A file
+occupies whole clusters, the cluster is what the file system hands out, and
+it is the one unit every volume has: a tmpfs, a procfs or an overlay has no
+device to ask for a sector and allocates all the same. So the space words
+here are clusters. The device's sector is read and reported beside them, as
+information, and is "none" where there is no device. A real allocation is in
+tracks and cylinders above both, and a caller that cares converts: this
+simulation will not pretend to a geometry no file system has. The directory
+is still counted in directory blocks, because a partitioned data set's
+directory really is allocated in 256-octet blocks.
 
 | What | Where it comes from |
 |---|---|
-| Sector size, allocation, directory blocks, reuse policy | recorded, in the entry file's header |
-| Used sectors | derived, from the sizes of the members' files, generations included |
-| Wasted sectors | 0 under the structure; recorded, while the original is being emulated, because a member that is gone leaves nothing to count |
-| Free sectors | allocation less used less wasted |
+| Cluster size | read, from the file system |
+| Device sector | read, from the device, and none where there is no device |
+| Allocation (in clusters), directory blocks, reuse policy | recorded, in the entry file's header |
+| Used clusters | derived, from the sizes of the members' files, generations included |
+| Wasted clusters | 0 under the structure; recorded, while the original is being emulated, because a member that is gone leaves nothing to count |
+| Free clusters | allocation less used less wasted |
+
+A concatenation reports space part by part, in octets, and never a total: its
+parts allocate separately, each in a unit of its own, and some parts -- a
+tar, a zip, an unload -- allocate nothing of their own at all.
+
+**Every visible major data structure states its architectural level**
+(Shmuel, 28 December 2026: "in all visible major data structures, include an
+architectural level", and "part of the structure itself, so it's not limited
+to specific file systems"). The level is part of the structure, not a comment
+on it, and a reader that meets a level it does not know says so rather than
+reading the rest by guesswork. So far: the entry file's header word (level
+2), the first line of a code page table ("zosclones-codepage-table 1"), and
+the code page extended attribute, which holds the level, a blank, then the
+page, the same on an NTFS alternate data stream and a POSIX user attribute.
+A new persistent structure carries one from its first version.
 
 #### Record I/O
 
@@ -375,7 +395,8 @@ block size says how many records a channel program writes in one revolution
 of a device this software does not have; a PC reads and writes sectors, and
 the file system chooses them. So F and FB give the same records, V and VB
 give the same records, and nothing here takes a BLKSIZE as input. The space
-accounting is in sectors for the same reason (4.1, "The unit is the sector").
+accounting is in clusters, the file system's allocation unit, for the same
+reason (4.1, "The unit is the cluster").
 
 A member carried in from a real data set may have had one, and where a user
 needs it kept for writing back it is an attribute to record beside the

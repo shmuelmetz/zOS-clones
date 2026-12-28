@@ -84,18 +84,22 @@ Where a user meets each: a member with RECFM=VBS, a conversion of a member
 holding octets its code page does not define, and any place BLKSIZE is
 expected to change what is read.
 
-### Space: the sector is the device's
+### Space: the count is in clusters, the sector is the device's
 
 A partitioned data set on the original is allocated in tracks and cylinders of
 a device whose geometry the user states, and a block size says how many
 records go into one physical write. On a PC neither applies: BLKSIZE has no
 relevance, the device's unit of transfer is the sector (512 octets, or 4096 on
 an Advanced Format drive), and the file system allocates in clusters of whole
-sectors. So the simulation asks the device for its sector and the file system
-for its cluster and charges a member whole clusters, reporting the count in
-sectors; what a library states is its allocation, a simulated quota.
+sectors. A library is counted in **clusters** (Shmuel, 28 December 2026:
+"Count in clusters"): the cluster is the file system's allocation unit, it is
+what a file actually occupies, and it is the one unit every volume has, since
+a volume with no device behind it allocates all the same. The device's sector
+is read and reported beside it as information, and is "none" where there is
+no device to ask. What a library states is its allocation, in clusters: a
+simulated quota, and nobody's device property.
 
-Three differences a user may meet:
+Six differences a user may meet:
 
 1. **A member of a few octets costs a whole cluster.** On a volume with 4 KiB
    clusters, a seven-octet member occupies 4096 octets, as it does for any
@@ -110,19 +114,27 @@ Three differences a user may meet:
    it from a 4 KiB-cluster NTFS volume to a FAT32 stick with 32 KiB clusters
    and every member costs more. That is what the file system does to any
    directory of files, and the simulation does not hide it.
-4. **On a volume with no device, space is not modelled at all.** The sector
-   reported is the device's -- the octets it reads and writes, which on an
-   Advanced Format drive is not the sector the volume presents (Shmuel, 28
-   December 2026: "Report the device's sector"). Some volumes have no device
-   to ask: a tmpfs, a procfs or an overlay on POSIX, a network share or a
-   driver that does not answer the alignment query on Windows. There the
-   service refuses rather than substituting the presented figure, and
-   `--space` answers "not modelled", as it does for a library with no
-   allocation. On the original every data set was on a real device, so this
-   case did not arise; here it means a library under /tmp on Linux, or on a
-   mapped drive, keeps its members and its directory but is not charged for
-   them. Whoever needs the accounting puts the library on a volume with a
-   device behind it.
+4. **On a volume with no device, the space is still modelled; the sector is
+   reported as none.** The sector reported is the device's -- the octets it
+   reads and writes, which on an Advanced Format drive is not the sector the
+   volume presents (Shmuel, 28 December 2026: "Report the device's sector").
+   Some volumes have no device to ask: a tmpfs, a procfs or an overlay on
+   POSIX, a network share or a driver that does not answer the alignment
+   query on Windows. The presented figure is never substituted for it. Since
+   nothing is charged in sectors, such a library is accounted for like any
+   other, and only the `device-sector` line says "none".
+5. **An entry file of level 1 states its allocation in sectors.** That number
+   cannot be converted: the sector it was stated in was the one that volume
+   presented at the time, which this package no longer asks for. Such a
+   library reports its space as not modelled and names the figure, and
+   `--set-library allocated=<clusters>` restates it. Writing the library
+   again writes an entry file of level 2.
+6. **A concatenation reports space part by part, in octets, and never a
+   total** (Shmuel, 28 December 2026: "it's an allocation and chaining issue,
+   not just quota"). The parts allocate separately, each on its own volume in
+   a cluster of its own size, and a tar or a zip allocates nothing of its
+   own, so octets are the only unit they share; each part's own unit is
+   printed beside its figures.
 
 Met in `pdsutil --space`, in `--add` and `--replace` when they run out of
 room, and in the refusals above.

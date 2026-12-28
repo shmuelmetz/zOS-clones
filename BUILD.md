@@ -72,8 +72,11 @@ A port therefore adds a directory, two bodies named for it, and two lines in
 shared with another system (`/mnt/c/...` from WSL) overwrites that system's
 `build/`. Copy the tree first.
 
-**A file system with no device has no geometry.** The sector reported is the
-device's, so a tmpfs, a procfs or an overlay -- and a network share -- has
-none to report, and a library there reads as "space not modelled". On Linux
-that includes `/tmp`, so run the suite with `TEMP` pointing at a disk-backed
-directory (`TEMP=$HOME/zb-work make test`) or the space tests skip.
+**A file system with no device reports no sector.** The sector reported is
+the device's, so a tmpfs, a procfs or an overlay -- and a network share --
+has none to give, and `--space` there says `device-sector none`. The space
+itself is still modelled: a library is counted in clusters, which every file
+system allocates in, so the suite's space tests run under `/tmp` as well as
+on a disk. `TEMP` pointing at a disk-backed directory
+(`TEMP=$HOME/zb-work make test`) is still worth having when you want the
+device's own figures in the output.
