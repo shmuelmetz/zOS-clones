@@ -11,6 +11,27 @@ Process IBM SCRIPT/DCF documents and the tag languages built on them, with
 Unicode inside and several output formats. It is a document processor, not a
 SCRIPT-to-Markdown converter.
 
+**The thrust is mapping existing documents to PDF, text and markup
+languages** (Shmuel, 29 December 2026). That is what the program is for and
+the measure of whether it works: a document that exists -- a manual, a
+specification, a letter, written for SCRIPT/VS and kept because it is still
+wanted -- comes out as PDF, as text, and as DocBook or Markdown, with its
+structure and its content intact. Driving a printer is not in it (section 9,
+AFP), and neither is reproducing any printer's output octet for octet
+(section 6, and framework.md's fidelity rule). Where a choice lies between
+serving an existing document and serving a hypothetical new one, the existing
+document wins.
+
+**Unicode and bidirectional text are requirements of the data structures, not
+of the renderers** (Shmuel, 29 December 2026: "the data structures must
+accommodate bidi and Unicode"). Text is held as Unicode, in logical order,
+with its direction recorded, from input through the document model to the
+renderer. A structure that holds a line as octets in visual order cannot be
+repaired by the renderer that reads it, and a structure that counts positions
+in octets is wrong for every script that needs more than one octet to a
+character. What this requires of each structure is
+[design.md](design.md) section 2.
+
 ## 2. Input
 
 | Layer | Reference |
@@ -76,27 +97,26 @@ documents need fewer of them:
   matching them are stated.
 - The Unicode version used for names and normalization is documented.
 
-## 4. Design
+## 4. What the model must hold
 
-    source -> decode -> control words <-> tags
-                              |
-                       document model
-                              |
-             text | PDF | DocBook | Markdown
+The constraints on the document model: what it must be able to say, whatever
+shape an implementation gives it. How this implementation gives it a shape is
+[design.md](design.md).
 
-- **Changed:** the original put tag processing after control words. In DCF a tag
-  runs a macro made of control words, so the two call each other.
 - The document model holds structure and meaning, device-dependent instructions
   (marked as such) and source positions. It is not DocBook.
-- Choices that depend on the output format stay in that format's module.
+- It holds text as Unicode in logical order, with the direction of each
+  paragraph and of any span that overrides it (section 1). Positions in text
+  are positions in characters, never in octets.
 - What a format can't express is reported, not dropped.
-- **Workspace.** The processor needs an internal workspace -- symbols, macro
-  text, pending output, the state of a page. It is not assumed to be the
-  editors' workspace: "it is not clear that there is much overlap with what
-  the editors require" (Shmuel, 27 December 2026). The requirement is written
-  here, on its own, and framework.md section 4.2 compares it with theirs
-  afterwards. Libraries this reads come from the shared PDS simulation
-  (framework.md section 4.1) if it is written, since a macro library is a PDS.
+- **Changed:** the original put tag processing after control words. Here a tag
+  runs a macro made of control words, so the two call each other, and a
+  document may rely on that.
+- A run holds its state in one **workspace** -- symbols, macro text, pending
+  output, the state of a page -- and nothing a document does can reach outside
+  it. The parts, what crosses a pass boundary and what the editors share are
+  [design.md](design.md) section 1, which answers for DCF the comparison
+  framework.md section 4.2 asked for.
 
 **The main problem (added).** Control words describe layout; tags describe
 meaning. Once a heading tag's macro has run, only spacing and fonts are left. So
@@ -251,20 +271,19 @@ None are open.
   says. The variants matter only as a reason not to write those positions into
   anything: a control word delimiter or a GML tag character must not be a octet
   whose meaning moves between 7-bit sets.
-- *AFP* -- it is relevant in one way only, and it is not the output format.
-  **Advanced Function Presentation** is IBM's printing architecture, and
+- *AFP printers are out of scope* (Shmuel, 29 December 2026), which settles
+  it. **Advanced Function Presentation** is IBM's printing architecture, and
   SCRIPT/VS produced its page-printer output for the 3800 and 3820 through
-  PSF; the four manuals on disk describe that path, and the same public server
-  they came from holds the PSF material. For a program running on Linux,
-  macOS, Windows and BSD, where no AFP printer is attached, PDF is the output
-  that a user can read, print and send, and AFP output would serve only
-  someone sending pages to a z/OS print stream or an AFP viewer. The relevance
-  is in the *model*: AFP is where the original's page geometry, fonts and
-  logical page structure were expressed, so the AFP documentation is worth
-  reading for what a formatted page consists of, even if nothing ever writes
-  an AFP file. Recommendation, unless he says otherwise: PDF and text output;
-  the renderer interface of section 4 keeps AFP possible, and nobody writes it
-  until an AFP printer is in the room.
+  PSF; the four manuals on disk describe that path. Nothing here writes AFP:
+  not as an output format, not as a renderer left possible for somebody
+  later, and the AFP page printers are not among the logical devices shipped
+  ([device-description.md](device-description.md) section 6). The output a
+  user can read, print and send is PDF, which is also the thrust of section 1.
+
+  What the AFP documentation is still good for is the *model*: it is where the
+  original's page geometry, fonts and logical page structure were expressed,
+  so it is worth reading for what a formatted page consists of. Reading it is
+  not writing it, and no part of the design waits on it.
 
 ### Not a question but a need
 
@@ -277,6 +296,7 @@ None are open.
    into one tree.
 2. Which Markdown (section 5 asks the question; the answer follows from what
    the renderer can hold, not from scope).
-3. Whether the formatter's workspace and the editors' share primitives
-   (framework.md section 4.2 says the comparison comes after both are written
-   down).
+3. *Answered* (Shmuel, 29 December 2026: "the workspace is the heart and soul
+   of the design"): the two do not share a workspace, they share a line
+   sequence, and the comparison framework.md section 4.2 asked for is
+   [design.md](design.md) section 1.7.

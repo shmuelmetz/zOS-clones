@@ -61,19 +61,16 @@ A wrapper: it turns words into settings, calls the formatter, and turns the
 result into messages and an exit status. Everything else is in packages
 another program can call, since an editor's FORMAT line command, a test
 program and a later dialog must format documents without starting a process
-(framework.md section 8).
+(framework.md section 8). How this implementation is put together is
+[design.md](design.md); this file says what the command accepts, refuses and
+reports.
 
-    procedure PScript;                       --  parse, run, report, exit
-    package Formatter is
-       function Run (Of_Run : Settings; Within : Environment) return Outcome;
-    end Formatter;
-
-`Environment` is a second argument because the command is not the only caller
-and the caller's surroundings are not global: where messages go, which
-libraries are searched and what the current library is differ between a shell
-invocation and an editor's FORMAT, and a package that read them from the
-process could not be called twice in one program with different answers. The
-original makes the same separation in its own terms, and section 4.2 says how.
+The caller's surroundings are an **argument**, not something the formatter
+reads from the process: where messages go, which libraries are searched and
+what the current library is differ between a shell invocation and an editor's
+FORMAT line command, and two documents must be formattable in one program with
+different answers to all three. The original makes the same separation in its
+own terms, by the ddnames of section 2.
 
 ## 2. Names: several name spaces, each with its own resolution
 
@@ -91,30 +88,38 @@ which one a name is in.
 | the profile | `PROFILE` | `SCRPTPRO` | a file imbedded before the primary input; `NOPROF` says there is none |
 | segments | `SEGLIB` | `SCRPTSEG` | `NOSEGLIB` ignores it |
 | fonts | `FONTLIB` | `SCRPTFNT` | |
+
+The original's segment and font libraries hold AFP resources -- page segments
+and coded fonts -- and AFP printers are out of scope
+([document-processor.md](document-processor.md) section 9). So these two roles
+hold this implementation's own resources, the images and fonts its renderers
+can use, and an AFP resource library is not read. The roles keep the
+original's option names because a shop's JCL has them; what is in them is
+ours.
 | spelling and hyphenation | `TLIB` | -- | with `SPELLCHK`, which enables `.SV` |
 | the output file | `FILE` | `SCRPTFIL` | |
 
-Two things in that table are design, not trivia.
+Two things in that table are constraints rather than trivia.
 
 **Every one of these may be supplied outside the command.** "TSO ddnames are
 provided as an alternative to using the LIB, SEARCH, SEGLIB, FONTLIB, PROFILE,
 and FILE command options" (SH35-0070-07, "Command Options and TSO DDNAMES").
 So the original already has a second channel, bound before the program starts.
-**That channel is what `Environment` is in section 1**, and the mapping is
-exact: a caller -- a shell by environment variable, an editor by the handle it
+**That channel exists here too**, and the mapping is exact: a caller -- a shell by environment variable, an editor by the handle it
 already holds, the test suite by a value it builds -- binds a role before the
 run, and the command line overrides it. One mechanism, with an original behind
 it, rather than an invention.
 
-**A role is a type, not a name.** `Library_Role` is `(Text, Macros, Segments,
-Fonts, Dictionaries, Devices, Profile, Output)`, and the run holds a chain per
-role. All of them exist from the start, including the ones nothing uses yet:
-the alternative is to add a role later, which means finding every place that
-assumed there were five and teaching it there are six -- the bardak rule 12
-exists to prevent. A role whose chain is empty costs an empty chain, and a
-reference to it refuses with the role's name, which is a better error than
-"library not found".
-This project's `Concatenations` is what a chain is, so the original's limits
+**A role is named, and every role exists.** The roles are text, macros,
+segments, fonts, dictionaries, devices, profile and output, each with a chain
+of its own, and a role with nothing bound to it has an empty chain rather than
+no existence: a reference to it is refused **with the role's name**, which a
+user can act on, and not with "library not found". The roles are fixed and
+listed; a document cannot invent one. How they are held is
+[design.md](design.md) section 4.
+
+A chain is a concatenation of libraries (framework.md section 4.1), so the
+original's limits
 -- eight libraries in CMS, one in TSO "although multiple libraries may be
 concatenated by preallocating a DDname of SCRPTLIB" -- are not reproduced: any
 role takes a chain of any length, of any mixture of formats, and a name found
@@ -160,18 +165,19 @@ differ in:
 | The original | What is bound | Ours |
 |---|---|---|
 | `.DD file-id [LIB] memname`, and `LIB` **is the default**, needed only "when the file-id and memname are different" | a member of the library the `SEARCH` option gave | a member of the `Text` chain |
-| `.DD file-id DD ddname`, the ddname "defined to MVS either by a user-supplied JCL DD card or by the TSO ALLOCATE command" | something bound outside the program | a handle the `Environment` carries |
+| `.DD file-id DD ddname`, the ddname "defined to MVS either by a user-supplied JCL DD card or by the TSO ALLOCATE command" | something bound outside the program | something the caller bound before the run |
 | `.DD file-id DSN dsname [CATALOG] [DELETE]`, partially or fully qualified; a fully qualified name "must be entered in uppercase and enclosed in single quotation marks", and a partitioned one "must include the member name" | a data set named outright | a source named outright |
 | in CMS, `.DD file-id [LIB] (filename filetype filemode)`, the filetype defaulting to `SEARCH`'s and then to `SCRIPT`, the filemode to `*`; `LIB` accepted and ignored "for compatibility purposes" | a file, with defaults filled in | a source, with defaults filled in |
 
-So `Binding` is a variant -- `In_Chain (Member_Name)`, `Bound (Handle)`,
-`Named (Source)` -- and not a string. That is the whole answer to "dn or dsn":
-the original is all three, chosen per `.DD`, defaulting to the first.
+So a file-id is bound to one of three kinds of referent -- a member of a
+chain, something bound outside the run, or a source named outright -- and
+never to a string. That is the whole answer to "dn or dsn": the original is
+all three, chosen per `.DD`, defaulting to the first.
 
 **It leaves `names=` a smaller and clearer job**: not "how is a name
 resolved", but **what fills in what a binding leaves out** -- which is exactly
-what the original's environments differ in. `Name_Convention` stays a class
-with three subclasses, and each answers three questions, no more:
+what the original's environments differ in. `names=` has three values, and
+each answers three questions, no more:
 
 | Question | `Native` | `CMS_Like` | `TSO_Like` |
 |---|---|---|---|
@@ -186,10 +192,10 @@ full name means that thing.
 closed first.** The original: if the file-id "corresponds to a data set
 previously read and terminated by a .EF [End of File] control word, that
 original data set is closed before the redefinition is made. If the file-id
-corresponds to a data set that is currently active, an error occurs." That is
-a rule about the input stack (section 6), it is testable, and it is in the
-design: a `.DD` for a file-id on the stack is refused, naming the file-id, the
-source and the line that opened it.
+corresponds to a data set that is currently active, an error occurs." So a
+`.DD` for a file-id that some source is still reading is refused, naming the
+file-id, the source and the line that opened it, and a `.DD` for one that was
+read and ended closes it first.
 
 ### 2.3 The program's own streams are file-ids too
 
@@ -235,12 +241,11 @@ three things about it are semantics rather than implementation:
   * a definition found is **moved into the symbol table**, "so that a second
     occurrence doesn't require a library search" (SH20-9161-0, chapter 2).
 
-The cache is observable and so it is in the design, not left to an
+The cache is observable and so it is specified rather than left to an
 implementation: a library changed while a long format runs cannot change a
 definition already used, and two uses of one macro in a run are the same
-macro. The run holds `Definitions`, with the `Macros` chain behind it, and
-`trace=symbols` says for each definition which part it came from and whether
-it was already held.
+macro. `trace=symbols` says, for each definition, which part of the chain it
+came from and whether it was already held.
 
 ## 3. Passes
 
@@ -307,13 +312,27 @@ message, not of the option.
 answer is environment-dependent where ours cannot be: `.SY` is passed to CMS
 as it is met, while "For TSO, the line is held until the end of SCRIPT/VS
 processing". With n passes, a side effect met on each pass would happen n
-times. The rule: **a side effect happens once, on the writing pass.** `.SY`
-and `.WF` met earlier are recorded with their source and line and performed
-when the writing pass reaches them; `trace=io` says what was deferred.
-Otherwise the pass count would be visible in what the document does to the
+times, and the pass count would be visible in what the document does to the
 world, which is the worst kind of astonishment (framework.md section 8, rule
-0d). `.SY` is off unless turned on -- the original has `SYON` and `SYOFF` for
-exactly this -- and a document can never turn it on.
+0d). The rule: **a side effect happens once, when the writing pass meets it,
+and not at all if the writing pass does not meet it.** A document may branch
+on `&$PASS`, so performing on the writing pass what an earlier pass met would
+run a command the document deliberately skipped. An earlier pass's meeting is
+recorded, with its source and line, for `trace=io` to report; `trace=io`
+reports both the meeting and the performance, so a user can see that the two
+differ. `.SY` is off unless turned on -- the original has `SYON` and `SYOFF`
+for exactly this -- and a document can never turn it on.
+
+`.WF` is **not** a side effect in this sense, and the original is why: its own
+guidance is to imbed what `.WF` wrote, in the same document, and `.WF IMBED`
+is a parameter of the control word. So `.WF` writes on every pass, into the
+run's own state, where only that pass can see it, and `.WF IMBED` reads back
+what the pass has written so far. What reaches the outside is the file, which
+is written once, at the end of the writing pass, from the lines that pass
+wrote; `.WF ERASE` discards them. A pass therefore never reads back another
+pass's lines, and a file never accumulates one copy per pass. Whether the
+file is added to or replaced follows the original: added to, except where the
+file-id is bound to a member of a library, where the member is replaced.
 
 ## 4. Where a setting comes from
 
@@ -391,30 +410,7 @@ that have no counterpart here; `UNFORMAT` is `.LT`-like behaviour better had
 from a control word. Each is listed so that a reader of the original's option
 list can see it was considered rather than missed.
 
-## 6. What a run owns
-
-| Owned by | What | Why |
-|---|---|---|
-| the command | the words it was given, and the exit status | nothing else is its business |
-| `Settings` | one value per option, each with its channel | read-only once the run starts: a document must not move the output |
-| `Environment` | the chain per role, the current library, the message sink | bound before the run, as the original's ddnames are |
-| the run | the symbol table, `Definitions`, the `.DD` table, the input stack, the deferred side effects, the message log | per run, reset between runs, never package-level |
-| the pass | the forward-reference values it learned, `&$PASS`, and whether it wrote | the only thing one pass hands the next |
-| the document model | the units and the tag record (document-processor.md section 4) | the formatter's |
-
-**The input stack** holds the open sources, each with its source, its line and
-the tag open at that line: a stack, because an imbed returns and an append
-does not -- an appended file "replaces the appending file as the current input
-file". The original limits nesting to eight; ours does too, by a setting
-rather than a constant, because a cycle of imbeds must end in a diagnostic
-naming the cycle and not in a stack overflow.
-
-**Nothing in a run is a global variable.** Two formats in one program, an
-editor formatting two documents in two windows, and a test suite running cases
-in sequence are the same requirement, and it is cheaper to meet now than to
-retrofit.
-
-## 7. Messages, and what a message carries
+## 6. Messages, and what a message carries
 
 The original's `MESSAGE` option is the model, and its default says what a
 message is: "a short message that includes the message text and the line
@@ -441,6 +437,15 @@ and withholding them is how a user ends up unable to find an error:
 | `messages-when=interleaved\|appended` | the original's `DELAY`: appended is for a terminal that is also showing the document |
 | `trace=` | the run's own doings, which is a different thing from a message about the document |
 
+**A message is reported once, however many passes meet it.** The passes of
+section 3 read the document from the start each time, so a warning on pass one
+is met again on pass two, and reporting it twice would tell a user that
+something happened twice. A message identical in identifier, source and line
+to one already reported is reported once, with the passes on which it
+occurred; the counts by severity count it once. A message that occurs on some
+passes and not others is thereby visible as such, which is worth knowing,
+since a document may branch on `&$PASS`.
+
 **Severity is the message's, not the option's.** The original: with `CONTINUE`,
 processing goes on "unless a severe or terminal error is encountered". So each
 message carries a severity, and the command's `continue=` decides only what
@@ -462,7 +467,7 @@ where messages live. So the command reads `messages=` and
 interprets the rest; a bad `messages=` is reported on the default sink, which
 is the one case where a diagnostic must not trust the settings.
 
-## 8. Exit status
+## 7. Exit status
 
 | Exit | Meaning |
 |---|---|
@@ -473,33 +478,10 @@ is the one case where a diagnostic must not trust the settings.
 
 The status is never the whole report: it says which of four things happened
 and the messages say what. A caller that is not a shell -- an editor, the test
-suite -- gets the `Outcome`, which carries the counts by severity, the passes
-run and whether output was written, and never has to parse a number.
+suite -- is given the counts by severity, the passes run and whether output
+was written, and never has to parse a number.
 
-## 9. Classes
-
-| Abstract | Subclasses | Why abstract |
-|---|---|---|
-| `Name_Convention` | `Native`, `CMS_Like`, `TSO_Like` | the derivation rules are behaviour, section 2.1 |
-| `Renderer` | `Text`, `PDF`, `DocBook`, `Markdown` | one output format each |
-| `Device` | `Line_Printer`, `Terminal`, `Page`, `None` | the original's own three classes of logical device are line, PostScript and page |
-| `Message_Sink` | `Console`, `File`, `Both`, `Collecting` | the test suite needs the last |
-| `Dialect` | `DCF4`, `GML`, `BookMaster`, `Waterloo` | dialects differ in behaviour, not only in vocabulary |
-| `Source`, `Library` | exist | `Sources`, `Libraries` |
-
-`Binding` (section 2.2) is a variant type and not a class hierarchy: the three
-kinds are what a file-id may point at, they are closed, and every one of them
-ends in a `Source`, so a case statement in one place is clearer than three
-subclasses that each answer the same question.
-
-`Symbols`, `Definitions`, `Input`, `Passes`, `Deferred` and `Messages` are not
-classes: one of each per run, nothing varying by kind. They are types with
-state, created per run.
-
-`Library_Role` is an enumeration and the chains are an array over it, so that
-adding a role is one line and no new mechanism (section 2).
-
-## 10. Still open
+## 8. Still open
 
 Each of these is a ruling that needs something not yet designed, not a
 question being deferred.
@@ -507,9 +489,8 @@ question being deferred.
 1. Whether a document's `.CD` columns or a page device's `columns` wins when
    they disagree -- [device-description.md](device-description.md) section 7,
    where it belongs, since it is about the device.
-2. How the deferred side effects of section 3 interact with `.WF` to a source
-   the document later reads back. Nothing in the original forbids it, and the
-   answer wants the workspace comparison of framework.md section 4.2 first.
-3. Whether `trace=io` should report deferred side effects at the point they
-   were met, the point they were performed, or both. Both costs two lines a
-   side effect and is probably right; it waits on seeing one run.
+2. What a line length means for a script whose characters are not one cell
+   wide: section 2 of [device-description.md](device-description.md) measures
+   `line-length` in character cells, and a cell is a poor unit for combining
+   marks, which take none, and for wide characters, which take two. The
+   measure is settled there and read here.

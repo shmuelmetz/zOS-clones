@@ -25,7 +25,13 @@ fonts in a document may cause problems". The devices come in families -- `3820A`
 `3820A90`, `3820A180`, `3820A270`, `3820L`, `3820A4`, `3820B4`, `3820B5` --
 which differ in rotation and paper size and agree in everything else.
 
-Three conclusions, and they are the design:
+Those particular families are AFP page printers, and **AFP printers are out of
+scope** ([document-processor.md](document-processor.md) section 9), so none of
+them is shipped (section 6). What the tables teach is still the whole of
+section 2: which measurements a logical device consists of, and that a family
+of devices differing in two fields is the normal case.
+
+Three conclusions, and the rest of this file follows from them:
 
 1. A device is **data, not code**. Everything the tables hold is measurements
    and names. A new device is a new row, so in this implementation a new
@@ -64,6 +70,18 @@ number is refused, naming the field -- because the original's own tables mix
 `132` (characters), `6` (lines per inch) and `11i` (inches) in adjacent
 columns, and a reader who has to know which is which has been set a trap.
 
+**A character cell is defined, because Unicode makes the obvious reading
+wrong.** A width in `c` counts cells, and the number of cells a run of text
+occupies is counted thus: a combining mark takes none, a character the Unicode
+character database gives East Asian width `W` or `F` takes two, and every
+other character takes one. So a pointed Hebrew word takes as many cells as it
+has letters, not as many as it has characters, and a text renderer that counted
+characters would break the line early by the number of points. The count is over
+characters after any normalization the command asked for, which is none by
+default. `c` is accepted only where the device's text is in cells at all -- a
+`line` device -- and on a `page` device a width in `c` is refused, naming the
+field, because there a cell is not a unit of anything.
+
 ### 2.1 The fields
 
 | Field | Of class | What it says |
@@ -75,7 +93,8 @@ columns, and a reader who has to know which is which has been set a trap.
 | `line-length` | line | the text width, in characters where the device is a character device |
 | `bind`, `top`, `bottom`, `left`, `right` | line, page | margins; `bind` is the original's own name for the gutter |
 | `columns` | page | how many text columns the page is set in |
-| `rotation` | page | `0`, `90`, `180`, `270`, as the original's `A90` and `A270` families carry |
+| `rotation` | page | `0`, `90`, `180`, `270`: how the text is placed on the sheet, which is how a landscape page is described |
+| `direction` | all | `ltr` or `rtl`: the base direction a paragraph takes when the document does not set one. **Ours**, not the original's, which has no bidirectional facility at all ([design.md](design.md) section 2) |
 | `fonts` | page | the fonts available, in the order the document's font numbers take |
 | `reorder` | all | whether the device may be given text out of order (the original's `.DR` and reversion), which decides whether a renderer may stream |
 | `code-page` | all | the page the output is written in, where the renderer writes octets |
@@ -101,7 +120,7 @@ below. One level of mechanism, and the properties that matter are:
   * **what a description inherited is reportable**: `pscript --show-device
     3820A90` prints every field with the file it came from, which is the only
     way a user can answer "why is this page 8.5 inches wide" without reading
-    four files.
+    four files, `3820A90` standing here for whatever chain a site has built.
 
 There is no multiple `like`, no overriding of one field by two bases, and no
 ordering subtlety to learn. The original's families are a chain, so a chain is
@@ -147,27 +166,21 @@ failed command changes nothing (framework.md section 8, rule 0e) applied here:
 the description is read and checked when the run starts, not when the first
 page is laid out.
 
-## 5. What the program does with one
+## 5. What a description is good for
 
-    type Device is tagged private;                    --  Devices.Device
-    function Described (Name : String; In_Chain : …) return Device;
-    function Class_Of (D : Device) return Device_Class;
-    function Measure (D : Device; Field : Field_Name) return Measurement;
-    function Fonts (D : Device) return Font_List;
-    function May_Reorder (D : Device) return Boolean;
-    function Source_Of (D : Device; Field : Field_Name) return Source_Name;
+A description is read by the formatter, which asks it for geometry and never
+for the name of the device, and by the renderer, which may refuse a device it
+cannot serve (section 4). Two consequences a user can rely on:
 
-`Source_Of` is in the interface and not only in a diagnostic, because
-`--show-device` and the refusals both need it, and a field's provenance is the
-one thing a user asks about a description they did not write.
+  * the provenance of every field is reportable, which is what
+    `--show-device` prints and what the refusals of section 4 name;
+  * **no field is renderer-specific.** When a renderer needs something only it
+    can use, that is a setting of the document's or a `@`-option (command
+    specification, section 4), not a device field that every other renderer
+    has to be told to ignore.
 
-The formatter asks a `Device` for geometry; it never asks what the device is
-called. A `Renderer` takes the `Device` and may refuse it (section 4). That is
-the whole coupling: one direction, and no renderer-specific field in the
-description -- when a renderer needs something only it can use, that is a
-field of the **document's** own setting or a `@`-option (command
-specification, section 4), not a device field that other renderers must
-ignore.
+The interface this implementation gives it is
+[design.md](design.md) section 4.1.
 
 ## 6. What we ship
 
@@ -178,14 +191,22 @@ Enough to be honest, not a catalogue of 1980s printers:
 | `base-line`, `base-page` | line, page | the bases the rest are `like` |
 | `text` | line | the default: the output format section 5 of document-processor.md says to write first |
 | `terminal` | line | a terminal of the width the environment reports, and 66 lines |
-| `1403`, `3800` | line | the original's own line devices, by its tables' measurements |
+| `1403` | line | the original's line printer, by its table's measurements |
 | `a4`, `letter` | page | plain page devices for the PDF renderer |
 | `none` | none | for renderers that paginate for themselves |
 
-The original's named devices are added as the tables are transcribed, each
+The original's **line** devices are added as the tables are transcribed, each
 with its `intended` line saying what it stands for. A device nobody can test
 is still worth shipping as data -- it is a row in a table, and a user with that
 printer can correct it without a build.
+
+The original's **page** devices are not, because they are AFP printers and AFP
+printers are out of scope ([document-processor.md](document-processor.md)
+section 9). Nothing is lost that matters to the thrust of the work: an
+existing document formatted for `3820A` wants a page 8.5 by 11 inches with
+stated margins, and `letter` is that page. A site that wants the name `3820A`
+to resolve writes a description `like = letter` and has it, which is what
+section 3 is for.
 
 ## 7. Still to be settled
 

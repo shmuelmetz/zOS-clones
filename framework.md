@@ -619,7 +619,7 @@ invented before anyone needs it.
 | Record I/O (RECFM, LRECL, line ends) | all three | **Written**, 28 December 2026: `recordio/`, with the PDS as its first caller |
 | Diagnostics: an exception's whole text, past the 200 characters a message holds | all three | **Written**, 28 December 2026: `diagnostics/`, compiled into every project |
 | Execution services (submit, host commands) | ISPF, Wylbur, perhaps DCF | See 4.3 |
-| Workspace (lines: insert, delete, replace) | ISPF, Wylbur; DCF unclear | Where line operations belong, not the PDS; see 4.2 |
+| `Lines` (insert, delete, replace, append) | ISPF and Wylbur, in their shared workspace; DCF, for the lines `.WF` writes | Where line operations belong, not the PDS; see 4.2 |
 
 **PDS simulation** is more than a directory of files. It carries the directory
 entry itself: ISPF keeps member statistics there (Shmuel, 27 December 2026),
@@ -844,10 +844,21 @@ they share. No common workspace abstraction is adopted before that comparison.
 needed for both ispf and wylbur, but still need space management for
 added/deleted/replaced members"). So for ISPF and Wylbur the question of this
 section is settled: one workspace package serves both, and it is written for
-those two callers. DCF's own workspace is still to be compared, since a
-document processor holds what it is formatting rather than what is being
-edited; that comparison decides only whether DCF joins, not whether the
-editors' workspace exists.
+those two callers.
+
+**DCF does not join them, and shares a line sequence instead** (Shmuel, 29
+December 2026: "the workspace is the heart and soul of the design", which made
+DCF's workspace a thing to design rather than a thing to compare). The
+comparison this section asked for is `dcf/design.md` section 1.7, and its
+result is that the two have no shared abstraction that is not an empty word:
+the editors' workspace holds the lines being edited, with undo and sequence
+numbers, and lives as long as the session; DCF's holds the state of a
+formatting, has no undo because a pass is repeated from the source rather than
+undone, and is mostly emptied at each pass boundary. What they share is one
+part -- an ordered sequence of lines with insert, delete, replace and append
+-- which the editors' workspace is built on and which DCF uses for the lines
+`.WF` writes and for a source read from one. So the shared package is
+`Lines`, with two callers ready, and not `Workspace`.
 
 His sentence also keeps the library's half of the work in view: a workspace
 holding lines does not relieve the simulated PDS of space management for
@@ -1340,6 +1351,30 @@ exists for.
 
 ### 8.2 Documentation conventions
 
+- **A specification states black-box constraints; the design is a separate
+  document** (Shmuel, 29 December 2026: "The specs give black box constraints;
+  they are not and should not be design"). A specification says what can be
+  observed from outside the program and nothing else: what a command accepts
+  and refuses, what a file format holds, what a message carries, what an exit
+  status means, what a document or a caller may rely on. It does not say what
+  the program is made of -- no classes, no packages, no interfaces, no account
+  of what owns which state -- because every one of those is a decision the
+  implementer is entitled to make differently, and a constraint that is really
+  an internal choice is a constraint nobody can test.
+
+  The design is written down too, in its own document, and it is written
+  before the code (rule 0f: design drives implementation). It names the parts,
+  says which are abstract, says what holds what, and says what each part's
+  interface is. It cites the specification for every constraint it must meet,
+  and the specification never cites it back: the dependency runs one way, so
+  that the specification stays implementable by someone who has not read the
+  design, which is also what rule 6 requires of a session given the
+  specification and not the original's source.
+
+  Where the two have been mixed, the design is moved out and the
+  specification keeps a pointer to it. The test of a sentence is whether a
+  conforming implementation could do otherwise: if it could, the sentence is
+  design.
 - **Octet, not byte** (Shmuel, 28 December 2026: "use nomenclature octet").
   An octet is eight bits by definition; a byte is whatever a machine
   addresses, and on the machines this work descends from it has been six,
