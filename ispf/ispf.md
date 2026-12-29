@@ -53,7 +53,7 @@ with Unicode support.
    own stream I/O (the LINEIN, LINEOUT, CHARIN, CHAROUT and STREAM built-in
    functions and the Stream class), which
    new code uses instead.
-5. **Remote z/OS files and jobs:** in scope or not?
+6. **Remote z/OS files and jobs:** in scope or not?
 
 ## 3. EDIT, VIEW and BROWSE
 

@@ -223,7 +223,7 @@ of thing, and they are kept apart (Shmuel, 29 December 2026):
    revision code -- and some sit at a **point**: a **hyphenation point**,
    where a word may be divided, and a **mandatory break**, where a line or a
    page must end;
-2. **external markers**: markers whose meanings are defined outside the
+3. **external markers**: markers whose meanings are defined outside the
    engine. **Tags** above all -- the element a tag opened, a heading, a
    citation, a term. Some are **points**: an index entry, a
    table-of-contents target, a footnote reference, a cross-reference anchor.
@@ -338,7 +338,7 @@ the original's, not ours:
    "not carried back to the normal text environment". So the operation is copy,
    use, discard -- never a reference to the enclosing environment, which would
    let a running head change the text that follows it.
-3. **Some of what is saved is a count, not a setting.** The original saves
+4. **Some of what is saved is a count, not a setting.** The original saves
    "the number of lines remaining" for centering and for symbol substitution,
    and `LADDER` is a limit on consecutive hyphenated lines. Saving and
    restoring a count is a behaviour: a footnote's own lines do not count
@@ -472,7 +472,7 @@ otherwise have had to guess.
    passes asked for -- except under `passes=settle`, where section 1.4 of
    script-command.md has already ruled what it answers.
 
-4. **A symbol for an option this implementation does not have answers
+5. **A symbol for an option this implementation does not have answers
    truthfully rather than being undefined.** `&$UNF` and `&$SEPM` name the
    state of `UNFORMAT` and `SEPMASTR`, which are not carried over (script-command.md
    section 5). They are not left undefined, because the original leaves an
