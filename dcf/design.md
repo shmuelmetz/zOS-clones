@@ -225,9 +225,18 @@ of thing, and they are kept apart (Shmuel, 29 December 2026):
    page must end;
 3. **external markers**: markers whose meanings are defined outside the
    engine. **Tags** above all -- the element a tag opened, a heading, a
-   citation, a term -- and with them the points a document refers to or from:
-   an index entry, a table-of-contents target, a footnote reference, a
-   cross-reference anchor.
+   citation, a term. Some are **points**: an index entry, a
+   table-of-contents target, a footnote reference, a cross-reference anchor.
+   Others **hold over a span**: an element's own extent, which a tagged PDF
+   and a DocBook element need as a start and an end rather than as a place,
+   and instructions over a stretch of text, **no wrap** being the plain
+   example -- this much is not to be broken.
+
+**Each kind takes both forms.** Internal metadata holds over a span (the
+language) or sits at a point (a hyphenation point), and so does an external
+marker (a citation's extent; an index entry). The two questions are
+independent, and an earlier draft of section 2.4 ran them together by writing
+as though every external marker were a point.
 
 **The division is by who defines the meaning** (Shmuel, 29 December 2026:
 "internal metadata; markers that are part of the engine design, as opposed to
@@ -246,6 +255,18 @@ test: an external marker can be the referent of something else -- an index
 points at it, a cross-reference resolves to it -- precisely because something
 outside the engine gave it a meaning to point at, while nothing says "see the
 hyphenation point on page 40".
+
+**A span marker may constrain what the engine decides inside it**, and no wrap
+is the case that shows why the two kinds have to be held apart rather than
+merged. The engine owns the break opportunities: it computes them, and the
+hyphenation points with them, from the language and the text, as internal
+metadata. A no-wrap span computes nothing; it forbids the engine to use what
+it computed, over an extent the source chose. The engine's own decisions are
+what is being constrained, which is coherent only if the constraint is
+recorded apart from the decisions -- and the engine must not answer a no-wrap
+span by deleting the break opportunities inside it, since the span may end and
+the same text be broken normally elsewhere: at a second width, in a table
+column, in a macro used again.
 
 Three rules follow, and they are the reason the division is worth drawing:
 
@@ -894,8 +915,21 @@ mandatory break -- keeps its position through every operation that moves the tex
 it. Splitting a run at a line break splits them with it, each staying between
 the characters it was between; concatenating two runs keeps both sets; and a
 break is never taken between a marker and the character it marks, for the same
-reason it is never taken inside a cluster (section 2.3). A renderer that has
-no use for a marker ignores it, which is not the same as the formatter
+reason it is never taken inside a cluster (section 2.3).
+
+Everything that holds over a span -- an element's extent, a no-wrap span, a
+language, a font -- keeps its **bounds**, which is a different operation from
+keeping a position. Splitting a run inside a span leaves the span covering
+both pieces, so a citation broken across two lines is still one citation and a
+tagged PDF still has one element; nesting is kept as the source had it, since
+an element within an element is not the same document as two elements side by
+side; and a span whose text is moved, into a keep or a footnote, moves with
+it. No break is taken inside a span that forbids one, which is what no wrap
+says, and a no-wrap span longer than the column is a condition to report --
+naming the span, its text and the column width -- not a line to let run on
+quietly.
+
+A renderer that has no use for a marker ignores it, which is not the same as the formatter
 dropping it: the formatter never does, since it did not define what the marker
 means (section 1.2.3).
 
