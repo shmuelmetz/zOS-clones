@@ -242,12 +242,53 @@ language that already has 150 control words, and it would not compose: a
 control word cannot stand in an operand or an attribute value, and `&$U` can.
 
 **The single friendliest measure is not a control word at all.** It is that
-the standard libraries ship the names, so that most authors never write a code
-point: `&nbsp.`, `&wj.`, `&zwj.`, `&zwnj.`, `&shy.`, `&nbhy.`, `&rlm.`,
-`&lrm.`, `&ndash.`, `&mdash.`. An author who wants a non-breaking space types
-six characters that say what they mean. One who wants a character nobody
-anticipated writes one `.SE` and is in the same position for the rest of the
-document.
+the names are supplied, so that most authors never write a code point. An
+author who wants a non-breaking space types a name that says what they mean,
+and one who wants a character nobody anticipated writes one `.SE` and is in
+the same position for the rest of the document.
+
+**The names go in the reserved space, not the author's** (his instruction, 29
+December 2026). An earlier draft of this section offered `&nbsp.`, `&wj.` and
+the rest, which is wrong: those are ordinary symbol names, an author may have
+them already, and the original resolves a library's symbols only when the name
+is *unresolved*, so a document that defines `wj` for its own purposes silently
+loses the supplied one and gets no message. Lengthening the names would not
+fix it; the fix is the namespace.
+
+The original's own practice settles which. "Symbols whose names start with the
+dollar sign ($) are system symbols, and they exist only in an uppercase form"
+-- entered in lowercase, they are folded before resolution -- and the original
+already supplies characters there: `&$RB`, the required blank, and `&$FIGSP`
+(SH35-0070-07). A character the formatter supplies is a system symbol, and
+`$` is the one prefix a document cannot take. So:
+
+| Name | Character |
+|---|---|
+| `&$RB` | U+00A0, the original's required blank |
+| `&$FIGSP` | U+2007 FIGURE SPACE |
+| `&$WJ` | U+2060 WORD JOINER |
+| `&$ZWJ`, `&$ZWNJ` | U+200D, U+200C |
+| `&$SHY` | U+00AD SOFT HYPHEN |
+| `&$NBHY` | U+2011 NON-BREAKING HYPHEN |
+| `&$RLM`, `&$LRM` | U+200F, U+200E |
+| `&$NDASH`, `&$MDASH` | U+2013, U+2014 |
+
+Two constraints come with the space, and the names above are written to meet
+them: a symbol name holds at most 10 nonblank characters, and a system symbol
+exists in uppercase only. No `&$NBSP` is added, because `&$RB` is already the
+name for that character and a second name for one character is the second way
+to do one thing that this section argues against.
+
+`&$RB` carries a difference to document rather than hide. The original defines
+a required blank as "a blank that cannot have space added to it during
+justification", a statement about justification alone; U+00A0 behaves that way
+and, being Line_Break class GL, also forbids a break at it. Adopting U+00A0
+therefore gives the original's property and one it did not state.
+
+A tag set that wants character names of its own cannot use `$`, which belongs
+to the processor. It declares its own prefix, and a document that defines a
+symbol in that prefix is reported rather than silently preferred -- silent
+preference being the failure above.
 
 **The recommendation**, then, against his three:
 
