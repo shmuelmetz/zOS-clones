@@ -183,6 +183,51 @@ call check 'without taking over the record length', ,
 after = run(exe, '--space' quoted(other))
 call check 'so its allocation is untouched', field(after, 'allocated'), '20'
 
+/* A COMMAND THAT FAILS CHANGES NOTHING. The copy is built in a staging
+   library beside the target and put in place only when every member has
+   been written, so a copy that runs out of space in the middle leaves no
+   half library: no target where there was none, and an untouched library
+   where there was one. */
+call run exe, '--create' quoted(work || sep || 'TIGHT') 'lrecl=80'
+call run exe, '--add' quoted(work || sep || 'TIGHT') 'ALPHA' ,
+    quoted(work || sep || 'a.txt')
+call run exe, '--add' quoted(work || sep || 'TIGHT') 'BETA' ,
+    quoted(work || sep || 'b.txt')
+call run exe, '--set-library' quoted(work || sep || 'TIGHT') 'allocated=1'
+
+out = run(exe, '--copy' quoted(work || sep || 'TIGHT') ,
+    quoted(work || sep || 'NEVER'))
+call check 'a copy that runs out of space says so', ,
+    out~caselessPos('OUT_OF_SPACE') > 0, .true
+call check 'and leaves no library behind', ,
+    .File~new(work || sep || 'NEVER')~exists, .false
+call check 'and no staging library either', ,
+    .File~new(work || sep || 'NEVER.copying')~exists, .false
+
+/* The same failure into a library that already holds a member: the library
+   keeps its member and its own record length, and the copy is gone. */
+keep = work || sep || 'KEEP'
+call run exe, '--create' quoted(keep) 'lrecl=133'
+call run exe, '--add' quoted(keep) 'OLD' quoted(work || sep || 'b.txt')
+call run exe, '--set-library' quoted(keep) 'allocated=1'
+out = run(exe, '--copy' quoted(work || sep || 'TIGHT') quoted(keep))
+call check 'a failed merge says why', out~caselessPos('OUT_OF_SPACE') > 0, .true
+kept = run(exe, '--list' quoted(keep))
+call check 'the library still has its own member', ,
+    kept~caselessPos('OLD') > 0, .true
+call check 'and nothing of the copy', kept~caselessPos('ALPHA') = 0, .true
+call check 'and its own record length', field(kept, 'library-lrecl'), '133'
+call check 'and the staging library is gone', ,
+    .File~new(keep || '.copying')~exists, .false
+
+/* A create that is refused leaves no empty library: the directory this
+   command made goes with the failure. */
+out = run(exe, '--create' quoted(work || sep || 'NOFIELD') 'nosuchfield=3')
+call check 'an unknown field is refused', ,
+    out~caselessPos('a library carries') > 0, .true
+call check 'and the directory does not survive the refusal', ,
+    .File~new(work || sep || 'NOFIELD')~exists, .false
+
 /* 3. COPY FROM ONE FORMAT TO ANOTHER. The same command: the source is read
    through the abstract class, so a tar comes in the same way a library
    does, and what the format cannot carry is reported rather than invented. */

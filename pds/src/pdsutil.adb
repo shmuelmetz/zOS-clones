@@ -102,6 +102,76 @@ procedure Pdsutil is
       end if;
    end Open_Library;
 
+   --  WHAT A FAILED COMMAND LEAVES BEHIND: nothing (framework.md 8, rule 0d,
+   --  and pds/REQUIREMENTS.md). A command that writes many members must not
+   --  stop in the middle and leave half a library, so the new state is built
+   --  in a directory beside the target and put in place only when every
+   --  member has been written.
+   --
+   --  The names are derived from the target and are refused if they exist, so
+   --  that two copies into one library cannot collide and nothing of
+   --  somebody's is overwritten by a staging name.
+   function Staging_Path (Target : String) return String is
+     (Target & ".copying");
+
+   function Displaced_Path (Target : String) return String is
+     (Target & ".replaced");
+
+   --  Remove a tree if it is there. Used to clean up after a failure, where
+   --  raising again out of the cleanup would hide the real diagnostic.
+   procedure Discard (Path : String) is
+   begin
+      if Ada.Directories.Exists (Path) then
+         Ada.Directories.Delete_Tree (Path);
+      end if;
+   exception
+      when others => null;
+   end Discard;
+
+   --  Copy a library's files into a fresh directory: the staging copy of a
+   --  target that already exists, so that a merge into it is built apart from
+   --  it and the library itself is untouched until the swap.
+   procedure Stage_From (Source : String; Stage : String) is
+      use Ada.Directories;
+      Search : Search_Type;
+      Item   : Directory_Entry_Type;
+   begin
+      Create_Path (Stage);
+      Start_Search (Search, Source, "*", [Ordinary_File => True,
+                                          others => False]);
+      while More_Entries (Search) loop
+         Get_Next_Entry (Search, Item);
+         Copy_File (Full_Name (Item),
+                    Compose (Stage, Simple_Name (Item)));
+      end loop;
+      End_Search (Search);
+   end Stage_From;
+
+   --  Put the staged library in place of the target, in the fewest steps the
+   --  file system gives us: a target that was not there is a rename; one that
+   --  was is moved aside first and removed only once the new one is in place,
+   --  so that a failure in the middle leaves the old library findable.
+   procedure Put_In_Place (Stage : String; Target : String) is
+      use Ada.Directories;
+   begin
+      if not Exists (Target) then
+         Rename (Stage, Target);
+      else
+         Discard (Displaced_Path (Target));
+         Rename (Target, Displaced_Path (Target));
+         begin
+            Rename (Stage, Target);
+         exception
+            when others =>
+               --  Put the old one back before letting the failure out: a
+               --  library must never be left with no directory at all.
+               Rename (Displaced_Path (Target), Target);
+               raise;
+         end;
+         Discard (Displaced_Path (Target));
+      end if;
+   end Put_In_Place;
+
    --  One field=value of a library's own definition, applied to an open
    --  library. Shared by --create and --set-library so that the two cannot
    --  come to accept different fields (framework.md 8, "Code reuse").
@@ -1021,6 +1091,14 @@ begin
                Put_Line ("created         " & Path);
                Put_Line ("kind            " & L.Kind);
                Put_Line ("members         0");
+            exception
+               when others =>
+                  --  A field was refused, or the entry file could not be
+                  --  written. The directory was made by this command and a
+                  --  moment ago did not exist, so it goes with the failure
+                  --  rather than being left as an empty library.
+                  Discard (Path);
+                  raise;
             end;
          end;
 
@@ -1058,15 +1136,35 @@ begin
             function Count (N : Natural) return String is
               (Ada.Strings.Fixed.Trim (Natural'Image (N), Ada.Strings.Both));
          begin
-            if Fresh then
-               Create_Path (Target_Path);
-            elsif Kind (Target_Path) /= Directory then
+            if not Fresh and then Kind (Target_Path) /= Directory then
                raise Constraint_Error
                  with Target_Path & " is a file: a library is written as a" &
                       " directory whose files are the members";
             end if;
+
+            --  Nothing is written into the target itself. The copy is built
+            --  in a staging library beside it and put in place only when
+            --  every member has been written, so that a copy which fails in
+            --  the middle -- out of space, a directory full, a member that
+            --  cannot be read -- leaves the target exactly as it was, and no
+            --  half library anywhere (framework.md 8, rule 0d).
+            if Exists (Staging_Path (Target_Path)) then
+               raise Constraint_Error
+                 with Staging_Path (Target_Path) & " is in the way: either" &
+                      " another copy into " & Target_Path & " is running, or" &
+                      " one was interrupted. Look at it, then remove it";
+            end if;
+            if Fresh then
+               Create_Path (Staging_Path (Target_Path));
+            else
+               --  A merge is built on a copy of what is there, so that the
+               --  library keeps its members, its definition and its space
+               --  whatever becomes of this command.
+               Stage_From (Target_Path, Staging_Path (Target_Path));
+            end if;
             declare
-               To : Libraries.PDS.Handle := Libraries.PDS.Open (Target_Path);
+               To : Libraries.PDS.Handle :=
+                 Libraries.PDS.Open (Staging_Path (Target_Path));
                Keeps : constant Libraries.Statistics_Fidelity :=
                  To.Statistics_Of_Format;
                --  A library's own definition travels with it: its default
@@ -1194,6 +1292,7 @@ begin
                   end;
                end loop;
                Libraries.PDS.Save (To);
+               Put_In_Place (Staging_Path (Target_Path), Target_Path);
 
                Put_Line ("from            " & Path & " (" & From.Kind & ")");
                Put_Line ("to              " & Target_Path & " (" & To.Kind &
@@ -1266,7 +1365,18 @@ begin
                           elsif Lost = 0 then "kept: " & To.Statistics_Mapping
                           else Count (Lost) & " field values dropped: the" &
                                " target keeps none of them"));
+            exception
+               when others =>
+                  --  Whatever went wrong, the staging library goes and the
+                  --  target is as it was. The diagnostic that comes out is
+                  --  the real one: nothing here may raise over it.
+                  Discard (Staging_Path (Target_Path));
+                  raise;
             end;
+         exception
+            when others =>
+               Discard (Staging_Path (Target_Path));
+               raise;
          end;
 
       elsif Command = "--format" then

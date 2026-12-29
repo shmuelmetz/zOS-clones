@@ -1110,6 +1110,31 @@ platform are separate, in section 5.1.
    a copy took the source's record length and generation count even into a
    library that already had its own, and a merge reported only a total.
 
+0e. **A command that fails changes nothing.** Whatever stops it -- out of
+   space, a directory full, a member that cannot be read, a field refused --
+   what it was writing to is as it was, and there is nothing half finished
+   anywhere for somebody to find later. This is the other half of rule 0d: a
+   program that leaves a half-built library behind has astonished its user at
+   the worst possible moment.
+
+   Two mechanisms carry it, and no third is needed:
+
+     * **one member at a time**: a write that cannot be completed writes
+       nothing, which `Add_Member` and `Replace_Member` already promise;
+     * **a whole library at a time**: a command that writes many members
+       builds the new state in a staging library beside the target
+       (`<target>.copying`) and puts it in place only when every member has
+       been written. A merge is built on a copy of what is there, so the
+       library itself is untouched until the swap; a staging library already
+       in the way is reported, never reused, since it is either another run or
+       the remains of an interrupted one, and that is for a person to look at.
+       A directory the command itself created goes with the failure.
+
+   Said in a test, not only here: `tests/pds/t-commands.rex` makes a copy run
+   out of space in the middle, into a new library and into one that already
+   holds a member, and checks that nothing is left of the first and nothing
+   is changed in the second.
+
 1. **The specification comes first, and stays true.** Code is written from a
    written specification, never from a memory of how the original behaved.
    A change in behavior changes the specification in the same series of

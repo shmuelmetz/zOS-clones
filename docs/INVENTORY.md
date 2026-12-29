@@ -173,6 +173,13 @@ write; the original's IEBCOPY also selects, excludes and renames members, which
 is not here yet. What a copy costs in statistics is reported before it is paid,
 which the original leaves to the user to know.
 
+A command that fails changes nothing: a copy is built in a staging library
+beside the target (`<target>.copying`) and put in place only when every member
+has been written, a merge is built on a copy of what is there, and a directory
+the command created goes with the failure. The original does not promise this
+-- an IEBCOPY that abends partway leaves what it had copied -- so this is a
+difference, and it is in the user's favour.
+
 Met by `tests/pds/t-commands.rex`.
 
 ### What each archive format can keep of a member
