@@ -279,13 +279,26 @@ character, the member and the position, and is never replaced by anything
 
 ### 2.2 Direction
 
-The original has **no bidirectional facility**: SH35-0070-07 does not use the
-word, and its only "Arabic" is a style of page number. So direction is this
-implementation's own, and the consequence that matters is that **an existing
-document says nothing about it**. Therefore:
+**DCF has no bidirectional facility**: SH35-0070-07 does not use the word, and
+its only "Arabic" is a style of page number. **Waterloo SCRIPT has one**,
+designed by Shmuel Metz in 1975-76, and this implementation accepts its
+control words -- `.TD` text direction, `.JD` justify direction, `.ID` input
+direction, `.DR` output direction (document-processor.md section 2). So the
+facility is not ours to invent; what is ours is holding direction in the
+structures rather than in the text, and getting from four control words to
+Unicode without losing a document that uses them.
+
+Two consequences shape the structures. A document written for DCF alone says
+nothing about direction, so there must be a base direction for it to inherit.
+A document written for Waterloo SCRIPT says a great deal, including `.ID`,
+which declares that its **input** is in visual order -- so visual order is
+read, at exactly one place, and converted to logical order as the line is
+decoded. That is the only point in the program where visual order is a thing
+that exists, and the `.ID` state belongs to `Input` (section 1.2) for that
+reason.
 
   * every paragraph has a base direction, and it comes from the first of
-    these that is given: the document, by a control word of ours; the logical
+    these that is given: the document, by `.JD` or `.TD`; the logical
     device's `direction` field (device-description.md section 2.1); `ltr`;
   * a span may override the base direction, and an override is recorded as a
     span with a direction, not as characters inserted into the text. The
@@ -300,7 +313,12 @@ document says nothing about it**. Therefore:
     does not apply it at all and records the direction instead;
   * mirroring -- a bracket that faces the other way in a right-to-left run --
     is the renderer's, from the Unicode `Bidi_Mirrored` property, and the
-    model holds the character the document had.
+    model holds the character the document had;
+  * `.DR` and the device's `reorder` field are the same question asked from
+    the two ends: whether the device will take text out of order, or whether
+    the program must hand it over already reordered. The device answers it,
+    the document may override it, and a renderer that streams needs the
+    answer before the first line (device-description.md section 2.1).
 
 ### 2.3 Counting
 
@@ -377,7 +395,7 @@ passes, and returns the `Outcome`. An editor or the test suite calls
 | `Renderer` | `Text`, `PDF`, `DocBook`, `Markdown` | one output format each |
 | `Device` | `Line_Printer`, `Terminal`, `Page`, `None` | the specification's three classes of logical device, and none |
 | `Message_Sink` | `Console`, `File`, `Both`, `Collecting` | the test suite needs the last |
-| `Dialect` | `DCF4`, `GML`, `BookMaster`, `Waterloo` | dialects differ in behaviour, not only in vocabulary |
+| `Dialect` | `DCF4`, `GML`, `BookMaster`, `Waterloo` | dialects differ in behaviour, not only in vocabulary: `.DR` is Define Rule in DCF and output direction in Waterloo SCRIPT, so the same name must resolve two ways (document-processor.md section 2) |
 | `Source`, `Library` | `Sources`, `Libraries` | the shared packages (framework.md section 4.1) |
 
 `Binding` -- what a file-id points at (script-command.md section 2.2) -- is a

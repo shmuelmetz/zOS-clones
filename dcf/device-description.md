@@ -94,9 +94,9 @@ field, because there a cell is not a unit of anything.
 | `bind`, `top`, `bottom`, `left`, `right` | line, page | margins; `bind` is the original's own name for the gutter |
 | `columns` | page | how many text columns the page is set in |
 | `rotation` | page | `0`, `90`, `180`, `270`: how the text is placed on the sheet, which is how a landscape page is described |
-| `direction` | all | `ltr` or `rtl`: the base direction a paragraph takes when the document does not set one. **Ours**, not the original's, which has no bidirectional facility at all ([design.md](design.md) section 2) |
+| `direction` | all | `ltr` or `rtl`: the base direction a paragraph takes when the document sets none with `.JD` or `.TD`. DCF has no bidirectional facility; Waterloo SCRIPT's is what those control words are ([document-processor.md](document-processor.md) section 2) |
 | `fonts` | page | the fonts available, in the order the document's font numbers take |
-| `reorder` | all | whether the device may be given text out of order (the original's `.DR` and reversion), which decides whether a renderer may stream |
+| `reorder` | all | whether the device may be given text out of order, which decides whether a renderer may stream and which Waterloo SCRIPT's output-direction control word overrides |
 | `code-page` | all | the page the output is written in, where the renderer writes octets |
 | `resolution` | page | dots per inch, where a renderer needs it |
 | `intended` | all | prose: the physical device this stands for. Documentation, never read by the program |

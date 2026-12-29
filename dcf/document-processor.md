@@ -83,6 +83,14 @@ documents need fewer of them:
 | `.ID` input direction | Only for old files stored in visual order |
 | `.DR`, `REVERSE` output direction | Only for devices that can't reorder text; page and column order still need a setting |
 
+**`.DR` means two different things, and the dialect decides which.** In DCF it
+is Define Rule (SH35-0070-07, `.DR [Define Rule]`); in Waterloo SCRIPT it is
+output direction. A processor that accepts both dialects cannot resolve it by
+name alone, so it is resolved by the dialect in force, and a document that
+relies on the other dialect's meaning gets a message naming both. This is the
+clearest case of why a dialect is a matter of behaviour and not of vocabulary,
+and there are likely others: each is recorded here as it is found.
+
 **Added:** a way to isolate a phrase, such as a part number inside Hebrew text.
 
 ## 3. Characters
@@ -199,8 +207,19 @@ and SGML considered separately. It must not shape the design.
 - For IBM DCF, compare with the samples printed in the manuals and with any real
   output that turns up.
 - Waterloo SCRIPT 3.2 runs under z390. It can check only behavior that
-  the manuals show to be the same in both. Its source is not to be used in
-  writing the code, under the clean-room rule in [framework.md](../framework.md).
+  the manuals show to be the same in both.
+
+  Running it is a test; reading its source is a different act, and the earlier
+  draft of this bullet gave the wrong reason for being careful with it
+  (Shmuel, 29 December 2026: "clean room has no relevance to public domain
+  code. The issue is premature binding rather than IP"). What its source can
+  give is a candidate structure, and a candidate is worth having on the terms
+  of framework.md section 8, rule 0g: recorded as the problem it solved and
+  the constraints it solved it under, never alone, never as a diagram, and
+  never with its 1970s constraints carried over as though they were ours. The
+  direction facility in it is Shmuel Metz's own (section 2), so for that part
+  the design is available from its designer, which no reading of source
+  improves on.
 
 ## 7. Phases
 

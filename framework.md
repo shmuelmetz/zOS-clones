@@ -999,6 +999,11 @@ A port to a platform outside that list is welcome, and these are the terms
 - *Limit:* what an AI was trained on can't be known, so a new session is not
   proof of a clean room. Compare suspicious code with published source, and
   get legal advice before relying on this.
+- *Scope:* this is about code somebody holds the rights to. **Public-domain
+  code raises no clean-room question**, and these rules say nothing against
+  reading it. The reason to be careful with any other implementation's source,
+  whoever owns it, is premature binding, which is section 8, rule 0g, and a
+  different matter from this one.
 
 ## 6. Other rules
 
@@ -1250,6 +1255,43 @@ platform are separate, in section 5.1.
    would have to gain. A sentence of the form "it cannot, because the code
    does not" is to be struck out and replaced by "it does not yet, and here
    is what that costs".
+
+0g. **A candidate structure is recorded without priority** (Shmuel, 29
+   December 2026: "the issue is premature binding rather than IP. The intent
+   was to extract a candidate structure without assigning it any priority").
+   Looking at how somebody else solved one of these problems -- another
+   implementation's source, a paper, a program that does something similar --
+   is worth doing, and the risk in it is not that the idea is bad. The risk is
+   **premature binding**: the first concrete structure anyone sees becomes the
+   one the rest is argued against, and the alternatives are then judged as
+   departures from it rather than on their own terms. The earlier it is seen
+   the stronger that is, because there is nothing yet to compare it with.
+
+   What makes it safe is order and form, not intention:
+
+   - A candidate is written down as **what problem it solved and under what
+     constraints**, not as a module list or a diagram. A structure that has
+     been drawn has already won.
+   - **No candidate is recorded alone.** There is always at least one derived
+     from the specification by itself, so that the borrowed one is an entry
+     and not the entry.
+   - Each is judged against the criteria this project has already stated --
+     the operating-system layer, reuse, the clean design of rule 12, what the
+     data structures must carry -- and the comparison is recorded, not just
+     its outcome. A candidate that was rejected is kept, with the reason.
+   - A constraint the other implementation worked under is recorded as a
+     **fact about that implementation** and never as a constraint here. A
+     structure built for a 24-bit address space, fixed-length records and no
+     Unicode will carry that in its bones, and the techniques it implies are
+     the ones this work has most reason to refuse.
+   - Where an AI is reading the candidate: it cannot attest to its own
+     freedom from the anchor, so it does not claim to. It states what it
+     read, and the rules above do the work.
+
+   This is a separate matter from the clean room (section 5). The clean room
+   is about code under somebody's copyright. Public-domain code raises no
+   clean-room question at all, and nothing here forbids reading it; rule 0g is
+   why the order of reading still matters.
 
 1. **The specification comes first, and stays true.** Code is written from a
    written specification, never from a memory of how the original behaved.
