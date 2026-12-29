@@ -41,7 +41,7 @@ about the formatter:
     carries across a pass boundary, and nothing else (section 1.3).
   * **What settling means** -- `passes=settle` (script-command.md section 3)
     is decidable only because it is a statement about one named part of the
-    workspace: a pass that changed no value in the reference table has settled
+    workspace: a pass in which no symbol took a new value has settled
     (section 1.4).
   * **Where a side effect happens** -- the rule that a side effect happens
     once is enforceable only if there is one place that records what has been
@@ -56,49 +56,127 @@ about the formatter:
     boundary is a short list and a table settles it (section 1.3). The state
     that nests within a pass, saved and restored at nine kinds of construct
     with two tables and two ways of addressing a save, is where the work is
-    (section 1.2.2).
+    (section 1.2.3).
   * **What a test compares** -- a test that compares rendered text compares
     line breaking, which the specification does not promise
     (document-processor.md section 6). A test that compares workspaces
     compares what the program decided.
 
-### 1.2 Two areas: global state and local state
+### 1.2 Three components
 
-The workspace covers two areas, and they behave so differently that treating
-them as one list of parts hides the whole difficulty (Shmuel, 29 December
-2026: "workspace covers two areas: local state, relevant to, e.g.,
-hyphenation; global state, carried over between passes. Of these, the local
-state is more complicated").
+The workspace has three conceptual components, and they are told apart by
+their dynamics rather than by what they are about (Shmuel, 29 December 2026:
+"workspace has three conceptual components: invocation state, information
+frozen at the time of invocation; global state, dynamic information carried
+over between passes, e.g., variable values; local state, dynamic information
+about, e.g., a line, a page", with "most of the heavy lifting, e.g.,
+hyphenation, will be tied to the local state"):
 
-**Global state** is reached by name, there is one of each, and it is changed
-in place. A macro defined inside a keep is still defined after the keep; a
-message logged on pass one is still logged on pass three. Some of it crosses a
-pass boundary and some does not (section 1.3), but none of it nests.
+| Component | Its dynamics |
+|---|---|
+| invocation state | frozen when the run is invoked, and read-only for its whole life |
+| global state | dynamic, and carried over between passes |
+| local state | dynamic within one pass, and rebuilt by the next |
 
-**Local state** is the **formatting environment**: the settings in force at a
-point in the document. It nests, it is copied and discarded rather than
-changed back, and the original gives it two tables, a stack, names, and a
-documented hazard. Section 1.2.2 is about nothing else.
+This is the division everything else in section 1 follows from. It answers
+what crosses a pass boundary (section 1.3) without a second rule, it says
+where a part belongs by asking one question about it, and it puts the heavy
+lifting in one place.
 
-#### 1.2.1 Global state
+#### 1.2.1 Invocation state
 
 | Part | What it holds |
 |---|---|
-| `Symbols` | user symbols, from `.SE` and `.DV`, and the system symbols, `&$PASS` and `&$PSNO` among them |
+| `Settings` | one value per option, each with the channel it came from (script-command.md section 4) |
+| `Chains` | the library chain per role, in the order given (script-command.md section 2) |
+| `Devices` | the logical device in force, its fields resolved and each field's provenance (device-description.md) |
+| `Sink` | where messages go, settled before any other setting is interpreted (script-command.md section 6) |
+| `Dialect` | which control-word language, and so what every name in the document means (document-processor.md section 2) |
+
+**It is in the workspace, not outside it.** An earlier draft of this document
+had the settings and the caller's surroundings outside, on the argument that
+the workspace is "what a document can change". That drew the line in the wrong
+place. Everything about one run belongs to one object: two documents formatted
+at once must not need their settings paired back up with their workspaces by
+whoever called, and every diagnostic wants the invocation state beside the
+rest -- a message about a device field is useless without the device.
+
+What *frozen* buys is that the line is enforced in one place: the component is
+read-only for the life of the run, so no convention has to be remembered about
+who may write to a setting. A document cannot move the output, because nothing
+can.
+
+What is outside the workspace is the world: the contents of the libraries, the
+files, the renderer's output. Not any state of the run.
+
+#### 1.2.2 Global state
+
+| Part | What it holds |
+|---|---|
+| `Symbols` | user symbols, from `.SE` and `.DV`, **and their values from earlier passes** |
 | `Definitions` | macros and the tags that are macros (document-processor.md section 4) |
-| `File_Ids` | the bindings in force, as `.DD` has left them, over the bindings the caller gave (script-command.md section 2.2) |
-| `Input` | the stack of open sources, each with its source, line and open tag |
-| `Written` | the lines `.WF` has written, one sequence per bound file-id (section 1.5) |
-| `Model` | the document units and the tag record (document-processor.md, "Retaining tags") |
-| `References` | the value each forward reference was last seen to have, and whether any changed this pass |
 | `Performed` | the side effects met, and which have been performed, with the source and line of each |
 | `Messages` | the message log and the counts by severity |
 
-`Input` is a stack, but it is global state all the same: an imbed does not
-save the settings, and what is pushed is a place being read, not a copy of
-anything.
+**Persisting variables is the whole point of a second pass, and a great deal
+is built on it** (Shmuel, 29 December 2026). This is the load-bearing
+statement of the component, not a detail of it: a symbol set on pass one and
+read on pass two is the mechanism, and everything that needs a value from
+later in the document than where it is used stands on that one fact -- a table
+of contents, a list of figures, every cross-reference to a page, a total, a
+"continued" heading, a count of anything the document has yet to produce.
 
-#### 1.2.2 Local state: the formatting environment
+The original says so twice. "Two formatting passes are required when a
+symbolic value is needed earlier in the document than when it is set; for
+example, a page number in a table of contents", and, of symbols in particular:
+"The TWOPASS or FPASSES option of the SCRIPT command can result in symbols
+being defined during the first pass that can be substituted during the second,
+even though these symbols are defined physically later in the SCRIPT file than
+when they are referenced" (SH35-0070-07, `TWOPASS` and the `.SU` remarks).
+
+So the symbol table **is** the forward-reference mechanism. An earlier draft of
+this document had a separate part holding "the value each forward reference was
+last seen to have", on the reasoning that a pass re-reads the document and so
+re-sets its symbols. That was an invention standing beside the real mechanism,
+and it would have been written while the symbol table -- the thing documents
+actually use -- was emptied at every pass boundary, which would have broken
+every document that has a table of contents. The part is gone and nothing
+replaces it.
+
+The system symbols are the exception within the part: `&$PASS` and `&$PSNO`
+are set afresh for the pass about to run, because they describe that pass.
+
+`Definitions` carries over with the symbols: the original keeps definitions in
+the symbol table, which is also why a definition found in a library is "moved
+into the symbol table" (script-command.md section 2.4).
+
+`Performed` and `Messages` carry over so that the report covers the whole run,
+and no formatting decision reads either.
+
+#### 1.2.3 Local state
+
+Everything dynamic that one pass builds and the next rebuilds. His examples
+are a line and a page, and the parts are in that spirit:
+
+| Part | What it holds |
+|---|---|
+| `Input` | the stack of open sources, each with its source, line and open tag |
+| `File_Ids` | the bindings in force, as `.DD` has left them, over those the invocation gave (script-command.md section 2.2) |
+| `Written` | the lines `.WF` has written, one sequence per bound file-id (section 1.5) |
+| `Model` | the document units and the tag record (document-processor.md, "Retaining tags") |
+| the formatting environment | the rest of this section |
+
+`File_Ids` is local, not global, and the reason is worth stating: a `.DD` is
+re-executed on every pass, and carrying a binding over would leave a file
+bound by a branch the writing pass does not take. For a symbol that crossing
+is the whole point; for a file binding there is no forward reference to
+resolve.
+
+**The heavy lifting is here** (Shmuel: "most of the heavy lifting, e.g.,
+hyphenation, will be tied to the local state"), and the rest of section 1.2
+is about why.
+
+##### The formatting environment
 
 The original names it, divides it and says how it is saved: "The `.SA` [Save
 Environment] and `.RE` [Restore Environment] control words save and restore a
@@ -181,73 +259,51 @@ observable, so it is in the specification and not only here.
 | `Saves` | the stack of unnamed saves and the named ones, each holding what the saving event saves |
 | `Composition` | the line being filled, the vertical position, the column, and each open keep, float, footnote or named area with its own |
 
-The word "environment" is used for two things in this project and both keep
-it, because the original's is user-visible in `.SA` and `.RE`: the
-**formatting** environment is this section, and the caller's `Environment`
-(section 3) is the library chains and the message sink. Neither is ever
-written without its qualifier where both could be meant.
-
-#### 1.2.3 What is not in the workspace
-
-`Settings` and `Environment` are
-bound before the run and are read-only while it lasts (script-command.md
-section 5), so a document cannot move the output by setting a symbol; the
-library chains, the devices and the renderers are the environment's, since
-they are the same for every pass and for every run that shares the
-environment. The boundary is the point: the workspace is what a document can
-change, and everything a document cannot change is outside it.
+"Environment" names one thing here and keeps the original's meaning, which is
+user-visible in `.SA` and `.RE`: the **formatting** environment, this section.
+What an earlier draft called the caller's environment -- the library chains,
+the message sink, the devices -- is invocation state (section 1.2.1), and
+calling it an environment was half of why the settings looked as though they
+belonged outside the workspace.
 
 ### 1.3 What crosses a pass boundary
 
-A pass reads the document from the beginning, so a part that the document
-rebuilds as it is read must start each pass empty -- otherwise the second pass
-begins in a state the first pass ended in, which no document was written to
-expect.
+The three components of section 1.2 *are* the answer, which is why they are
+the division the workspace is built on and not a commentary on it:
 
-**All of the local state goes**, and that is the simple half: a pass begins in
-the initial formatting environment, with the save stack and the named saves
-empty and nothing composed. The initial settings come from the logical output
-device and the profile, both of which are the same on every pass, so a pass
-begins where the first one began.
-
-The global state divides:
-
-| Part | At a pass boundary |
+| Component | Across a pass boundary |
 |---|---|
-| `Symbols` | emptied; the system symbols set afresh from the pass about to run |
-| `Definitions` | emptied |
-| `File_Ids` | back to the bindings the caller gave |
-| `Input` | emptied, and the primary input pushed |
-| `Written` | emptied (section 1.5) |
-| `Model` | discarded, except the writing pass's, which is what the renderer is given |
-| `References` | **kept**: the values learned, and the flag saying whether this pass changed one |
-| `Performed` | kept, because what was met on an earlier pass is reportable |
-| `Messages` | kept, because a warning on pass one is still a warning |
+| invocation state | unchanged: it was frozen before pass one and no pass may touch it |
+| global state | carried over, which is what makes it global |
+| local state | gone: a pass begins in the initial formatting environment, with the save stack and the named saves empty, nothing composed, the input stack holding only the primary input, the `.WF` sequences empty and no model |
 
-`References` is the only part whose **values** a later pass reads, which is
-what a pass handing on what it learned comes to. `Performed` and `Messages`
-are kept for the report, and no formatting decision reads them.
+The initial formatting environment is built from invocation state -- the
+logical output device and the profile -- so it is the same at the start of
+every pass, and a pass begins where the first one began.
 
-So "global" and "crosses a pass boundary" are not the same property, and the
-difference is worth keeping straight: `Symbols` is global within a pass and
-emptied between passes, because the document sets its symbols again as it is
-read again. What crosses is only what a pass **learned** rather than what the
-document **said**.
+What a pass hands the next is therefore the symbol table, the definitions, and
+the two records kept for reporting. Nothing else, and nothing hidden: if a
+formatting decision depends on something a previous pass did, that something
+is in global state by name, where a reader can find it.
 
-A non-writing pass lays out pages in full. It must: a forward reference to a
-page number has no value until the page has been laid out, so the work is the
-same and only the writing is withheld.
+A non-writing pass lays out pages in full. It must: a page number has no value
+until the page has been laid out, so the work is the same and only the writing
+is withheld.
 
 ### 1.4 Settling
 
 `passes=settle` repeats passes until one changes nothing, then runs one more,
-which writes. "Changes nothing" is `References` reporting that no value moved
-during the pass. The limit, `passes-limit=`, is a count of passes and not of
-anything in the workspace.
+which writes. "Changes nothing" is `Symbols` reporting that no symbol ended the
+pass with a value different from the one it started with -- a symbol set again
+to the same value has not changed. That is the test because the symbol table
+is the forward-reference mechanism (section 1.2.2): if no symbol moved, no
+cross-reference can move either, and a further pass would read the same
+document. The limit, `passes-limit=`, is a count of passes and not of anything
+in the workspace.
 
-When the limit is reached, the message names the reference that oscillated,
-which `References` can say because it records the value a reference had and
-the value it has.
+When the limit is reached, the message names the symbol that oscillated and
+the values it took, which `Symbols` can say because it keeps the value a
+symbol had at the start of the pass beside the one it has.
 
 ### 1.5 `.WF`, and reading back what it wrote
 
@@ -305,8 +361,8 @@ document can observe them:
   * **Not copied.** The type is limited: copying one would duplicate open
     sources and a half-laid-out page, and there is no use for the copy.
   * **Not saved.** There is no resume-from-pass-three. A saved workspace is a
-    second format to keep in step with the program, and the one part worth
-    saving, `References`, is small and is recomputed by running the passes.
+    second format to keep in step with the program, and the part worth saving,
+    the symbol table, is small and is rebuilt by running the passes.
     `--show-workspace` prints it for diagnosis; nothing reads that back.
   * **Not the editors' workspace** (section 1.7).
 
@@ -351,18 +407,24 @@ not cut out of the editors later.
     function  Settled    (W : Workspace) return Boolean;
     function  Outcome_Of (W : Workspace) return Outcome;
 
-    --  global state (section 1.2.1)
+    --  invocation state (section 1.2.1): read-only for the run's whole life
+    function Settings_Of (W : Workspace) return Settings;
+    function Chain       (W : Workspace; Role : Library_Role) return Chain_Id;
+    function Device_Of   (W : Workspace) return Devices.Device;
+    function Sink        (W : Workspace) return Message_Sink_Id;
+    function Dialect_Of  (W : Workspace) return Dialect_Id;
+
+    --  global state (section 1.2.2): carried over between passes
     function Symbols     (W : aliased in out Workspace) return Symbols_Ref;
     function Definitions (W : aliased in out Workspace) return Definitions_Ref;
-    function File_Ids    (W : aliased in out Workspace) return File_Ids_Ref;
-    function Input       (W : aliased in out Workspace) return Input_Ref;
-    function Written     (W : aliased in out Workspace) return Written_Ref;
-    function Model       (W : aliased in out Workspace) return Model_Ref;
-    function References  (W : aliased in out Workspace) return References_Ref;
     function Performed   (W : aliased in out Workspace) return Performed_Ref;
     function Messages    (W : aliased in out Workspace) return Messages_Ref;
 
-    --  local state (section 1.2.2)
+    --  local state (section 1.2.3): rebuilt by each pass
+    function Input       (W : aliased in out Workspace) return Input_Ref;
+    function File_Ids    (W : aliased in out Workspace) return File_Ids_Ref;
+    function Written     (W : aliased in out Workspace) return Written_Ref;
+    function Model       (W : aliased in out Workspace) return Model_Ref;
     function Active      (W : aliased in out Workspace) return Active_Ref;
     function Page_Env    (W : aliased in out Workspace) return Page_Env_Ref;
     function Translations(W : aliased in out Workspace) return Translations_Ref;
@@ -381,7 +443,7 @@ their own. A control word needs several of them at once -- `.SE` needs
 and a procedure that takes five parts is the shape in which parts start being
 reached some other way.
 
-`Save` and `Restore` are the whole of section 1.2.2's mechanism, in one place
+`Save` and `Restore` are the whole of section 1.2.3's mechanism, in one place
 rather than in each construct that saves. `What` is why: a keep, a float, a
 running head or foot, a footnote, a table and a named area pass `Active_Only`
 and `.SA` passes `Active_And_Page`, so the difference between them is an
@@ -394,7 +456,7 @@ know because the break is in its output, not in the workspace's.
 
 `Begin_Pass` does the emptying of section 1.3, so that the table above is one
 procedure and not a rule each part remembers for itself. `Settled` asks
-`References`. `Outcome_Of` builds what script-command.md section 8 gives a
+`Symbols`. `Outcome_Of` builds what script-command.md section 8 gives a
 caller that is not a shell.
 
 ## 2. Text: Unicode and direction
@@ -533,11 +595,13 @@ passes, and returns the `Outcome`. An editor or the test suite calls
 | Owned by | What |
 |---|---|
 | the command | the words it was given, and the exit status |
-| `Settings` | one value per option, each with the channel it came from; read-only once the run starts |
-| `Environment` | the chain per role, the current library, the message sink, the devices |
-| the workspace | section 1 |
+| the workspace | everything about the run: the settings and the chains as invocation state, and the two dynamic components (section 1) |
 
-## 4. The parts outside the workspace
+`Open` takes the settings and the chains because they are what a caller has to
+say; from then on they are inside, frozen, and the workspace is the only thing
+any part of the formatter is given.
+
+## 4. The types, and which are abstract
 
 | Abstract | Subclasses | Why abstract |
 |---|---|---|
@@ -558,7 +622,7 @@ adding a role is one line and no new mechanism. Every role exists from the
 start, empty where nothing is bound: an empty chain gives a better diagnostic
 than a role that does not exist.
 
-`Symbols`, `Definitions`, `Input`, `Written`, `Composition`, `References`,
+`Symbols`, `Definitions`, `Input`, `File_Ids`, `Written`, `Composition`,
 `Performed` and `Messages` are not classes. There is one of each per
 workspace and nothing varies by kind; they are types with state.
 
@@ -592,7 +656,7 @@ takes the silence for a ruling.
 2. `Composition`'s own structure -- what a keep, a footnote awaiting placement
    and a running head are as types, and how many of them may be open at once.
    It wants the first renderer, since what is composed is what a renderer must
-   be handed. The division it sits in is settled (section 1.2.2); its inside
+   be handed. The division it sits in is settled (section 1.2.3); its inside
    is not.
 3. Whether `Lines` (section 1.7) is one package or two, a sequence and an
    editing history over it. The editors decide that; DCF uses the sequence

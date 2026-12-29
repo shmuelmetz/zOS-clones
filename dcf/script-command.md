@@ -301,6 +301,17 @@ document may read `&$PSNO` expecting the original's semantics. Under
 `names=native` the document was written for this program and the rule above
 is documented for it.
 
+**Symbols persist across passes, and that is what a second pass is for.** A
+symbol set on one pass keeps its value into the next, which is how a value
+needed earlier in the document than where it is set -- a page number in a table
+of contents, a total, a cross-reference -- is there to be substituted. The
+original: symbols may be "defined during the first pass that can be
+substituted during the second, even though these symbols are defined
+physically later in the SCRIPT file than when they are referenced". Only the
+system symbols are set afresh per pass, because they describe the pass. This
+is specified rather than left to an implementation because a great deal in
+every real document stands on it.
+
 **The error policy and the pass count are one decision.** The original couples
 them -- without `CONTINUE` the second pass does not begin unless the first was
 clean (SH20-9161-0, chapter 2) -- and even with `CONTINUE` "SCRIPT/VS stops
