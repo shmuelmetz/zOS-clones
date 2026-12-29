@@ -51,33 +51,62 @@ output obeys it).
 
 ## 3. Order and direction
 
-**The output is in visual order.** The text renderer applies the Unicode
-bidirectional algorithm and emits the result, because a terminal or a text
-file has no algorithm of its own and will display what it is given, left to
-right. This is the one renderer that must reorder.
+**A text file has no presentation of its own.** A program presents it -- a
+terminal, an editor, a pager, a printer -- and those programs differ: some
+apply the Unicode bidirectional algorithm to what they are given, and some
+write the characters out in the order they arrive. Nothing in the text says
+which will happen, and the renderer cannot discover it, so it is stated by
+the device: `reorder` (device-description.md section 2.1) says whether the
+device will take text in logical order and do the reordering itself, or
+whether it must be handed text already in visual order.
 
-**Mirroring is applied.** A character with the Unicode `Bidi_Mirrored`
-property is written in its mirrored form where the algorithm places it in a
-right-to-left run.
+| `reorder` | What the output holds |
+|---|---|
+| `yes` | **logical order** -- the document's own order. The presenting program applies the algorithm |
+| `no` | **visual order** -- the renderer applies the algorithm and writes the result |
 
-**Isolates and overrides do not appear in the output.** They were read as
-spans; what the output carries is the reordering they asked for, not the
-control characters.
+**The failure this avoids is reordering twice.** A right-to-left line written
+in visual order and then reordered again by a terminal that has its own
+algorithm is presented backwards, and the text that is hardest to read is the
+text that is nearly right. The field exists so that the question is answered
+once, by whoever knows the destination, rather than guessed by the program.
 
-**A device that will not take reordered text is refused**, naming the device:
-`reorder` is the device's answer to this question (device-description.md
-section 2.1), and a text renderer that may not reorder cannot honestly write
-right-to-left text.
+**What follows for each order.**
+
+- In **visual order**, mirroring is applied: a character with the Unicode
+  `Bidi_Mirrored` property is written in its mirrored form where the algorithm
+  places it in a right-to-left run. The isolates and overrides do not appear;
+  what the output carries is the reordering they asked for.
+- In **logical order**, mirroring is not applied, because the presenting
+  program will do it, and the character written is the character the document
+  had. A span that overrode the base direction is written with the Unicode
+  isolate characters that express it, since those characters are the only way
+  the presenting program can be told; a document that used the deprecated
+  embedding and override characters is still written with isolates, which is
+  a documented difference and is reported once.
+
+Neither order is refused and neither is a fallback. A device that states
+neither is refused, naming the device and the field, as section 4 of
+device-description.md requires of every field.
 
 ## 4. The page
 
 A line device has a page length, and the formatter has already placed the
-headings, the footings and the footnotes. What remains observable is how one
-page is separated from the next, and that is section 7's first question.
+headings, the footings and the footnotes. What the renderer adds is where one
+page ends.
 
-**Every page has the same number of lines** where the device states a page
-length, counting the lines the formatter placed, so that a page of a document
-and a page of the original line up when compared.
+**A page ends with a form feed, U+000C** (Shmuel, 29 December 2026: "use
+FF"). It is written after the last line of a page and before the first line
+of the next, so a file of n pages holds n-1 form feeds: the last page ends at
+the end of the file, and a trailing form feed would eject a blank sheet on
+printers that honour it.
+
+**A short page is not padded.** Where the text of a page ends before the page
+length, the form feed ends it; blank lines are not written out to fill the
+page. This follows the rule in section 6 that no trailing blanks are written:
+trailing blank lines are the same thing a line at a time, they differ between
+implementations, and they make two renderings of the same document compare
+unequal for no reason a reader could see.
 
 ## 5. What text cannot hold
 
@@ -109,23 +138,19 @@ A text rendering is the text.
 These are observable, so they belong in a specification, and they are not
 mine to settle.
 
-1. **How a page ends.** A form feed (U+000C) between pages, a run of blank
-   lines to the page length, or nothing at all, with the choice available to
-   the user. A form feed is what a line printer took and what most pagers
-   still understand; blank lines are what makes a file comparable line for
-   line with a listing. The recommendation is a form feed by default, since
-   the blank-line form can be had by setting a page length no smaller than
-   the page, and the reverse is not true.
-2. **Underscoring and overstrike.** The original can underscore on a line
+*Answered, 29 December 2026: how a page ends. It is a form feed, and section
+4 states it.*
+
+1. **Underscoring and overstrike.** The original can underscore on a line
    device by writing a backspace and an underscore, and that is how its text
    output looks on paper. A text file holding backspaces is hostile to every
    modern reader of it. The recommendation is to write no overstrike and to
    report once that the document asked for underscoring the output cannot
    carry, with an option for the user who wants the original's octets.
-3. **Revision codes.** The original prints a revision character in the margin
+2. **Revision codes.** The original prints a revision character in the margin
    of a changed line. The margin is available in a text file, so this one can
    be carried faithfully; the question is whether it is on by default.
-4. **Line endings.** The platform's own, or stated by the user, or always one
+3. **Line endings.** The platform's own, or stated by the user, or always one
    form. A document moved between the four platforms is the case that decides
    it.
 
