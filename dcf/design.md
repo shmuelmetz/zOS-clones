@@ -143,8 +143,8 @@ actually use -- was emptied at every pass boundary, which would have broken
 every document that has a table of contents. The part is gone and nothing
 replaces it.
 
-The system symbols are the exception within the part: `&$PASS` and `&$PSNO`
-are set afresh for the pass about to run, because they describe that pass.
+The system symbols are not part of this, and not a uniform exception to it
+either: section 1.2.4 takes them case by case.
 
 `Definitions` carries over with the symbols: the original keeps definitions in
 the symbol table, which is also why a definition found in a library is "moved
@@ -256,8 +256,8 @@ observable, so it is in the specification and not only here.
 | `Active` | the active environment of Table 25, one record, copied on save |
 | `Page_Environment` | the page environment of Table 26 |
 | `Translations` | the `.TI` and `.TR` tables, saved with both |
-| `Saves` | the stack of unnamed saves and the named ones, each holding what the saving event saves |
-| `Composition` | the line being filled, the vertical position, the column, and each open keep, float, footnote or named area with its own |
+| `Saves` | the stack of unnamed saves and the named ones, each holding what the saving event saves **and the kind of construct that opened it**, since a document can read both the kind and the whole stack (section 1.2.4) |
+| `Composition` | the line being filled, the vertical position, the column, and each open keep, float, footnote or named area with its own; it answers how many lines are left in the column, on the original's own terms (section 1.2.4) |
 
 "Environment" names one thing here and keeps the original's meaning, which is
 user-visible in `.SA` and `.RE`: the **formatting** environment, this section.
@@ -265,6 +265,91 @@ What an earlier draft called the caller's environment -- the library chains,
 the message sink, the devices -- is invocation state (section 1.2.1), and
 calling it an environment was half of why the settings looked as though they
 belonged outside the workspace.
+
+#### 1.2.4 The system symbols, case by case
+
+Taken one at a time rather than as a class (Shmuel, 29 December 2026: "look at
+system symbols case by case"), because they do not belong to one component and
+most of them do not belong to any. The original groups them in seven tables of
+its own (SH35-0070-07, Tables 17 to 23), and the grouping is nearly the
+answer.
+
+**Most of them are views, not stored values.** A system symbol usually reports
+the state of something the workspace already holds, so it is computed when it
+is referenced and nothing is kept for it. That is the single most useful
+conclusion here, and it has a consequence worth having: a document that reads
+`&$IN` inside a keep gets the keep's indentation, with no code written for the
+case, because saving the formatting environment saves everything the views
+report.
+
+| These report | Which component | Examples from the original's tables |
+|---|---|---|
+| the logical and physical device, and the output destination | invocation state | `&$LDEV`, `&$PDEV`, `&$OUT` (Table 18) |
+| the options the run was given | invocation state | `&$ASCI`, `&$DCF`, `&$DDUT`, `&$EQ`, `&$INDX`, `&$LIB`, `&$PARM` (Table 19) |
+| margins, page size, line length, indentation, running heads and feet | local state: the page environment | `&$AM`, `&$BM`, `&$BO`, `&$BE`, `&$CL`, `&$IN`, `&$IR`, `&$LL`, `&$OF`, `&$PL`, `&$PW`, `&$RH`, `&$RF`, `&$TM` (Table 20) |
+| the formatter's current settings | local state: the active environment | `&$CONT`, `&$CW`, `&$GML`, `&$EGML`, `&$PN`, `&$PS`, `&$RB`, `&$SU`, `&$TAB`, `&$TAG`, `&$VR` (Table 21) |
+| the current font | local state: the active environment | `&$TYPEFACE`, `&$TYPESIZE`, `&$TYPEITAL`, `&$TYPEWGT`, `&$CODEPAGE`, `&$MAXA`, `&$MAXD` (Table 22) |
+| the file being read | local state: `Input` | `&$FNAM`, the current input file name |
+
+Five cases are not views of a setting, and each tells the design something it
+would otherwise have had to guess.
+
+1. **The date and time are frozen values, and must be read once.**
+   `&SYSYEAR`, `&SYSMONTH`, `&SYSDAYOFM`, `&SYSDAYOFW`, `&SYSDAYOFY`,
+   `&SYSHOUR`, `&SYSMINUTE` and `&SYSSECOND` (Table 17) are invocation state:
+   the clock is read when the run is invoked and never again. Reading it at
+   each substitution would print two dates in a document formatted across
+   midnight and two times on the same page of a two-pass run, and would make
+   the output of a test unrepeatable. This is the one group that is stored
+   rather than computed.
+
+2. **`&$LC` reads what is being composed.** The original defines it as "the
+   number of lines remaining in the current column, excluding unplaced keeps,
+   floats, footnotes, tables, widow zones, and partial lines". So
+   `Composition` is not an internal buffer the formatter alone touches: it
+   must answer that question, with that exclusion list, at any point. It is
+   the only system symbol that reads composition, and it is enough to make
+   composition a queryable part.
+
+3. **`&$ENV` and `&$ENVARRAY(n)` make the nesting public.** `&$ENV` reports
+   which kind of formatting environment is active -- the original's values are
+   `BODY`, `FL`, `FN`, `KP`, `RF`, `RH`, `IBP`, `AR`, `FNL`, `TA` -- and
+   `&$ENVARRAY` is "an array that shows the different levels of the formatting
+   environments". A document can therefore read the whole stack and ask
+   whether it is inside a footnote inside a table. So `Saves` (section 1.2.3)
+   must record, for every level, the kind of construct that opened it, and be
+   addressable by level from a document. That is not an internal convenience
+   to be shaped freely: its depth and contents are observable, and the
+   specification says so.
+
+4. **`&$PASS` and `&$PSNO` describe the pass, not the document.** `&$PASS` is
+   set when the pass begins and is the one piece of state that is neither
+   frozen nor carried over nor about a line or a page; `Begin_Pass` sets it,
+   and nothing else writes it. `&$PSNO` is invocation state -- the number of
+   passes asked for -- except under `passes=settle`, where section 1.4 of
+   script-command.md has already ruled what it answers.
+
+5. **A symbol for an option this implementation does not have answers
+   truthfully rather than being undefined.** `&$UNF` and `&$SEPM` report
+   `UNFORMAT` and `SEPMASTR`, which are not carried over (script-command.md
+   section 5). They are not left undefined, because the original leaves an
+   undefined symbol in the line as text, which would put the characters
+   `&$UNF` into somebody's document. They answer the state that is the case:
+   nothing is unformatted, there are no separator pages. A document that
+   branches on them takes the branch that is correct here.
+
+`&$PDEV` needs a ruling of its own, and this is it: its values in the original
+are physical printer names, most of them AFP page printers, which are out of
+scope (document-processor.md section 9). It answers the name of the device
+description in force, which is what a document asking it actually wants to
+know -- what it is being formatted for -- and the original's model numbers are
+not reproduced.
+
+Finally, the table-of-contents and index symbols (Table 23: the heading
+strings, the page-range separator, the page-list separator) are not views at
+all. They are ordinary symbols with documented defaults that a document may
+set, so they live in `Symbols` with everything else a document sets, and they
+carry across passes like the rest -- which is what a table of contents needs.
 
 ### 1.3 What crosses a pass boundary
 
@@ -430,9 +515,18 @@ not cut out of the editors later.
     function Translations(W : aliased in out Workspace) return Translations_Ref;
     function Composition (W : aliased in out Workspace) return Composition_Ref;
 
+    type Environment_Kind is            --  what &$ENV reports
+      (Body_Text, Float, Footnote, Footnote_Leader, Keep,
+       Running_Heading, Running_Footing, Named_Area, Table, In_Block_Page);
+    function Kind_Now (W : Workspace) return Environment_Kind;
+    function Depth    (W : Workspace) return Natural;
+    function Kind_At  (W : Workspace; Level : Positive)
+                      return Environment_Kind;
+    function Lines_Left_In_Column (W : Workspace) return Natural;
+
     type Saved_Part is (Active_Only, Active_And_Page);
     procedure Save    (W : in out Workspace; What : Saved_Part;
-                       Named : String := "");
+                       Kind : Environment_Kind; Named : String := "");
     procedure Restore (W : in out Workspace; Named : String := "";
                        Broke : out Boolean);
     procedure Restore_Initial (W : in out Workspace);
@@ -447,7 +541,12 @@ reached some other way.
 rather than in each construct that saves. `What` is why: a keep, a float, a
 running head or foot, a footnote, a table and a named area pass `Active_Only`
 and `.SA` passes `Active_And_Page`, so the difference between them is an
-argument at one call and not a second code path. `Named` empty means the
+argument at one call and not a second code path. `Kind` is the other argument
+the original obliges us to carry, since a document can read it back
+(section 1.2.4); `Kind_Now`, `Depth` and `Kind_At` are how `&$ENV` and
+`&$ENVARRAY` are answered, and `Lines_Left_In_Column` is `&$LC`. Those four
+are in the interface because a document can ask them, not because the
+formatter needs them. `Named` empty means the
 unnamed stack. `Broke` tells the caller that restoring changed the column
 definition or the formatting mode and so caused a break, which the caller must
 know because the break is in its output, not in the workspace's.
