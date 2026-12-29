@@ -9,26 +9,36 @@ Drafted by Claude (Opus 5) for the zOS-clones project, 28 December 2026, at
 Shmuel's request ("design the script command; environment variables,
 parameters, data structures, classes"), and twice rewritten the same day:
 first after "there's no design here, only trivialities", when the draft was
-option plumbing; then against the Release 4 reference, which he pointed out
+option plumbing; then against the Release 4.0 reference, which he pointed out
 was already on this machine.
 
-**Sources, and they are Release 4.** The *SCRIPT/VS Language Reference*,
-**SH35-0070-07**, the level this project targets, is on disk as extracted text
-in the manuals catalogue (`%LOCALAPPDATA%\manuals\z_OS_V3R2.text\`), together
-with the current *Text Programmer's Guide* SH35-0069-06 and thirteen more DCF
-manuals -- fifteen in all, counted.
+**Sources, and the level is DCF Release 4.0.** That is the product's own
+designation, from the title page and edition notice of the *SCRIPT/VS Language
+Reference*, **SH35-0070-07**: "Release 4.0", Eighth Edition, September 1998,
+program number **5748-XX9**, superseding SH35-0070-06, and applying "to all
+subsequent releases of this product until otherwise indicated". So it is the
+last level, not merely a late one, and "Release 4" below always means 4.0.
 
-Of the four PDFs in `Documents\DCF\`, only one is superseded by the
-catalogue: the *Text Programmer's Guide* SH35-0069-3, whose Release 4 level is
-there. **The 1978 *User's Guide* SH20-9161-0, the *GML Implementation Guide*
-SH35-0050-2 and the Release 2 *Program Summary* have no counterpart in the
-catalogue at any level** -- the catalogue holds no DCF User's Guide at all --
-so they are not merely old copies, and the User's Guide remains the only
-source on disk for some of what is cited below. SH35-0070-07 was
-read for this draft and is the authority for everything said here about the
-original, except where the 1978 *User's Guide* SH20-9161-0 is named for
-something Release 4 states more briefly. Nothing is cited from a manual that
-has not been read.
+The reference is on disk as extracted text in the manuals catalogue
+(`%LOCALAPPDATA%\manuals\z_OS_V3R2.text\`), and it was read for this draft.
+It is the authority for everything said here about the original, except where
+the 1978 *User's Guide* SH20-9161-0 is named. Nothing is cited from a manual
+that has not been read.
+
+**What the two sets on disk actually hold**, since this mattered twice. The
+catalogue has fifteen DCF manuals as text, but **five of them are text in name
+only** -- one line of form feeds, nothing extracted: the current *Text
+Programmer's Guide* SH35-0069-06, the *GML Starter Set Reference*
+SH20-9187-06, the *GML Application Guide* G544-3305-00, the *Diagnosis Guide*
+and *About DCF*. The catalogue keeps no PDFs, so for those five there is
+nothing on disk to read. Of the ten that do have text, SH35-0070-07 is much
+the largest.
+
+The four PDFs in `Documents\DCF\` are therefore not simply the old copies:
+the catalogue holds no DCF *User's Guide* at any level and no SH35-0050, so
+SH20-9161-0, SH35-0050-2 and GH20-9175-1 exist only there -- and SH35-0069-3,
+Release 3, is the only *readable* Text Programmer's Guide on this machine,
+its Release 4.0 level being one of the five empty ones.
 
 **The name is `PSCRIPT`**, Shmuel's own suggestion, made when the question was
 how to avoid colliding with util-linux's `script` on a POSIX system. It is not
@@ -225,7 +235,7 @@ it was already held.
 
 ## 3. Passes
 
-Release 4 has both options, and they settle what the first draft guessed:
+Release 4.0 has both options, and they settle what the first draft guessed:
 
   * `FPASSES(n)` -- n formatting passes. "These passes process all control
     words, but output occurs only after the last pass."
