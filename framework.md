@@ -187,11 +187,18 @@ to provide.
 
 ### 3.1 The Unicode algorithms: ICU4C (decided 29 December 2026)
 
-The survey above asked which **Ada** library to use and found all of them
-wanting. It was the wrong question, because none of them implements the
-algorithms the work actually needs: the bidirectional algorithm (UAX #9), line
-breaking (UAX #14), grapheme clusters (UAX #29), normalization, East Asian
-width, and lookup of a character by its Unicode name. Those live in C
+The survey above asked which **Ada** library to use. It was the wrong
+question, and a first draft of this section overstated why: it said that none
+of them implements the algorithms the work needs, which is not true of
+Matreshka. Matreshka's own description claims case conversion and folding,
+normalization and collation -- real coverage of part of this -- and the
+objection to it in the table above is maintenance, not scope. What no Ada
+library here is shown to do is the rest: the bidirectional algorithm (UAX #9),
+line breaking (UAX #14), grapheme clusters (UAX #29), East Asian width, and
+lookup of a character by its Unicode name. A search on 29 December 2026 found
+nothing on Matreshka's bidi, line breaking or character names, which is not
+the same as establishing that it has none; what it establishes is that a
+dependency cannot be taken on the strength of it. Those algorithms are in C
 libraries, which Ada binds as a matter of course.
 
 The candidates, checked 29 December 2026:
