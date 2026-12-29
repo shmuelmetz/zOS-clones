@@ -46,9 +46,9 @@ such definitions.
   codes
 - hyphenation and spelling
 - SCRIPT command options such as `PROFILE`, `SYSVAR`, `FPASSES` and `DEVICE`
-  (the 1978 User's Guide, now on disk and read, has `TWOPASS` rather than
-  `FPASSES`; whether Release 4 generalized it to a count is open --
-  [script-command.md](script-command.md) section 3)
+  (`FPASSES(n)` is Release 4's generalization of Release 1's `TWOPASS`, which
+  it keeps; the two are mutually exclusive and the last given wins. The
+  command is [script-command.md](script-command.md))
 - `.SY`, which runs system commands: off unless the user turns it on
 
 **Added:** right-to-left text, which Shmuel Metz designed for Waterloo SCRIPT in
