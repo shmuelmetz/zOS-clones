@@ -209,6 +209,34 @@ are a line and a page, and the parts are in that spirit:
 | `Counters` | the numbering that accumulates through a pass: head levels, footnotes, and whatever else is numbered in order |
 | the formatting environment | the rest of this section |
 
+**What an entity in local state may include.** Wherever a part of local state
+holds a piece of the document -- the line being filled, a unit of the model, a
+keep waiting for a page, a line pushed back on `Input` -- it holds three kinds
+of thing, and they are kept apart (Shmuel, 29 December 2026):
+
+1. **characters and clusters**: Unicode characters in logical order, grouped
+   into grapheme clusters, with their **direction** (RTL, LTR) carried here,
+   at the text, because direction is a property of the characters and their
+   order and not an annotation about them (section 2.2);
+2. **metadata**: what is true of a span of that text -- its language, its
+   script, its font and size, the revision code it is under. It is what the
+   formatter needs in order to set the text, and a renderer that does not need
+   a given piece may drop it without changing what the document says;
+3. **semantic markers**: what the source said the text **is** -- the element a
+   tag opened (a heading, a citation, a term), and the points a document
+   refers to or from (an index entry, a table-of-contents target, a footnote
+   reference, a cross-reference anchor).
+
+The third is not a kind of the second, which an earlier draft of section 2.1
+made it. Two differences decide that. **A marker may be a point**: an index
+entry sits between two characters and has no extent, where metadata is always
+an attribute of a span, so one needs a position and the other needs bounds.
+And **dropping them costs different things**: lose a font and the text is set
+in the wrong one, lose a marker and the document no longer says what its
+author said -- the PDF has no structure, DocBook has no element to choose, the
+index has nothing to point at. Markers therefore survive every transformation
+between input and renderer, whatever any renderer makes of them.
+
 `Counters` is local for the same kind of reason read the other way: a head
 level numbered 3.2.1 on one pass must be 3.2.1 on the next, and it will be
 only if the counters start the pass where they started the first one. Carrying
@@ -671,15 +699,14 @@ structures must accommodate bidi and Unicode").
 ### 2.1 What a run of text is
 
 A **run** is a sequence of Unicode characters in **logical order** -- the order
-in which they are read aloud -- together with the metadata that is constant
-over it. That metadata is not a fixed triple of direction, script and
-language. It carries whatever has to reach the far end of the program with the
-text, and **the semantic tags forwarded from the source are part of it**: the
-element a tag opened (a heading, a citation, a term), the language it
-declared, the revision code it is under. A PDF renderer needs them to write a
-tagged PDF, DocBook needs them to choose an element, and a text renderer
-discards them -- but none of the three can recover what the formatter dropped,
-so a run carries them and the set is open to additions.
+in which they are read aloud -- grouped into grapheme clusters, carrying its
+direction, together with the metadata constant over it and the semantic
+markers that fall within it. Those are the three kinds of section 1.2.3, and
+the run is where they meet: the characters and their direction, the metadata
+as attributes of the span, the markers at their positions in it. Neither set
+is a fixed list; both are open to additions, since a PDF renderer, a DocBook
+renderer and a text renderer need different things and none of them can
+recover what the formatter dropped.
 
 A paragraph is a sequence of runs. Nothing anywhere holds text in visual
 order, and nothing holds text as octets.
@@ -826,6 +853,14 @@ text would change what it said, and the lookup can normalize a copy.
 | `Composition` | the line being filled is a sequence of runs, not an array of characters: a line may be part Hebrew and part English, and the break decision needs both |
 | `Translations` | a `.TI` or `.TR` table maps characters to characters, so it is not a 256-entry array and cannot be one |
 | `Model` | a unit holds runs, and carries the paragraph's base direction as an attribute of the paragraph |
+
+A marker that falls at a point keeps its position through every operation that
+moves the text around it. Splitting a run at a line break splits the markers
+with it, each staying between the characters it was between; concatenating two
+runs keeps both sets; and a break is never taken between a marker and the
+character it marks, for the same reason it is never taken inside a cluster
+(section 2.3). A renderer that has no use for markers ignores them, which is
+not the same as the formatter dropping them.
 
 Line breaking is over the characters of the paragraph by the Unicode
 line-breaking algorithm, not by blanks alone, so that a script without blanks
