@@ -184,30 +184,47 @@ Markdown can't.
 ### Where a block tag ends
 
 His question, 29 December 2026: handling both the `:foo.` / `:efoo.` and the
-`:foo.` / `::foo.` forms for block tags.
+`:foo.` / `::foo.` forms for block tags. Then: was this a split with an
+earlier release, or with Waterloo? **Neither. Both are in this release of
+DCF, and they are not two spellings of one thing: one is a delimiter and the
+other is a naming convention.**
 
-**Both forms are accepted, and the form in force is declared, never guessed.**
-A tag library states which end-tag form its tags use, as part of defining
-them; a document does not switch form mid-way, and a processor that meets the
-other form where one was declared reports it, naming the tag, the form found
-and the form expected.
+**The end-tag delimiter is the processor's.** `.DC [Define Character]` GML
+"defines delimiters for Generalized Markup Language tags and end-tags", and
+"the initial GML tag and end-tag delimiters are a colon (:) and a double-colon
+(::), respectively" (SH35-0070-07). The end of the tag itself is a separate
+character, the markup/content separator, set with the MCS parameter. So a
+processor must:
 
-The two are not equally safe, which is why declaring is required rather than
-convenient. In `:efoo.` the end tag is **itself a tag name**: the original
-builds end tags out of ordinary names, which is how `.AA [Associate APF]` can
-give one tag an APF for its start and another for its end, with separate
-attribute-scanning rules for each (SH35-0070-07). So `:eq.` is the end of `q`
-or the tag `eq`, and nothing in the spelling says which: it can be resolved
-only against the tags the library defines and the elements open at that point.
-`::foo.` carries the distinction in the delimiter, cannot collide with a tag
-name, and needs neither table nor stack to be recognized.
+  * recognize a tag at the tag delimiter and an end tag at the end-tag
+    delimiter, both as `.DC GML` currently defines them, and both changeable
+    while a document runs;
+  * **recognize no end tags at all** when `.DC GML` is given a single
+    character, which the original states in those terms: "If only one
+    character is specified, it is taken to be the GML tag delimiter, and GML
+    end-tags are not recognized";
+  * refuse a delimiter the original refuses -- a blank, a period, an
+    ampersand, or any character valid in a tag name -- naming the character
+    and which of those it is.
 
-A processor must therefore be able to say, for every tag it meets, whether it
-opens an element, closes one, or stands alone, and must report an end tag that
-matches no open element, naming the tag and the element open instead. The
-element's extent is observable in the output -- a tagged PDF and a DocBook
-element have a start and an end -- so a processor that guessed wrong would
-produce a different document, not merely a different diagnostic.
+**The `e` prefix is a tag set's own convention, not a form the processor
+knows.** `:efoo.` is an ordinary tag whose name happens to begin with `e`,
+which is why the original can associate its own application processing
+function and its own attribute-scanning rules with it, separately from the
+tag it ends (`.AA [Associate APF]`, whose two rule lists are "for scanning
+start tags" and "for scanning end tags"). A processor therefore neither looks
+for an `e` nor strips one: a library that spells its end tags that way defines
+them as tags, and what they mean is the library's statement. Nothing is
+declared to the processor, and a document may use both -- the delimiter form
+and a tag set's named end tags -- in the same file, since they are different
+mechanisms.
+
+What a processor owes either way: for every tag it meets, whether it opens an
+element, closes one, or stands alone; the innermost open element of that name
+closed by an end; and an end that matches no open element reported, naming the
+tag and what is open instead. The element's extent is observable in the output
+-- a tagged PDF and a DocBook element have a start and an end -- so this is
+not a diagnostic nicety.
 
 ### Retaining tags, so that rendering can consider semantics
 

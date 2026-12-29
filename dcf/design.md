@@ -986,35 +986,41 @@ passes, and returns the `Outcome`. An editor or the test suite calls
 say; from then on they are inside, frozen, and the workspace is the only thing
 any part of the formatter is given.
 
-### 3.1 Ending a block tag: both forms
+### 3.1 Ending a block tag
 
-document-processor.md ("Where a block tag ends") requires both the `:efoo.`
-and the `::foo.` forms, with the form declared by the library rather than
-guessed. The design that meets it is one step, and it is the step the engine
-would need anyway for the element extents of section 1.2.3.
+document-processor.md ("Where a block tag ends") settles what this must do,
+and a draft of this section got the facts wrong in a way worth recording: it
+treated `:efoo.` and `::foo.` as two alternative forms that a library would
+declare and the parser would then expect. They are not alternatives. The
+end-tag delimiter is the processor's, initially `::` and set by `.DC GML`;
+the `e` prefix is a tag set's way of **naming** tags, and the parser has no
+business knowing about it.
 
-The parser does not try to recognize an end tag from its spelling. It asks the
-**tag table** of the library in force, which knows, for each name it defines,
-whether the name opens an element, closes one, or stands alone, and under
-which end-tag form. So:
+That makes the design smaller, and it falls on the right side of
+section 1.2.3's division:
 
-  * under the `::foo.` form, the delimiter settles it before any table is
-    consulted, and the name is matched to the innermost open element;
-  * under the `:efoo.` form, the name is looked up as it stands. A name the
-    library defines is that tag, whatever letter it begins with, so a library
-    with a tag `eq` keeps it; only a name the library does not define is tried
-    as an end, by removing the leading `e` and matching what is left against
-    the open elements. A document that uses a tag the library does not define
-    at all is unchanged in its treatment: the tag is kept verbatim
-    (document-processor.md, "Nothing is normalized away");
-  * either way the parser closes the **innermost** open element of that name
-    and reports an end that matches none, naming the tag and what is open.
+| | What it is | Whose meaning | Where it lives |
+|---|---|---|---|
+| the end-tag delimiter, `::` by default | a delimiter the scanner matches | the engine's: `.DC GML` defines it, and one character turns end tags off | the scanner, with the other defined characters |
+| a tag named `efoo` | an ordinary tag name | the library's, which defines the tag and says it ends `foo` | the tag table |
 
-Only the parser knows about the two forms. By the time anything downstream
-sees it, there is an external marker with its extent (section 1.2.3), which is
-what a tagged PDF and a DocBook element need, and nothing below the parser can
-tell which form the source used. That is the test of whether this belongs in
-the parser: a renderer that could tell would be a renderer that had to care.
+So the scanner reports what it found -- a tag, an end tag, their names and
+positions -- and the tag table says what that tag is. A name beginning with
+`e` is looked up like any other name: a library with a tag `eq` has a tag
+`eq`, and nothing has to disambiguate it against an end of `q`, because the
+parser never guesses that an `e` means an end. The two mechanisms coexist in
+one document without interacting.
+
+Three pieces of state go with it, all of them defined characters the document
+may change as it runs, so they belong to the active environment of
+section 1.2.3 and are saved and restored with it: the tag delimiter, the
+end-tag delimiter or its absence, and the markup/content separator.
+
+Only the scanner and the tag table know any of this. Below them there is an
+external marker with its extent (section 1.2.3), which is what a tagged PDF
+and a DocBook element need, and nothing downstream can tell how the source
+spelled the end. That is the test of where the work belongs: a renderer able
+to tell would be a renderer that had to care.
 
 ### 3.2 A proposal: `.DD` and `.IM` for libraries
 
