@@ -275,10 +275,14 @@ and SGML considered separately. It must not shape the design.
 ## 7. Phases
 
 1. DCF control words, symbols and macros; text output
-2. Tags: user-defined, then GML Starter Set, then BookMaster
+2. Tags: the tag mechanism and user-defined tags, then the shipped tag
+   libraries -- GML Starter Set, then BookMaster. Each library is definitions
+   in native control words (section 2), so the work in each is the definitions
+   themselves and whatever control words they need that the base lacks
 3. PDF
 4. DocBook and Markdown
-5. BookManager BUILD, formulas, double-octet, and perhaps Waterloo SCRIPT
+5. BookManager BUILD's library, formulas, double-octet, and perhaps Waterloo
+   SCRIPT
 
 ## 8. Sources
 
