@@ -193,70 +193,87 @@ written.
 and `&$CHAR` is not available either, being the list of font-IDs from the
 CHARS option of the SCRIPT command.
 
-### 3.2 A proposal: a control word that builds a word
+### 3.2 Three control words for characters and built words
 
-His three options, 29 December 2026: a control word that sets a symbol to a
-code point; a control word that inserts a code point with no break; and a
-control word that generates one word made of several substrings, each a code
-point or a text fragment.
+His three, 29 December 2026, and they are adopted as he put them -- three
+control words, one function each:
+
+| | Control word | What it does |
+|---|---|---|
+| 1 | `.CU [Character to Symbol]` | sets a symbol to a character given by code point or name |
+| 2 | `.IU [Insert Character]` | inserts a character into the text being formatted, with no break at it |
+| 3 | `.BW [Build Word]` | makes one word out of several pieces, each a code point, a name, or a text fragment |
+
+None of `.CU`, `.IU` and `.BW` is used in SH35-0070-07, and neither are `.MW`,
+`.CH`, `.CX`, `.UX`, `.NB`, `.WD`, `.SN`, `.CV`, `.IH`, `.NW`, `.WB`, `.WC`,
+`.NC`, `.SZ` and `.UL`, should any of these be renamed. `.UC` is Underscore
+and Capitalize and `&$CHAR` is the CHARS font-ID list, so neither was
+available.
 
 **First a correction.** Section 3.1 says a control word cannot deliver a
 character inside a word, because a control word begins a line. That is wrong
 about this language. `.CT [Continued Text]` "causes the line given to be
 treated as a continuation of the previous text line", and the original says
-plainly that "a text word can span input lines if the first line ends with a
+that "a text word can span input lines if the first line ends with a
 continuation character defined with the CONT parameter of the `.DC [Define
 Character]` control word or if the second line is given with `.CT`"
-(SH35-0070-07). A control word can therefore contribute to the middle of a
-word, and his third option is how the original would do it. What section 3.1
-establishes is narrower: the **symbol** form is needed where the reference
-sits in running text that is not being continued, and it is needed in operands
-and attribute values, which no control word reaches.
+(SH35-0070-07). A control word reaches into the middle of a word, and the
+third of these is how the original would do it. What section 3.1 establishes
+is narrower: the symbol form is needed where a reference sits in running text
+that is not being continued, and in operands and attribute values, which no
+control word reaches. The two are complements, not rivals.
 
-**The three are one facility with two joints**, the pieces and their
-destination. A word built from several pieces (his third) has a single piece
-as its degenerate case (his second), and a destination of a symbol rather than
-the output stream is his first:
+**A piece**, written the same way in all three:
 
-| Option | What it is |
+| Written | Means |
 |---|---|
-| 3, a word from pieces | the general case: the pieces, with no word space between them |
-| 2, one code point, no break | the same with one piece |
-| 1, a symbol set to a code point | the same with a symbol as destination |
+| `U+05D0`, `X'05D0'` | a code point, hexadecimal |
+| `N'HEBREW LETTER ALEF'` | a Unicode name, matched as section 3.1 requires |
+| `'operate'` | a text fragment |
 
-So one control word, proposed as `.BW [Build Word]` (`.BW`, `.MW`, `.CH`,
-`.CX`, `.UX`, `.NB` and `.WD` are all unused in SH35-0070-07):
+A text fragment is quoted because an unquoted one could not be told from a
+keyword or from a code point. What is refused, and how, is section 3.1's list:
+above `U+10FFFF`, a surrogate, an undefined name, non-hexadecimal digits --
+each reported with the code point and the reason, with nothing substituted and
+nothing guessed.
 
 ```
-.BW [SYMBOL symbol] [NOBREAK] piece [piece ...]
+.CU symbol piece
+.IU piece
+.BW [NOBREAK] piece [piece ...]
 ```
 
-A piece is a code point (`U+05D0` or `X'05D0'`), a name (`N'HEBREW LETTER
-ALEF'`), or a quoted text fragment (`'operate'`). Text fragments are quoted
-because an unquoted fragment could not be told from a keyword or a code point.
-With SYMBOL the word is assigned and nothing is set; without it the word is
-appended to the text being formatted, as a continuation of it, exactly as `.CT`
-appends.
+`.CU` takes one piece and sets the symbol, as `.SE [Set Symbol]` sets a symbol
+to text; it is the form to use where a document would otherwise repeat a code
+point, and `&symbol.` then inserts the character. `.IU` takes one piece and
+appends it to the text being formatted, as a continuation of it, so the
+character joins the word in progress rather than starting a new one. `.BW`
+takes as many pieces as are given and appends the whole as one word.
 
-**Two breaking questions have to be answered, and they are not the same
-question.** The joints between pieces are never break opportunities: that is
-what makes the result one word rather than several, and it needs no parameter.
-Whether the word's own letters may be hyphenated is separate, and the proposal
-is that they may, by the ordinary rules, unless NOBREAK is given -- a word
-assembled from fragments is still a word, and making every built word
-unbreakable would turn a long one into the condition section 2.4 of design.md
-says must be reported rather than let run on.
+**Breaking is two questions, not one.** Within `.BW` the joints between pieces
+are never break opportunities: that is what makes the result one word rather
+than several, and it takes no parameter. Whether the built word's own letters
+may be hyphenated is separate, and they may, by the ordinary rules, unless
+NOBREAK is given -- a word assembled from fragments is still a word, and
+making every built word unbreakable would turn a long one into the condition
+design.md section 2.4 requires to be reported rather than let run on. `.IU`
+inserts with no break at the character, which is its point: a joiner, a mark
+or a code point that must not be parted from what it attaches to.
 
-NOBREAK does not delete the break opportunities inside the word. It records
-the source's instruction not to use them, which is the rule design.md
-section 1.2.3 states for a span marker: the opportunities are the engine's own
-computation, the instruction is the source's, and the same text built again
-elsewhere -- at another width, in a table column, in a macro used again -- must
-break normally.
+**No break means the instruction, not the deletion.** Neither NOBREAK nor
+`.IU` removes the break opportunities the engine computed; each records the
+source's instruction not to use them, which is the span-marker rule of
+design.md section 1.2.3. The opportunities are the engine's own computation,
+the instruction is the source's, and the same text built again at another
+width, in a table column, or in a macro used again breaks normally.
 
-**Not adopted.** The facility is worth having, but which of the three he wants
-is his to say, and a destination parameter may be redundant now that
-`.SE alef = &$U'05D0'` sets a symbol to a code point with nothing new.
+**One implementation under three control words.** The three differ in one
+operand and one destination, so the piece list is read once, by one routine
+that returns the characters a piece names, and each control word is a caller
+of it: `.CU` assigns, `.IU` appends one, `.BW` appends the whole. That is the
+reuse rule of PERSONAL-RULES.md -- carve the bird at its joints -- applied
+where it belongs, below the language, so that three control words in the
+language cost one piece reader in the program.
 
 ## 4. What the model must hold
 
