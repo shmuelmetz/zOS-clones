@@ -121,10 +121,28 @@ shape an implementation gives it. How this implementation gives it a shape is
   runs a macro made of control words, so the two call each other, and a
   document may rely on that.
 - A run holds its state in one **workspace** -- symbols, macro text, pending
-  output, the state of a page -- and nothing a document does can reach outside
-  it. The parts, what crosses a pass boundary and what the editors share are
-  [design.md](design.md) section 1, which answers for DCF the comparison
-  framework.md section 4.2 asked for.
+  output, the state of what is being composed -- and nothing a document does
+  can reach outside it. The parts, what crosses a pass boundary and what the
+  editors share are [design.md](design.md) section 1, which answers for DCF the
+  comparison framework.md section 4.2 asked for.
+- **The formatting environment is saved and restored as the original has it**,
+  with one documented departure. `.SA` saves the active and page environments
+  and the translate tables; a keep (other than inline), float, running heading,
+  running footing, footnote leader, footnote, table or named area saves the
+  active environment only; saves are addressed by a last-in-first-out stack or
+  by name; `.RE` with nothing saved restores the initial environment, several
+  of whose settings come from the logical output device; and a restore that
+  changes the column definition or the formatting mode causes a break, as the
+  original says it does.
+
+  **Changed:** what is being composed -- the line being filled, the vertical
+  position, the column -- is not saved with the environment and is not
+  disturbed by a restore. The original saves "many formatting values ... for
+  the current line being built" and warns that restoring them while another
+  line is being built "might give unexpected results", advising a `.BR` before
+  the `.SA` and before the `.RE`. That advice remains correct here; the
+  unexpected results cannot occur. Nothing a document could rely on is lost,
+  since the original promises nothing in that case.
 
 **The main problem (added).** Control words describe layout; tags describe
 meaning. Once a heading tag's macro has run, only spacing and fonts are left. So

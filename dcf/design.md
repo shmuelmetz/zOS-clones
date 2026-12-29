@@ -52,31 +52,144 @@ about the formatter:
   * **Whether two documents can be formatted at once** -- they can, because
     the state of a run is one object and not a set of package variables
     (section 1.6).
+  * **Why the hard part is not the passes** -- the state that crosses a pass
+    boundary is a short list and a table settles it (section 1.3). The state
+    that nests within a pass, saved and restored at nine kinds of construct
+    with two tables and two ways of addressing a save, is where the work is
+    (section 1.2.2).
   * **What a test compares** -- a test that compares rendered text compares
     line breaking, which the specification does not promise
     (document-processor.md section 6). A test that compares workspaces
     compares what the program decided.
 
-### 1.2 The parts
+### 1.2 Two areas: global state and local state
 
-Each part is named, and the name is what messages and `trace=` use, so that a
-user reading a diagnostic and an implementer reading this document mean the
-same thing.
+The workspace covers two areas, and they behave so differently that treating
+them as one list of parts hides the whole difficulty (Shmuel, 29 December
+2026: "workspace covers two areas: local state, relevant to, e.g.,
+hyphenation; global state, carried over between passes. Of these, the local
+state is more complicated").
+
+**Global state** is reached by name, there is one of each, and it is changed
+in place. A macro defined inside a keep is still defined after the keep; a
+message logged on pass one is still logged on pass three. Some of it crosses a
+pass boundary and some does not (section 1.3), but none of it nests.
+
+**Local state** is the **formatting environment**: the settings in force at a
+point in the document. It nests, it is copied and discarded rather than
+changed back, and the original gives it two tables, a stack, names, and a
+documented hazard. Section 1.2.2 is about nothing else.
+
+#### 1.2.1 Global state
 
 | Part | What it holds |
 |---|---|
 | `Symbols` | user symbols, from `.SE` and `.DV`, and the system symbols, `&$PASS` and `&$PSNO` among them |
 | `Definitions` | macros and the tags that are macros (document-processor.md section 4) |
-| `File_Ids` | the bindings in force, as `.DD` has left them, over the bindings the environment gave (script-command.md section 2.2) |
+| `File_Ids` | the bindings in force, as `.DD` has left them, over the bindings the caller gave (script-command.md section 2.2) |
 | `Input` | the stack of open sources, each with its source, line and open tag |
 | `Written` | the lines `.WF` has written, one sequence per bound file-id (section 1.5) |
-| `Page` | the page being laid out: the fill buffer, the current column, footnotes awaiting placement, running heads and feet, open keeps, the page number |
 | `Model` | the document units and the tag record (document-processor.md, "Retaining tags") |
 | `References` | the value each forward reference was last seen to have, and whether any changed this pass |
 | `Performed` | the side effects met, and which have been performed, with the source and line of each |
 | `Messages` | the message log and the counts by severity |
 
-What is **not** in the workspace, and why: `Settings` and `Environment` are
+`Input` is a stack, but it is global state all the same: an imbed does not
+save the settings, and what is pushed is a place being read, not a copy of
+anything.
+
+#### 1.2.2 Local state: the formatting environment
+
+The original names it, divides it and says how it is saved: "The `.SA` [Save
+Environment] and `.RE` [Restore Environment] control words save and restore a
+copy of the active and page environments along with the `.TI` [Translate
+Input] and `.TR` [Translate Character] translate tables. Only a copy of the
+active environment is saved at the beginning of a keep (except inline keep),
+float, running heading, running footing, footnote leader, footnote, table, and
+named area." Its Table 25 lists the **active** environment -- the current font,
+indentation, line spacing, formatting mode, centering, column definition,
+tabs, underscoring, hyphenation settings, the font save stack and a dozen more
+-- and Table 26 the **page** environment -- margins, page length and width, line
+length, page numbering, hyphenation on or off, and the hyphenation limits
+`MINPT`, `MAXPT`, `MINWORD` and `LADDER`.
+
+Four things about it are why it is the more complicated half, and all four are
+the original's, not ours:
+
+1. **There are two environments, not one, and they are saved by different
+   events.** `.SA` saves both; a keep, a float, a running head or foot, a
+   footnote, a table or a named area saves only the active one. So they cannot
+   be one record with one save operation.
+2. **Saves are addressed two ways.** `.SA` builds a last-in-first-out stack
+   *and* a named save space -- `envname`, up to 16 characters -- and `.RE`
+   with no name restores the most recent unnamed save while `.RE envname`
+   restores that one. With no save active, `.RE` restores the **initial**
+   environment, so the initial settings are always the floor, and several of
+   them come from the logical output device (device-description.md), which is
+   how a device reaches the formatting at all.
+3. **A sub-environment copies in and does not copy back.** The original's
+   Table 9 says the fields carried into a running heading or footing are
+   "not carried back to the normal text environment". So the operation is copy,
+   use, discard -- never a reference to the enclosing environment, which would
+   let a running head change the text that follows it.
+4. **Some of what is saved is a count, not a setting.** The original saves
+   "the number of lines remaining" for centering and for symbol substitution,
+   and `LADDER` is a limit on consecutive hyphenated lines. Saving and
+   restoring a count is a behaviour: a footnote's own lines do not count
+   against the ladder of the text it hangs from.
+
+**Hyphenation is the case that shows why this is hard**, and it is why he
+named it. To hyphenate one word the formatter needs the hyphenation settings,
+which are in the active environment; the limits and whether hyphenation is on
+at all, which are in the page environment; the ladder count, which belongs to
+the output rather than to either; the line length and the current font, to
+know whether the word fits; and the language of the span, which is the text's
+(section 2). Five pieces of state with four different lifetimes, for one
+decision taken thousands of times in a document.
+
+##### What is composed is not part of the environment
+
+The original's own caveat: "When the environment is saved with the `.SA`
+control word, many formatting values are also saved for the current line being
+built. If these values are restored while another line is being built,
+SCRIPT/VS might give unexpected results", with the advice to put a `.BR`
+before the `.SA` and before the `.RE`.
+
+Here the state of what is being composed -- the line being filled, the
+vertical position, the column, the keep or footnote open -- is **not** part of
+a saved environment. It is its own part, `Composition`, and `.SA` and `.RE`
+do not touch it. The hazard then cannot arise, the original's advice stays
+good because a `.BR` is still a `.BR`, and nothing is lost: "might give
+unexpected results" is not behaviour a document can rely on, and where
+fidelity would cost correctness, correctness wins (framework.md, the fidelity
+rule).
+
+`Composition` is also not the page, which is why it is not called that: a
+footnote, a float or a named area is composed outside the page's flow and has
+composition state of its own while the page's waits.
+
+What `.RE` does keep from the original is that restoring is **not** a silent
+assignment: if the column definition or the formatting mode changes as a
+result, a break occurs, exactly as if the change had been written out. That is
+observable, so it is in the specification and not only here.
+
+| Part | What it holds |
+|---|---|
+| `Active` | the active environment of Table 25, one record, copied on save |
+| `Page_Environment` | the page environment of Table 26 |
+| `Translations` | the `.TI` and `.TR` tables, saved with both |
+| `Saves` | the stack of unnamed saves and the named ones, each holding what the saving event saves |
+| `Composition` | the line being filled, the vertical position, the column, and each open keep, float, footnote or named area with its own |
+
+The word "environment" is used for two things in this project and both keep
+it, because the original's is user-visible in `.SA` and `.RE`: the
+**formatting** environment is this section, and the caller's `Environment`
+(section 3) is the library chains and the message sink. Neither is ever
+written without its qualifier where both could be meant.
+
+#### 1.2.3 What is not in the workspace
+
+`Settings` and `Environment` are
 bound before the run and are read-only while it lasts (script-command.md
 section 5), so a document cannot move the output by setting a symbol; the
 library chains, the devices and the renderers are the environment's, since
@@ -91,23 +204,35 @@ rebuilds as it is read must start each pass empty -- otherwise the second pass
 begins in a state the first pass ended in, which no document was written to
 expect.
 
+**All of the local state goes**, and that is the simple half: a pass begins in
+the initial formatting environment, with the save stack and the named saves
+empty and nothing composed. The initial settings come from the logical output
+device and the profile, both of which are the same on every pass, so a pass
+begins where the first one began.
+
+The global state divides:
+
 | Part | At a pass boundary |
 |---|---|
 | `Symbols` | emptied; the system symbols set afresh from the pass about to run |
 | `Definitions` | emptied |
-| `File_Ids` | back to the bindings the environment gave |
+| `File_Ids` | back to the bindings the caller gave |
 | `Input` | emptied, and the primary input pushed |
 | `Written` | emptied (section 1.5) |
-| `Page` | discarded |
 | `Model` | discarded, except the writing pass's, which is what the renderer is given |
 | `References` | **kept**: the values learned, and the flag saying whether this pass changed one |
 | `Performed` | kept, because what was met on an earlier pass is reportable |
 | `Messages` | kept, because a warning on pass one is still a warning |
 
 `References` is the only part whose **values** a later pass reads, which is
-what script-command.md section 6 means by the pass handing on what it learned.
-`Performed` and `Messages` are kept for the report, and no formatting decision
-reads them.
+what a pass handing on what it learned comes to. `Performed` and `Messages`
+are kept for the report, and no formatting decision reads them.
+
+So "global" and "crosses a pass boundary" are not the same property, and the
+difference is worth keeping straight: `Symbols` is global within a pass and
+emptied between passes, because the document sets its symbols again as it is
+read again. What crosses is only what a pass **learned** rather than what the
+document **said**.
 
 A non-writing pass lays out pages in full. It must: a forward reference to a
 page number has no value until the page has been laid out, so the work is the
@@ -226,22 +351,46 @@ not cut out of the editors later.
     function  Settled    (W : Workspace) return Boolean;
     function  Outcome_Of (W : Workspace) return Outcome;
 
+    --  global state (section 1.2.1)
     function Symbols     (W : aliased in out Workspace) return Symbols_Ref;
     function Definitions (W : aliased in out Workspace) return Definitions_Ref;
     function File_Ids    (W : aliased in out Workspace) return File_Ids_Ref;
     function Input       (W : aliased in out Workspace) return Input_Ref;
     function Written     (W : aliased in out Workspace) return Written_Ref;
-    function Page        (W : aliased in out Workspace) return Page_Ref;
     function Model       (W : aliased in out Workspace) return Model_Ref;
     function References  (W : aliased in out Workspace) return References_Ref;
     function Performed   (W : aliased in out Workspace) return Performed_Ref;
     function Messages    (W : aliased in out Workspace) return Messages_Ref;
+
+    --  local state (section 1.2.2)
+    function Active      (W : aliased in out Workspace) return Active_Ref;
+    function Page_Env    (W : aliased in out Workspace) return Page_Env_Ref;
+    function Translations(W : aliased in out Workspace) return Translations_Ref;
+    function Composition (W : aliased in out Workspace) return Composition_Ref;
+
+    type Saved_Part is (Active_Only, Active_And_Page);
+    procedure Save    (W : in out Workspace; What : Saved_Part;
+                       Named : String := "");
+    procedure Restore (W : in out Workspace; Named : String := "";
+                       Broke : out Boolean);
+    procedure Restore_Initial (W : in out Workspace);
 
 The parts are reached through the workspace and are never passed around on
 their own. A control word needs several of them at once -- `.SE` needs
 `Symbols` and `Messages`, `.IM` needs `File_Ids`, `Input` and `Messages` --
 and a procedure that takes five parts is the shape in which parts start being
 reached some other way.
+
+`Save` and `Restore` are the whole of section 1.2.2's mechanism, in one place
+rather than in each construct that saves. `What` is why: a keep, a float, a
+running head or foot, a footnote, a table and a named area pass `Active_Only`
+and `.SA` passes `Active_And_Page`, so the difference between them is an
+argument at one call and not a second code path. `Named` empty means the
+unnamed stack. `Broke` tells the caller that restoring changed the column
+definition or the formatting mode and so caused a break, which the caller must
+know because the break is in its output, not in the workspace's.
+
+`Restore_Initial` is `.RE` with nothing saved, and the floor of the stack.
 
 `Begin_Pass` does the emptying of section 1.3, so that the table above is one
 procedure and not a rule each part remembers for itself. `Settled` asks
@@ -349,7 +498,8 @@ way for it to change: the alternative is a length nobody can use for anything.
 | `Definitions` | macro text is characters, so a macro may be written in any script |
 | `Input` | a line arrives as characters; the line number is the source's, the column is in characters |
 | `Written` | lines are held in logical order, so `.WF IMBED` reads back the text that was written and not a rendering of it |
-| `Page` | the fill buffer is a sequence of runs, not an array of characters: a line being filled may be part Hebrew and part English, and the break decision needs both |
+| `Composition` | the line being filled is a sequence of runs, not an array of characters: a line may be part Hebrew and part English, and the break decision needs both |
+| `Translations` | a `.TI` or `.TR` table maps characters to characters, so it is not a 256-entry array and cannot be one |
 | `Model` | a unit holds runs, and carries the paragraph's base direction as an attribute of the paragraph |
 
 Line breaking is over the characters of the paragraph by the Unicode
@@ -408,7 +558,7 @@ adding a role is one line and no new mechanism. Every role exists from the
 start, empty where nothing is bound: an empty chain gives a better diagnostic
 than a role that does not exist.
 
-`Symbols`, `Definitions`, `Input`, `Written`, `Page`, `References`,
+`Symbols`, `Definitions`, `Input`, `Written`, `Composition`, `References`,
 `Performed` and `Messages` are not classes. There is one of each per
 workspace and nothing varies by kind; they are types with state.
 
@@ -439,9 +589,11 @@ takes the silence for a ruling.
 1. How the tag record is carried: a stack per unit, or an index into one tree
    (document-processor.md). It is a question about `Model`, and the answer
    wants a renderer that reads it.
-2. `Page`'s own structure -- what a keep, a footnote awaiting placement and a
-   running head are as types. It wants the first renderer, since what a page
-   must hold is what a renderer must be handed.
+2. `Composition`'s own structure -- what a keep, a footnote awaiting placement
+   and a running head are as types, and how many of them may be open at once.
+   It wants the first renderer, since what is composed is what a renderer must
+   be handed. The division it sits in is settled (section 1.2.2); its inside
+   is not.
 3. Whether `Lines` (section 1.7) is one package or two, a sequence and an
    editing history over it. The editors decide that; DCF uses the sequence
    either way.
