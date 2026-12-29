@@ -218,35 +218,58 @@ of thing, and they are kept apart (Shmuel, 29 December 2026):
    into grapheme clusters, with their **direction** (RTL, LTR) carried here,
    at the text, because direction is a property of the characters and their
    order and not an annotation about them (section 2.2);
-2. **metadata**: what the formatter needs in order to set the text. Some of it
-   is true over a span -- the language, the script, the font and size, the
-   revision code -- and some of it sits at a **point**: a **hyphenation
-   point**, where a word may be divided, and a **mandatory break**, where a
-   line or a page must end;
-3. **semantic markers**: what the source said the text **is**. **Tags** above
-   all -- the element a tag opened, a heading, a citation, a term -- and with
-   them the points a document refers to or from: an index entry, a
-   table-of-contents target, a footnote reference, a cross-reference anchor.
+2. **internal metadata**: markers that are part of the engine design. Some
+   hold over a span -- the language, the script, the font and size, the
+   revision code -- and some sit at a **point**: a **hyphenation point**,
+   where a word may be divided, and a **mandatory break**, where a line or a
+   page must end;
+3. **external markers**: markers whose meanings are defined outside the
+   engine. **Tags** above all -- the element a tag opened, a heading, a
+   citation, a term -- and with them the points a document refers to or from:
+   an index entry, a table-of-contents target, a footnote reference, a
+   cross-reference anchor.
 
-The third is not a kind of the second, which an earlier draft of section 2.1
-made it. **The difference is not point against span**, which a draft of this
-paragraph claimed: metadata has points too, as 2a and 2b are. It is what the
-two are about, and the test that follows from it is **whether anything can
-refer to it**. A semantic marker can be the referent of something else: an
-index points at it, a cross-reference resolves to it, a renderer builds
-structure from it, and the whole of the forward-reference machinery exists to
-make those point at the right place. Metadata is nobody's referent -- no
-document ever says "see the hyphenation point on page 40" -- it only governs
-how the characters it covers are set.
+**The division is by who defines the meaning** (Shmuel, 29 December 2026:
+"internal metadata; markers that are part of the engine design, as opposed to
+markers whose meanings are defined externally"). Both kinds are markers; what
+separates them is whether this program's design says what one means. It says
+what a hyphenation point means, and a mandatory break, and a font. It does not
+say what `:cit.` means; a tag language says that, a document's author may say
+it, and **a meaning a sink gives a tag is external too** -- that a particular
+element becomes a given PDF structure type, or a given DocBook element, is the
+sink's statement and not the engine's.
 
-What is lost when each goes follows from that. Drop a hyphenation point and
-the line breaks worse; drop the language and the wrong hyphenator runs; both
-are bad typesetting, and the text still says what it said. Drop a marker and
+Two earlier attempts at this line were worse. One made the third kind a
+species of the second; the other distinguished them by point against span,
+which 2a and 2b refute. Referability survives as a consequence rather than the
+test: an external marker can be the referent of something else -- an index
+points at it, a cross-reference resolves to it -- precisely because something
+outside the engine gave it a meaning to point at, while nothing says "see the
+hyphenation point on page 40".
+
+Three rules follow, and they are the reason the division is worth drawing:
+
+  * the engine may **compute, change and recompute internal metadata** as it
+    pleases. Hyphenation points are found when a language is known and found
+    again when it changes; nothing is lost, because the engine is what gave
+    them their meaning in the first place;
+  * the engine must **carry an external marker unexamined and unaltered**,
+    including one it does not understand. It did not define the meaning, so it
+    is not in a position to decide the marker is redundant, and dropping one
+    is the lossy mapping that PERSONAL-RULES.md forbids without a case made
+    and signed off: what is lost is whatever the thing meant to whoever
+    defined it;
+  * a **sink-specific meaning lives in that sink's module**. The core holds no
+    table from tag to PDF structure type or DocBook element, because such a
+    table is a statement about one sink; what the core holds is the marker,
+    and each sink reads it.
+
+What is lost when each goes follows. Drop a hyphenation point and the line
+breaks worse; drop the language and the wrong hyphenator runs; both are bad
+typesetting, and the text still says what it said. Drop an external marker and
 the document no longer says what its author said: the PDF has no structure,
 DocBook has no element to choose, the index has nothing to point at and a
-cross-reference resolves to nothing. Markers therefore survive every
-transformation between input and renderer, whatever any renderer makes of
-them.
+cross-reference resolves to nothing.
 
 `Counters` is local for the same kind of reason read the other way: a head
 level numbered 3.2.1 on one pass must be 3.2.1 on the next, and it will be
@@ -711,11 +734,11 @@ structures must accommodate bidi and Unicode").
 
 A **run** is a sequence of Unicode characters in **logical order** -- the order
 in which they are read aloud -- grouped into grapheme clusters, carrying its
-direction, together with its metadata and the semantic markers that fall
-within it. Those are the three kinds of section 1.2.3, and the run is where
-they meet: the characters and their direction, the metadata -- over the whole
-run, or at points in it, as a hyphenation point and a mandatory break are --
-and the markers at their positions. Neither set is a fixed list; both are open
+direction, together with its internal metadata and the external markers that
+fall within it. Those are the three kinds of section 1.2.3, and the run is
+where they meet: the characters and their direction, the internal metadata --
+over the whole run, or at points in it, as a hyphenation point and a mandatory
+break are -- and the external markers at their positions. Neither set is a fixed list; both are open
 to additions, since a PDF renderer, a DocBook renderer and a text renderer
 need different things and none of them can recover what the formatter
 dropped.
@@ -866,14 +889,15 @@ text would change what it said, and the lookup can normalize a copy.
 | `Translations` | a `.TI` or `.TR` table maps characters to characters, so it is not a 256-entry array and cannot be one |
 | `Model` | a unit holds runs, and carries the paragraph's base direction as an attribute of the paragraph |
 
-Everything that sits at a point -- a marker, a hyphenation point, a mandatory
-break -- keeps its position through every operation that moves the text around
+Everything that sits at a point -- an external marker, a hyphenation point, a
+mandatory break -- keeps its position through every operation that moves the text around
 it. Splitting a run at a line break splits them with it, each staying between
 the characters it was between; concatenating two runs keeps both sets; and a
 break is never taken between a marker and the character it marks, for the same
 reason it is never taken inside a cluster (section 2.3). A renderer that has
-no use for markers ignores them, which is not the same as the formatter
-dropping them.
+no use for a marker ignores it, which is not the same as the formatter
+dropping it: the formatter never does, since it did not define what the marker
+means (section 1.2.3).
 
 The hyphenation points earn their place in the structure rather than in the
 line-breaking code, and the reason is the heavy lifting of section 1.2.3.
