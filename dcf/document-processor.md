@@ -273,7 +273,7 @@ and SGML considered separately. It must not shape the design.
   the design is available from its designer, which no reading of source
   improves on.
 
-## 7. Phases
+## 7. Order of work
 
 GML Starter Set, BookMaster and BookManager BUILD **are** languages, and
 supporting them consists of building their libraries (Shmuel, 29 December
