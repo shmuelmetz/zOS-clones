@@ -218,24 +218,35 @@ of thing, and they are kept apart (Shmuel, 29 December 2026):
    into grapheme clusters, with their **direction** (RTL, LTR) carried here,
    at the text, because direction is a property of the characters and their
    order and not an annotation about them (section 2.2);
-2. **metadata**: what is true of a span of that text -- its language, its
-   script, its font and size, the revision code it is under. It is what the
-   formatter needs in order to set the text, and a renderer that does not need
-   a given piece may drop it without changing what the document says;
-3. **semantic markers**: what the source said the text **is** -- the element a
-   tag opened (a heading, a citation, a term), and the points a document
-   refers to or from (an index entry, a table-of-contents target, a footnote
-   reference, a cross-reference anchor).
+2. **metadata**: what the formatter needs in order to set the text. Some of it
+   is true over a span -- the language, the script, the font and size, the
+   revision code -- and some of it sits at a **point**: a **hyphenation
+   point**, where a word may be divided, and a **mandatory break**, where a
+   line or a page must end;
+3. **semantic markers**: what the source said the text **is**. **Tags** above
+   all -- the element a tag opened, a heading, a citation, a term -- and with
+   them the points a document refers to or from: an index entry, a
+   table-of-contents target, a footnote reference, a cross-reference anchor.
 
 The third is not a kind of the second, which an earlier draft of section 2.1
-made it. Two differences decide that. **A marker may be a point**: an index
-entry sits between two characters and has no extent, where metadata is always
-an attribute of a span, so one needs a position and the other needs bounds.
-And **dropping them costs different things**: lose a font and the text is set
-in the wrong one, lose a marker and the document no longer says what its
-author said -- the PDF has no structure, DocBook has no element to choose, the
-index has nothing to point at. Markers therefore survive every transformation
-between input and renderer, whatever any renderer makes of them.
+made it. **The difference is not point against span**, which a draft of this
+paragraph claimed: metadata has points too, as 2a and 2b are. It is what the
+two are about, and the test that follows from it is **whether anything can
+refer to it**. A semantic marker can be the referent of something else: an
+index points at it, a cross-reference resolves to it, a renderer builds
+structure from it, and the whole of the forward-reference machinery exists to
+make those point at the right place. Metadata is nobody's referent -- no
+document ever says "see the hyphenation point on page 40" -- it only governs
+how the characters it covers are set.
+
+What is lost when each goes follows from that. Drop a hyphenation point and
+the line breaks worse; drop the language and the wrong hyphenator runs; both
+are bad typesetting, and the text still says what it said. Drop a marker and
+the document no longer says what its author said: the PDF has no structure,
+DocBook has no element to choose, the index has nothing to point at and a
+cross-reference resolves to nothing. Markers therefore survive every
+transformation between input and renderer, whatever any renderer makes of
+them.
 
 `Counters` is local for the same kind of reason read the other way: a head
 level numbered 3.2.1 on one pass must be 3.2.1 on the next, and it will be
@@ -700,13 +711,14 @@ structures must accommodate bidi and Unicode").
 
 A **run** is a sequence of Unicode characters in **logical order** -- the order
 in which they are read aloud -- grouped into grapheme clusters, carrying its
-direction, together with the metadata constant over it and the semantic
-markers that fall within it. Those are the three kinds of section 1.2.3, and
-the run is where they meet: the characters and their direction, the metadata
-as attributes of the span, the markers at their positions in it. Neither set
-is a fixed list; both are open to additions, since a PDF renderer, a DocBook
-renderer and a text renderer need different things and none of them can
-recover what the formatter dropped.
+direction, together with its metadata and the semantic markers that fall
+within it. Those are the three kinds of section 1.2.3, and the run is where
+they meet: the characters and their direction, the metadata -- over the whole
+run, or at points in it, as a hyphenation point and a mandatory break are --
+and the markers at their positions. Neither set is a fixed list; both are open
+to additions, since a PDF renderer, a DocBook renderer and a text renderer
+need different things and none of them can recover what the formatter
+dropped.
 
 A paragraph is a sequence of runs. Nothing anywhere holds text in visual
 order, and nothing holds text as octets.
@@ -854,13 +866,24 @@ text would change what it said, and the lookup can normalize a copy.
 | `Translations` | a `.TI` or `.TR` table maps characters to characters, so it is not a 256-entry array and cannot be one |
 | `Model` | a unit holds runs, and carries the paragraph's base direction as an attribute of the paragraph |
 
-A marker that falls at a point keeps its position through every operation that
-moves the text around it. Splitting a run at a line break splits the markers
-with it, each staying between the characters it was between; concatenating two
-runs keeps both sets; and a break is never taken between a marker and the
-character it marks, for the same reason it is never taken inside a cluster
-(section 2.3). A renderer that has no use for markers ignores them, which is
-not the same as the formatter dropping them.
+Everything that sits at a point -- a marker, a hyphenation point, a mandatory
+break -- keeps its position through every operation that moves the text around
+it. Splitting a run at a line break splits them with it, each staying between
+the characters it was between; concatenating two runs keeps both sets; and a
+break is never taken between a marker and the character it marks, for the same
+reason it is never taken inside a cluster (section 2.3). A renderer that has
+no use for markers ignores them, which is not the same as the formatter
+dropping them.
+
+The hyphenation points earn their place in the structure rather than in the
+line-breaking code, and the reason is the heavy lifting of section 1.2.3.
+Hyphenating a word is the expensive step; a paragraph is broken more than
+once, because a keep that does not fit is laid again, a table column is
+measured and set, and a document formatted to a second width re-breaks every
+paragraph. Points found once and carried with the run are found once per word,
+not once per attempt. A mandatory break is there for the opposite reason: it
+is not a candidate the breaker may weigh, and recording it with the text keeps
+the breaker from having to ask what put it there.
 
 Line breaking is over the characters of the paragraph by the Unicode
 line-breaking algorithm, not by blanks alone, so that a script without blanks
