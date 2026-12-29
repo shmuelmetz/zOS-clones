@@ -189,14 +189,74 @@ replaced (device-description.md). A reference is resolved once, where symbols
 are substituted, so nothing downstream of substitution knows a reference was
 written.
 
-**If a control word is wanted as well**, for bulk definitions or a file of
-names, the overload is `.DC [Define Character]`: its name is already exactly
-this, its operands are already characters, and it already takes a keyword and
-a value. `.UC` is not available -- it is Underscore and Capitalize -- and
-`&$CHAR` is not available either, being the list of font-IDs from the CHARS
-option of the SCRIPT command. Not adopted: a control word adds nothing the
-symbol form does not already do, and inventing a facility with no caller is
-what section 8 of framework.md warns against.
+`.UC` is not available for any of this -- it is Underscore and Capitalize --
+and `&$CHAR` is not available either, being the list of font-IDs from the
+CHARS option of the SCRIPT command.
+
+### 3.2 A proposal: a control word that builds a word
+
+His three options, 29 December 2026: a control word that sets a symbol to a
+code point; a control word that inserts a code point with no break; and a
+control word that generates one word made of several substrings, each a code
+point or a text fragment.
+
+**First a correction.** Section 3.1 says a control word cannot deliver a
+character inside a word, because a control word begins a line. That is wrong
+about this language. `.CT [Continued Text]` "causes the line given to be
+treated as a continuation of the previous text line", and the original says
+plainly that "a text word can span input lines if the first line ends with a
+continuation character defined with the CONT parameter of the `.DC [Define
+Character]` control word or if the second line is given with `.CT`"
+(SH35-0070-07). A control word can therefore contribute to the middle of a
+word, and his third option is how the original would do it. What section 3.1
+establishes is narrower: the **symbol** form is needed where the reference
+sits in running text that is not being continued, and it is needed in operands
+and attribute values, which no control word reaches.
+
+**The three are one facility with two joints**, the pieces and their
+destination. A word built from several pieces (his third) has a single piece
+as its degenerate case (his second), and a destination of a symbol rather than
+the output stream is his first:
+
+| Option | What it is |
+|---|---|
+| 3, a word from pieces | the general case: the pieces, with no word space between them |
+| 2, one code point, no break | the same with one piece |
+| 1, a symbol set to a code point | the same with a symbol as destination |
+
+So one control word, proposed as `.BW [Build Word]` (`.BW`, `.MW`, `.CH`,
+`.CX`, `.UX`, `.NB` and `.WD` are all unused in SH35-0070-07):
+
+```
+.BW [SYMBOL symbol] [NOBREAK] piece [piece ...]
+```
+
+A piece is a code point (`U+05D0` or `X'05D0'`), a name (`N'HEBREW LETTER
+ALEF'`), or a quoted text fragment (`'operate'`). Text fragments are quoted
+because an unquoted fragment could not be told from a keyword or a code point.
+With SYMBOL the word is assigned and nothing is set; without it the word is
+appended to the text being formatted, as a continuation of it, exactly as `.CT`
+appends.
+
+**Two breaking questions have to be answered, and they are not the same
+question.** The joints between pieces are never break opportunities: that is
+what makes the result one word rather than several, and it needs no parameter.
+Whether the word's own letters may be hyphenated is separate, and the proposal
+is that they may, by the ordinary rules, unless NOBREAK is given -- a word
+assembled from fragments is still a word, and making every built word
+unbreakable would turn a long one into the condition section 2.4 of design.md
+says must be reported rather than let run on.
+
+NOBREAK does not delete the break opportunities inside the word. It records
+the source's instruction not to use them, which is the rule design.md
+section 1.2.3 states for a span marker: the opportunities are the engine's own
+computation, the instruction is the source's, and the same text built again
+elsewhere -- at another width, in a table column, in a macro used again -- must
+break normally.
+
+**Not adopted.** The facility is worth having, but which of the three he wants
+is his to say, and a destination parameter may be redundant now that
+`.SE alef = &$U'05D0'` sets a symbol to a code point with nothing new.
 
 ## 4. What the model must hold
 
