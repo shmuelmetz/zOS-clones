@@ -16,7 +16,15 @@ was already on this machine.
 **SH35-0070-07**, the level this project targets, is on disk as extracted text
 in the manuals catalogue (`%LOCALAPPDATA%\manuals\z_OS_V3R2.text\`), together
 with the current *Text Programmer's Guide* SH35-0069-06 and thirteen more DCF
-manuals; the four PDFs in `Documents\DCF\` are older levels. SH35-0070-07 was
+manuals -- fifteen in all, counted.
+
+Of the four PDFs in `Documents\DCF\`, only one is superseded by the
+catalogue: the *Text Programmer's Guide* SH35-0069-3, whose Release 4 level is
+there. **The 1978 *User's Guide* SH20-9161-0, the *GML Implementation Guide*
+SH35-0050-2 and the Release 2 *Program Summary* have no counterpart in the
+catalogue at any level** -- the catalogue holds no DCF User's Guide at all --
+so they are not merely old copies, and the User's Guide remains the only
+source on disk for some of what is cited below. SH35-0070-07 was
 read for this draft and is the authority for everything said here about the
 original, except where the 1978 *User's Guide* SH20-9161-0 is named for
 something Release 4 states more briefly. Nothing is cited from a manual that
@@ -24,8 +32,8 @@ has not been read.
 
 **The name is `PSCRIPT`**, Shmuel's own suggestion, made when the question was
 how to avoid colliding with util-linux's `script` on a POSIX system. It is not
-a DCF command name -- it appears in none of the manuals read -- so nothing is
-being taken over; it is a free name that says what the program is.
+a DCF command name: `PSCRIPT` appears nowhere in the 414 manuals held as text
+in the catalogue, nor in the four PDFs, so nothing is being taken over; it is a free name that says what the program is.
 
 **What compatibility means** (his correction, 28 December 2026: "the
 compatibility is in the control words, not the command syntax"). The documents
