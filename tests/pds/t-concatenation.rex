@@ -77,17 +77,47 @@ call check 'the member read is the winning part''s', ,
     field(show, 'path')~caselessPos('ONE') > 0, .true
 call check 'and it was read as part one', field(show, 'part'), 1
 
-/* 2. WHERE A WRITE WOULD GO IS PDSUTIL'S RULE, NOT THE CHAIN'S (Shmuel,
-   28 December 2026: "Should there be write in concatenation? Why?"). The
-   chain has no write operation at all; this program writes to the first
-   part, as a DD opened for output does, and says so with the consequence,
-   because a member that was read from part 3 does not go back to part 3. */
-call check 'the program names the part it would write to', ,
+/* 2. A WRITE GOES TO THE FIRST PART, whatever part a read would find.
+   That is the original's rule -- a DD opened for output writes to the first
+   data set, an ISPF edit of a member found further down saves to the first
+   library -- so the chain owns it (Shmuel, 28 December 2026: "The abstract
+   container class supports write"; framework.md 8, rule 0f). */
+call check 'the chain names the part a write goes to', ,
     field(out, 'write-to')~word(1) field(out, 'write-to')~word(2), 'part 1'
-call check 'as its own rule, not the chain''s', ,
-    field(out, 'write-to')~caselessPos('this program''s rule') > 0, .true
 call check 'and it says what writing there would hide', ,
     field(out, 'write-to')~caselessPos('hides') > 0, .true
+
+/* Writing through the chain: the copy goes into part 1 and the copy in
+   part 2 stays where it is, readable in that library and unreachable
+   through the chain. The program says that BEFORE it writes. */
+new = work || sep || 'n.txt'
+call writeFile new, 'written through the chain' || '0A'x
+wrote = run(exe, '--concat-add SHARED' quoted(new) quoted(one) quoted(two))
+call check 'a write through the chain goes to part 1', ,
+    field(wrote, 'write-to')~word(1) field(wrote, 'write-to')~word(2), ,
+    'part 1'
+call check 'and says what it hides', ,
+    field(wrote, 'hides')~caselessPos('part 2') > 0, .true
+call check 'the member is replaced in part 1', ,
+    field(wrote, 'replaced'), 'SHARED'
+call check 'and part 2 still holds its own copy', ,
+    run(exe, '--list' quoted(two))~caselessPos('SHARED') > 0, .true
+
+/* A delete takes the name out of the first part only. A name that only a
+   later part holds is refused, with the part that has one named: reaching
+   into part 3 because part 1 has nothing of that name would be the worst
+   kind of helpfulness. */
+out2 = run(exe, '--concat-delete BETA' quoted(one) quoted(two))
+call check 'a delete of a name part 1 lacks is refused', ,
+    out2~caselessPos('has no member named') > 0, .true
+call check 'and names the part that does hold one', ,
+    out2~caselessPos('part 2') > 0, .true
+call check 'and says nothing was deleted', ,
+    out2~caselessPos('nothing was deleted') > 0, .true
+call check 'so the member is still there', ,
+    run(exe, '--list' quoted(two))~caselessPos('BETA') > 0, .true
+
+out = run(exe, '--concat' quoted(one) quoted(two))
 
 /* A chain of one part says nothing about hiding: there is nothing behind
    it, and a warning with no case to warn of is noise. */
@@ -159,6 +189,25 @@ else do
         run(exe, '--format' quoted(one))~caselessPos('by_extension') > 0, .true
     call check 'and the tar part keeps none', ,
         run(exe, '--format' quoted(archive))~caselessPos('none') > 0, .true
+
+    /* WHETHER A PART CAN TAKE A WRITE IS THE FORMAT'S PROPERTY, and a
+       chain whose first part cannot says so rather than failing at the
+       write. The refusal says it is this program that cannot write a tar
+       yet, not that the format forbids it: a zip allows adding and
+       replacing members at the expense of space (Shmuel, 28 December
+       2026), and these classes will take writing as they gain it. */
+    first = run(exe, '--concat' quoted(archive) quoted(one))
+    call check 'a chain led by a tar says it cannot take a write', ,
+        field(first, 'write-to')~caselessPos('cannot take a write') > 0, .true
+    refused = run(exe, '--concat-add DELTA' quoted(new) ,
+        quoted(archive) quoted(one))
+    call check 'and a write to it is refused by name', ,
+        refused~caselessPos('NOT_WRITABLE') > 0, .true
+    call check 'saying it is not implemented rather than impossible', ,
+        refused~caselessPos('not implemented here yet') > 0, .true
+    call check 'and nothing of the member reached the first part', ,
+        run(exe, '--concat' quoted(archive) ,
+            quoted(one))~caselessPos('DELTA') = 0, .true
 end
 
 call cleanUp work

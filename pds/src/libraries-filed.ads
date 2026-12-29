@@ -87,6 +87,43 @@ package Libraries.Filed is
    --  overrides this and uses Raw_Content to get at the stored octets.
    overriding function Content (A : Base; Name : String) return String;
 
+   --  WRITING IS A PROPERTY OF THE FORMAT, AND THE FORMATS DIFFER (Shmuel,
+   --  28 December 2026: "zip supports adding/replacing members, at the
+   --  expense of space"). A zip takes a new member by appending its local
+   --  header and data and rewriting the central directory, and replaces one
+   --  the same way, the directory pointing at the new copy while the old
+   --  copy's octets stay in the file as dead space. A tar appends likewise.
+   --  That cost is exactly the waste a PDS accounts for, and the remedy is
+   --  the same: rewrite the archive without the dead entries, which is what
+   --  a compress is.
+   --
+   --  So False here is a DEFAULT for a format whose writing is not written
+   --  yet -- which is all of them at present, since every archive this
+   --  project has met so far arrived as somebody else's file -- and not a
+   --  claim that archives cannot be written. A format overrides these four
+   --  as it gains the ability, and nothing else changes: a caller with a
+   --  Library_Access writes to it by the same calls it uses on a PDS
+   --  (libraries.ads, "Writing"). Until then the refusal names the format
+   --  and says it is this program that cannot yet, not the format.
+   overriding function Writable (A : Base) return Boolean is (False);
+
+   overriding procedure Add_Member
+     (A       : in out Base;
+      Name    : String;
+      Content : String;
+      Attr    : Members.Member_Attributes);
+
+   overriding procedure Replace_Member
+     (A       : in out Base;
+      Name    : String;
+      Content : String;
+      Attr    : Members.Member_Attributes);
+
+   overriding procedure Delete_Member (A : in out Base; Name : String);
+
+   --  Nothing is held apart from the members, and nothing was written.
+   overriding procedure Save (A : in out Base) is null;
+
    --  The file the library is held in.
    function Path (A : Base) return String;
 

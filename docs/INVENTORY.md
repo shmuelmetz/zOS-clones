@@ -161,12 +161,16 @@ Six differences a user may meet:
    one. A name held by more than one part is **shadowed**: the copies behind
    the winner cannot be reached through the chain at all, so they are named
    (`also in part 2 pds`) rather than passed over. A cycle is refused when
-   the part is added, however deep it lies. There is **no writing in a
-   concatenation**, and it does not say where a write would go: that is the
-   caller's rule -- `pdsutil` writes to the first part, as a DD opened for
-   output and an ISPF edit do, and its `write-to` line says so in its own
-   name. What the chain gives a would-be writer is `Library_Of_Part`, the
-   library a part denotes, descending through a nested part.
+   the part is added, however deep it lies. **A write goes to the first part**, whatever part a
+   read of that name would find, which is what a DD opened for output and an
+   ISPF edit do on the original; `--concat`'s `write-to` line says so, and
+   `--concat-add` says before it writes what the new copy will hide. A delete
+   takes the name out of the first part only and is refused -- naming the part
+   that does hold one -- rather than reaching further down. Whether a part can
+   take a write is the **format's** property: a PDS can, an archive class
+   answers no until its writing is written, and the refusal says that is this
+   program's limit and not the format's, since a zip allows adding and
+   replacing members at the expense of space.
 8. **A concatenation reports space part by part, in octets, and never a
    total** (Shmuel, 28 December 2026: "it's an allocation and chaining issue,
    not just quota"). The parts allocate separately, each on its own volume in

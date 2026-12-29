@@ -882,21 +882,21 @@ begin
                       (if Concatenations.Cannot_Represent (C) = ""
                        then "nothing"
                        else Concatenations.Cannot_Represent (C)));
-            --  WHERE A WRITE WOULD GO IS THIS PROGRAM'S RULE, not the
-            --  chain's (Shmuel, 28 December 2026: "Should there be write in
-            --  concatenation? Why?"). A concatenation says which part
-            --  answers to a name and nothing else; pdsutil, like a DD opened
-            --  for output and like an ISPF edit, writes to the first part,
-            --  and says so here because a user who has just read that a
-            --  member comes from part 3 would otherwise expect to write
-            --  back to part 3.
+            --  Where a write goes, which is the chain's own rule and the
+            --  original's: the first part, as a DD opened for output writes
+            --  to the first data set (framework.md 4.1). Said here because a
+            --  user who has just read that a member comes from part 3 would
+            --  otherwise expect to write back to part 3.
             if Concatenations.Part_Count (C) /= 0 then
                Put_Line
-                 ("write-to       part 1 " &
+                 ("write-to       part" &
+                  Natural'Image (Concatenations.Part_Written_To (C)) & " " &
                   Concatenations.Part_Kind (C, 1) &
-                  (if Concatenations.Part_Count (C) = 1 then ""
-                   else ", by this program's rule: a member written there" &
-                        " hides any of that name further down"));
+                  (if not Concatenations.Writable (C)
+                   then ", which cannot take a write here"
+                   elsif Concatenations.Part_Count (C) = 1 then ""
+                   else ", and a member written there hides any of that" &
+                        " name further down"));
             end if;
             for I in 1 .. Concatenations.Member_Count (C) loop
                declare
@@ -935,6 +935,83 @@ begin
                       else " (hidden: the first part holding a name wins)"));
                end;
             end loop;
+         end;
+
+      elsif Command = "--concat-add" or else Command = "--concat-delete" then
+         --  WRITING THROUGH A CONCATENATION, which goes to the first part
+         --  whatever part a read would find (framework.md 4.1). The member
+         --  comes first and the parts follow, since the parts are the
+         --  variable-length list:
+         --
+         --     pdsutil --concat-add    PARSER parser.txt MYLIB OTHER
+         --     pdsutil --concat-delete PARSER            MYLIB OTHER
+         declare
+            Adding : constant Boolean := Command = "--concat-add";
+            Least  : constant Natural := (if Adding then 5 else 4);
+         begin
+            if Ada.Command_Line.Argument_Count < Least then
+               Usage;
+               return;
+            end if;
+            declare
+               Member : constant String := Ada.Command_Line.Argument (2);
+               First  : constant Positive := (if Adding then 4 else 3);
+               C      : Concatenations.Chain;
+            begin
+               for I in First .. Ada.Command_Line.Argument_Count loop
+                  Concatenations.Append
+                    (C, Open_Library (Ada.Command_Line.Argument (I)));
+               end loop;
+               Put_Line ("parts          " &
+                         Ada.Strings.Fixed.Trim
+                           (Natural'Image (Concatenations.Part_Count (C)),
+                            Ada.Strings.Both));
+               Put_Line ("write-to       part" &
+                         Natural'Image (Concatenations.Part_Written_To (C)) &
+                         " " & Concatenations.Part_Kind (C, 1));
+               if Adding then
+                  --  What this write is about to make unreachable, said
+                  --  BEFORE it happens: the copy in a later part stays in
+                  --  that library and is still readable there, but no
+                  --  longer through this chain.
+                  declare
+                     Hidden : constant Natural :=
+                       Concatenations.Shadows_On_Write (C, Member);
+                  begin
+                     if Hidden /= 0 then
+                        Put_Line
+                          ("hides          part" & Natural'Image (Hidden) &
+                           " " & Concatenations.Part_Kind (C, Hidden) &
+                           ", which holds a member of that name: it stays" &
+                           " there and is no longer reached through this" &
+                           " concatenation");
+                     end if;
+                  end;
+                  declare
+                     A : Members.Member_Attributes;
+                  begin
+                     A.Octet_Length :=
+                       Whole_File (Ada.Command_Line.Argument (3))'Length;
+                     if Concatenations.Has_Member (C, Member)
+                       and then Concatenations.Part_Holding (C, Member) = 1
+                     then
+                        Concatenations.Replace_Member
+                          (C, Member,
+                           Whole_File (Ada.Command_Line.Argument (3)), A);
+                        Put_Line ("replaced       " & Member);
+                     else
+                        Concatenations.Add_Member
+                          (C, Member,
+                           Whole_File (Ada.Command_Line.Argument (3)), A);
+                        Put_Line ("added          " & Member);
+                     end if;
+                  end;
+               else
+                  Concatenations.Delete_Member (C, Member);
+                  Put_Line ("deleted        " & Member);
+               end if;
+               Concatenations.Save (C);
+            end;
          end;
 
       elsif Command = "--records" then

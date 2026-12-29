@@ -110,8 +110,12 @@ else do
     call check 'BETA is in both, and the first part wins', memberPart(out, 'BETA'), '1'
     call check 'a name in two parts is listed once', countStr(out, 'BETA from part'), 1
     call check 'what it cannot hold names the tar', out~caselessPos('tar:') > 0, .true
+    /* The cannot-hold line itself, not the whole report: other lines name
+       a part's kind too, and a test that searched all of them would fail
+       the next time one of them did -- as --concat's new write-to line
+       made it fail on 28 December 2026. */
     call check 'but not the pds, which can hold everything', ,
-        out~caselessPos('pds:') = 0, .true
+        field(out, 'cannot-hold')~caselessPos('pds:') = 0, .true
 
     /* A member picked out of the concatenation is held by the part it was
        found in, not by the chain. */

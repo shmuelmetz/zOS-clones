@@ -155,6 +155,59 @@ package Libraries is
    --  here, which is the record I/O service's work.
    function Content (L : Library; Name : String) return String is abstract;
 
+   ------------------------------------------------------------------
+   --  Writing
+   ------------------------------------------------------------------
+   --
+   --  A LIBRARY IS WRITTEN THROUGH THIS CLASS (Shmuel, 28 December 2026:
+   --  "The abstract container class supports write"). Holding named members
+   --  is what the class is about, and putting a member in, changing one and
+   --  taking one out are operations on that, not peculiarities of the
+   --  simulated PDS. A caller with a Library_Access writes without knowing
+   --  which format it has -- which is what lets a concatenation direct a
+   --  write at the part the model says it belongs to, and what will let a
+   --  format that can be written (an IEBCOPY unload, a tar we produce
+   --  ourselves) be written by the same code that writes a PDS.
+   --
+   --  A FORMAT THAT CANNOT TAKE A WRITE SAYS SO, and says it the same way
+   --  every time: Writable answers False and the three operations raise
+   --  Not_Writable with the format named. That is a property of the format,
+   --  not of the caller; a caller that means to write asks first, and gets a
+   --  refusal it can report rather than a surprise.
+   function Writable (L : Library) return Boolean is abstract;
+
+   --  Put a member in. The name must be a member name (member_names.ads)
+   --  and must not be there already. Raises Already_Exists, Not_Writable, or
+   --  whatever the format raises when it is out of room -- and writes
+   --  nothing when it raises.
+   procedure Add_Member
+     (L       : in out Library;
+      Name    : String;
+      Content : String;
+      A       : Members.Member_Attributes) is abstract;
+
+   --  Change a member's content, keeping its name. Raises Not_Found or
+   --  Not_Writable.
+   procedure Replace_Member
+     (L       : in out Library;
+      Name    : String;
+      Content : String;
+      A       : Members.Member_Attributes) is abstract;
+
+   --  Take a member out, with whatever the format keeps beside it. Raises
+   --  Not_Found or Not_Writable.
+   procedure Delete_Member (L : in out Library; Name : String) is abstract;
+
+   --  Make the writes permanent where the format keeps anything apart from
+   --  the members themselves, such as the PDS's entry file. A format with
+   --  nothing of the sort does nothing here, and a caller always calls it:
+   --  whether there is anything to do is the format's business.
+   procedure Save (L : in out Library) is abstract;
+
+   --  Raised by a format that cannot take a write. Text: what was asked,
+   --  and the format that cannot do it.
+   Not_Writable : exception;
+
    --  Raised by any implementation when the member is not there. The message
    --  names the member and the holder.
    --  Raised when a path is not a library of the kind asked for. Text: the

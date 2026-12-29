@@ -35,6 +35,15 @@
 
 with Libraries.Filed;
 
+--  WRITING (Shmuel, 28 December 2026: "zip supports adding/replacing members,
+--  at the expense of space"). A zip can take a new member -- append its local
+--  header and data, rewrite the central directory -- and can replace one the
+--  same way, the directory pointing at the new copy while the old copy's
+--  octets stay in the file as dead space. So this class is to override the
+--  write operations of libraries.ads when they are written, and to report
+--  that dead space as waste in Space_Of, since it is the same thing a PDS
+--  calls waste and the same compress recovers it (pds/FORMATS.md 5.3).
+
 package Libraries.Zip is
 
    type Handle (<>) is limited new Libraries.Filed.Base with private;

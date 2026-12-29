@@ -216,7 +216,7 @@ package Libraries.PDS is
    --  must not already be in the library; the content is written as it is
    --  given, and the attributes are recorded. Raises Already_Exists,
    --  Out_Of_Space or Directory_Full, and writes nothing when it raises.
-   procedure Add_Member
+   overriding procedure Add_Member
      (L       : in out Handle;
       Name    : String;
       Content : String;
@@ -224,7 +224,7 @@ package Libraries.PDS is
 
    --  Replace a member's content, keeping its name. The old space becomes
    --  waste, or free at once, by the library's policy. Raises Not_Found.
-   procedure Replace_Member
+   overriding procedure Replace_Member
      (L       : in out Handle;
       Name    : String;
       Content : String;
@@ -232,7 +232,7 @@ package Libraries.PDS is
 
    --  Delete a member: the entry goes and the file goes. The space follows
    --  the library's policy. Raises Not_Found.
-   procedure Delete_Member (L : in out Handle; Name : String);
+   overriding procedure Delete_Member (L : in out Handle; Name : String);
 
    --  A member's generations: how many are kept beside the current copy,
    --  and what one of them holds. Generation 1 is the copy that was current
@@ -299,6 +299,13 @@ package Libraries.PDS is
       return Members.Member_Attributes;
    overriding function Content (L : Handle; Name : String) return String;
 
+   --  A PDS is the format that can be written here. Its Add_Member,
+   --  Replace_Member, Delete_Member and Save above are the class's writing
+   --  operations (libraries.ads, "Writing"), so a caller holding a
+   --  Library_Access writes to a PDS without knowing that it is one.
+   overriding function Writable (L : Handle) return Boolean is (True);
+
+
    --  A library's own: the path of a member's file, for the record I/O
    --  service to open, and the writing an archive cannot do.
    function Member_Path (L : Handle; Name : String) return String;
@@ -310,7 +317,7 @@ package Libraries.PDS is
 
    --  Rewrite the entry file whole, through a temporary file renamed over
    --  the old one: a directory half written is a library nobody can open.
-   procedure Save (L : in out Handle);
+   overriding procedure Save (L : in out Handle);
 
    --  True when Save has something to write.
    function Modified (L : Handle) return Boolean;

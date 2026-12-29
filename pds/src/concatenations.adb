@@ -283,6 +283,79 @@ package body Concatenations is
       end case;
    end Library_Of_Part;
 
+   function Part_Written_To (C : Chain) return Natural is
+     (if C.Used = 0 then 0 else 1);
+
+   function Shadows_On_Write (C : Chain; Name : String) return Natural is
+   begin
+      --  What the write would hide: a copy in a later part. A copy in the
+      --  first part is not hidden by a write to the first part -- it is
+      --  replaced, which is the caller's own business.
+      return Next_Part_Holding (C, Name, 1);
+   end Shadows_On_Write;
+
+   --  The first part's library, which is where a write goes, with the
+   --  diagnostic a chain with no parts deserves.
+   function Target (C : Chain) return Libraries.Library_Access is
+   begin
+      if C.Used = 0 then
+         Diagnostics.Fail
+           (Libraries.Not_Found'Identity,
+            "this concatenation has no parts, so there is nowhere to write");
+      end if;
+      return Library_Of_Part (C, 1);
+   end Target;
+
+   function Writable (C : Chain) return Boolean is
+     (C.Used /= 0 and then Target (C).Writable);
+
+   procedure Add_Member
+     (C       : in out Chain;
+      Name    : String;
+      Content : String;
+      A       : Members.Member_Attributes) is
+   begin
+      Target (C).Add_Member (Name, Content, A);
+   end Add_Member;
+
+   procedure Replace_Member
+     (C       : in out Chain;
+      Name    : String;
+      Content : String;
+      A       : Members.Member_Attributes) is
+   begin
+      Target (C).Replace_Member (Name, Content, A);
+   end Replace_Member;
+
+   procedure Delete_Member (C : in out Chain; Name : String) is
+   begin
+      --  Only out of the first part. A name a read would find further down
+      --  is not this part's to delete, and reaching into part 3 because
+      --  part 1 has nothing of that name would be the worst kind of
+      --  helpfulness.
+      if not Target (C).Has_Member (Name) then
+         Diagnostics.Fail
+           (Libraries.Not_Found'Identity,
+            "part 1 (" & Part_Kind (C, 1) & ") has no member named """ &
+            Name & """" &
+            (if Part_Holding (C, Name) = 0 then ""
+             else ", though part" &
+                  Natural'Image (Part_Holding (C, Name)) & " (" &
+                  Part_Kind (C, Part_Holding (C, Name)) & ") has one." &
+                  " A write goes to the first part, so deleting it there is" &
+                  " not this chain's to do: ask that library") &
+            ". Nothing was deleted");
+      end if;
+      Target (C).Delete_Member (Name);
+   end Delete_Member;
+
+   procedure Save (C : in out Chain) is
+   begin
+      if C.Used /= 0 then
+         Target (C).Save;
+      end if;
+   end Save;
+
    function Statistics_Held (C : Chain; Name : String)
       return Libraries.Statistics_Support is
      (Holding_Library (C, Name).Statistics_Held);

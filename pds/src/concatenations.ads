@@ -100,36 +100,64 @@ package Concatenations is
    --  How many parts hold a name at all, the winner included.
    function Parts_Holding (C : Chain; Name : String) return Natural;
 
-   --  THE LIBRARY A PART DENOTES, descending through a part that is itself
+   --  The library a part denotes, descending through a part that is itself
    --  a chain, so that the answer is always a library. Raises
    --  Libraries.Not_Found where there is no such part.
-   --
-   --  THERE IS NO WRITING HERE, and the question "where would a write go?"
-   --  is not this package's to answer (Shmuel, 28 December 2026: "Should
-   --  there be write in concatenation? Why?"). Three reasons, and the first
-   --  is the one that settles it:
-   --
-   --    * a concatenation's work is to say WHICH PART ANSWERS to a name. It
-   --      holds nothing and allocates nothing. Writing is a library's
-   --      operation, on the library's own terms;
-   --    * libraries.ads has no write operation at all -- it is a read
-   --      interface, and only the simulated PDS writes -- so a chain could
-   --      not write generically even if it wanted to. Anything it offered
-   --      would be the naming of a part, with "write" misleadingly in its
-   --      name;
-   --    * where output goes is the CALLER'S rule, and callers differ. A DD
-   --      opened for output writes to the first data set; an ISPF edit of a
-   --      member found further down saves to the first library and says so;
-   --      a compiler reading the same list writes nowhere. A chain that
-   --      answered "part 1" would be pressing one caller's policy on all of
-   --      them, in a package whose whole point is that it does not hold
-   --      things.
-   --
-   --  So a caller that means to write asks for the part it has decided on
-   --  and writes to that library. What the chain adds is only what a caller
-   --  cannot see for itself: the descent through a nested part.
    function Library_Of_Part (C : Chain; Index : Positive)
       return Libraries.Library_Access;
+
+   ------------------------------------------------------------------
+   --  Writing: the first part takes it
+   ------------------------------------------------------------------
+   --
+   --  WHY WRITING IS HERE (Shmuel, 28 December 2026: "The abstract container
+   --  class supports write", correcting an argument of mine that rested on
+   --  its not doing so). A library is written through libraries.ads, so a
+   --  chain can direct a write at a part without knowing the part's format,
+   --  exactly as it directs a read at the part that answers. Writing through
+   --  a concatenation is not a caller's invention either: it is what the
+   --  original does. A DD whose concatenated data sets are opened for output
+   --  writes to the FIRST of them, and an ISPF edit of a member found
+   --  further down the list saves to the first library. So:
+   --
+   --    * a write goes to the first part, whatever part a read of that name
+   --      would find;
+   --    * it is refused, naming the format, where that part cannot take a
+   --      write -- which is a property of the format, not of the chain;
+   --    * a member written into the first part HIDES any of that name
+   --      further down, and Shadows_On_Write says so before the write, so a
+   --      caller can tell the user what it is about to make unreachable.
+   --
+   --  A caller that means some other part writes to that part itself, by
+   --  Library_Of_Part: the chain presses nothing on it.
+   function Writable (C : Chain) return Boolean;
+
+   procedure Add_Member
+     (C       : in out Chain;
+      Name    : String;
+      Content : String;
+      A       : Members.Member_Attributes);
+
+   procedure Replace_Member
+     (C       : in out Chain;
+      Name    : String;
+      Content : String;
+      A       : Members.Member_Attributes);
+
+   --  Deleting takes the name out of the FIRST part, as a write does, and is
+   --  refused where the first part does not hold it: the copy a read would
+   --  find may be further down, and deleting a name one has not got is a
+   --  mistake worth hearing about rather than a silent reach into part 3.
+   procedure Delete_Member (C : in out Chain; Name : String);
+
+   --  Make the writes permanent in the part they went to.
+   procedure Save (C : in out Chain);
+
+   --  Which part a write would go to (1, or 0 for a chain with no parts),
+   --  and what writing a name there would hide: the first part after it that
+   --  holds the name, 0 when none does.
+   function Part_Written_To (C : Chain) return Natural;
+   function Shadows_On_Write (C : Chain; Name : String) return Natural;
 
    --  What the library holding a member keeps of its statistics, and how it
    --  says so. By NAME, not by chain: a member's statistics come from the

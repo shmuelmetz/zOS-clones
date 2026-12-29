@@ -266,6 +266,36 @@ compressed stream: it is decompressed from its start, so listing a compressed
 archive costs the whole file. The class says so rather than letting a caller
 find out by waiting.
 
+## 5.3 Writing an archive, and what it costs
+
+Reading is not the whole of a format's contract: whether a member can be put
+in, changed or taken out belongs to the format too, and the formats differ
+(Shmuel, 28 December 2026: "zip supports adding/replacing members, at the
+expense of space").
+
+| Format | Add a member | Replace a member | What it costs |
+|---|---|---|---|
+| this project's library | yes | yes | a cluster at a time, accounted for |
+| directory | yes | yes | the file system's own |
+| zip | append the local header and data, rewrite the central directory | the same, the directory pointing at the new copy | the old copy's octets stay in the file as dead space |
+| tar | append a header and the data at the end | append, the later copy winning in most readers | the old copy's octets stay in the file |
+| 7z, bz2, xz, Z | no (the archive is one compressed stream) | no | -- |
+| gz (one member) | rewrite the stream | rewrite the stream | the whole file is written again |
+| IEBCOPY unload, XMIT, AWS | yes in principle, by appending | the same | dead space, as on the original |
+| TERSE | no (the packed data set is one object) | no | -- |
+
+The dead space a zip or a tar accumulates **is the waste a PDS accounts for**,
+under another name, and the remedy is the same one: rewrite the archive
+without the dead entries, which is what a compress is. A format that comes to
+be written here therefore gains two things at once -- the write operations and
+a waste figure in the space it reports -- and `--compress` means for it what it
+means for a library.
+
+None of these is implemented yet: every archive this project has met so far
+arrived as somebody else's file. `Libraries.Filed` answers `Writable` False as
+a **default** for a format whose writing is not written, and its refusal says
+that it is this program that cannot yet, not that the format forbids it.
+
 ## 6. What a program does with the answer
 
 - **Reading**: nothing changes. A member from a format with no statistics has

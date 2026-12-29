@@ -147,4 +147,43 @@ package body Libraries.Filed is
       return Raw_Content (Base'Class (A), I);
    end Content;
 
+   --  One refusal, for all three operations and every format that shares
+   --  this body: what was asked, and the format that cannot do it.
+   procedure Refuse (A : Base'Class; Asked : String; Name : String) is
+   begin
+      Diagnostics.Fail
+        (Not_Writable'Identity,
+         Asked & " " & Name & " in " & Path (A) & ": writing a " & A.Kind &
+         " is not implemented here yet -- the format may well allow it, as" &
+         " a zip allows adding and replacing members at the expense of" &
+         " space. Copy the library into one that can be written, change it" &
+         " there, and write the archive out with the program that makes" &
+         " that format");
+   end Refuse;
+
+   overriding procedure Add_Member
+     (A       : in out Base;
+      Name    : String;
+      Content : String;
+      Attr    : Members.Member_Attributes) is
+      pragma Unreferenced (Content, Attr);
+   begin
+      Refuse (Base'Class (A), "adding", Name);
+   end Add_Member;
+
+   overriding procedure Replace_Member
+     (A       : in out Base;
+      Name    : String;
+      Content : String;
+      Attr    : Members.Member_Attributes) is
+      pragma Unreferenced (Content, Attr);
+   begin
+      Refuse (Base'Class (A), "replacing", Name);
+   end Replace_Member;
+
+   overriding procedure Delete_Member (A : in out Base; Name : String) is
+   begin
+      Refuse (Base'Class (A), "deleting", Name);
+   end Delete_Member;
+
 end Libraries.Filed;

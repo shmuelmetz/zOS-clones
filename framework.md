@@ -246,20 +246,35 @@ day):
   concatenation of one part, which is what a DD naming one data set is
   -- distinct types, so nothing is conflated.
 
-**There is no writing in a concatenation, and where output goes is not its
-question** (Shmuel, 28 December 2026: "Should there be write in
-concatenation? Why?"). A concatenation's work is to say which part answers to
-a name; it holds nothing and allocates nothing. Writing belongs to a library,
-on the library's own terms -- and `libraries.ads` has no write operation at
-all, since it is a read interface and only the simulated PDS writes, so a
-chain could not write generically if it tried. Nor does it answer "where would
-a write go?": a DD opened for output writes to the first data set, an ISPF
-edit of a member found further down saves to the first library and says so,
-and a compiler reading the same list writes nowhere. That is the caller's
-rule, and a chain that answered "part 1" would press one caller's policy on
-all of them. What the chain gives a caller that means to write is only what
-the caller cannot see for itself: `Library_Of_Part`, the library a part
-denotes, descending through a part that is itself a chain.
+**Writing through a concatenation goes to the first part.** That is what the
+original does: a DD whose concatenated data sets are opened for output writes
+to the first of them, and an ISPF edit of a member found further down the list
+saves to the first library. It is not a caller's invention, so it belongs
+here. A library is written through the library class (`libraries.ads`,
+"Writing"), so a chain directs a write at a part without knowing the part's
+format, exactly as it directs a read at the part that answers.
+
+Three things follow, and the chain says all three:
+
+  * a write goes to the first part, whatever part a READ of that name would
+    find -- which is the surprise the `write-to` line exists to prevent;
+  * it is refused, with the format named, where the first part cannot take a
+    write. That is a property of the format and differs between formats: a
+    zip can add and replace members at the expense of space (Shmuel, 28
+    December 2026), and `Libraries.Filed` answers False only as the default
+    for a format whose writing is not written yet;
+  * a member written into the first part HIDES any of that name further down,
+    and `Shadows_On_Write` says so before the write, so a caller can tell the
+    user what it is about to make unreachable. A delete, likewise, takes the
+    name out of the first part only, and is refused -- naming the part that
+    does hold one -- rather than reaching into part 3.
+
+A caller that means some other part writes to that part itself, through
+`Library_Of_Part`, the library a part denotes, descending through a part that
+is itself a chain. (I first argued that writing did not belong here at all,
+reasoning from the fact that the library class had no write operation. That
+is the inversion section 8, rule 0f now forbids: the class was unfinished, not
+closed.)
 
 **A name in more than one part is shadowed, and a caller can see it.** The
 first part holding a name wins, so the copies behind it are not reachable
@@ -1203,6 +1218,27 @@ platform are separate, in section 5.1.
    out of space in the middle, into a new library and into one that already
    holds a member, and checks that nothing is left of the first and nothing
    is changed in the second.
+
+0f. **Design drives implementation; implementation does not drive design**
+   (Shmuel, 28 December 2026, in those words). What the code happens to have
+   today is never a reason for what the design should be. Where an argument
+   about design rests on a fact about the state of the code -- "this
+   interface has no such operation", "nothing calls it yet", "no format does
+   that" -- the argument is backwards, and it bakes whatever is unfinished
+   into the design as though it were a decision.
+
+   The failure it was written for: asked whether a concatenation should
+   support writing, I said no, and gave as a reason that `libraries.ads` has
+   no write operation. It had none because writing had not been written yet.
+   His answer was "The abstract container class supports write" -- a
+   statement about the design, which the code had yet to meet. The right
+   reading was the opposite of mine: the gap was work to do, not a boundary.
+
+   So, when a design question is asked: answer it from what the thing IS and
+   what the model it simulates does, and then say separately what the code
+   would have to gain. A sentence of the form "it cannot, because the code
+   does not" is to be struck out and replaced by "it does not yet, and here
+   is what that costs".
 
 1. **The specification comes first, and stays true.** Code is written from a
    written specification, never from a memory of how the original behaved.

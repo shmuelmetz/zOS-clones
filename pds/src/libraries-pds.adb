@@ -1456,7 +1456,7 @@ package body Libraries.PDS is
       end;
    end Recover_Generation;
 
-   procedure Add_Member
+   overriding procedure Add_Member
      (L       : in out Handle;
       Name    : String;
       Content : String;
@@ -1483,7 +1483,7 @@ package body Libraries.PDS is
       L.Dirty := True;
    end Add_Member;
 
-   procedure Replace_Member
+   overriding procedure Replace_Member
      (L       : in out Handle;
       Name    : String;
       Content : String;
@@ -1531,7 +1531,7 @@ package body Libraries.PDS is
       L.Dirty := True;
    end Replace_Member;
 
-   procedure Delete_Member (L : in out Handle; Name : String) is
+   overriding procedure Delete_Member (L : in out Handle; Name : String) is
       At_Index : constant Natural := Find (L, Name);
    begin
       if At_Index = 0 then
@@ -1570,7 +1570,7 @@ package body Libraries.PDS is
       return Reclaimed;
    end Compress;
 
-   procedure Save (L : in out Handle) is
+   overriding procedure Save (L : in out Handle) is
       use Ada.Text_IO;
       Final : constant String :=
         Ada.Directories.Compose (L.Path, Directory_Entry_Name);
