@@ -60,10 +60,11 @@ default (section 2, "The base is DCF").
 **The tag set is chosen by the libraries the invocation names** (Shmuel, 29
 December 2026: "the choice of gml ss, bm, bm build is not via what the
 document explicitly reads in but by what libraries are specified by the
-invocation"). The GML Starter Set, BookMaster and BookManager BUILD are not
-dialects and are not things a document selects: each is a library of
-definitions in native control words, and which of them a run has is which
-library is in the macro chain that the invocation gave
+invocation"). The GML Starter Set, BookMaster and BookManager BUILD are
+languages, but they are **tag** languages and not dialects of the control-word
+language: each is a library of definitions in native control words, so
+supporting one consists of building its library (section 7), and which of them
+a run has is which library is in the macro chain that the invocation gave
 ([script-command.md](script-command.md) section 2).
 
 The two halves fit together without overlapping: the **invocation** says which
@@ -274,15 +275,61 @@ and SGML considered separately. It must not shape the design.
 
 ## 7. Phases
 
-1. DCF control words, symbols and macros; text output
-2. Tags: the tag mechanism and user-defined tags, then the shipped tag
-   libraries -- GML Starter Set, then BookMaster. Each library is definitions
-   in native control words (section 2), so the work in each is the definitions
-   themselves and whatever control words they need that the base lacks
-3. PDF
-4. DocBook and Markdown
-5. BookManager BUILD's library, formulas, double-octet, and perhaps Waterloo
-   SCRIPT
+GML Starter Set, BookMaster and BookManager BUILD **are** languages, and
+supporting them consists of building their libraries (Shmuel, 29 December
+2026). That is what reorders this list, because a library is not program work:
+it is definitions in native control words, written by anyone with the manual,
+and the only program work it can call for is a control word the base lacks.
+
+So the work is two tracks, not one sequence.
+
+**The program**, in order, each step needing the one before it:
+
+1. DCF control words, symbols and macros, **and the tag mechanism**; text
+   output. The mechanism is not a later phase: a tag runs a macro made of
+   control words and the two call each other (section 4), so there is no layer
+   between them to defer across, and nothing downstream can be written or
+   tested without it.
+2. Whatever control words the libraries of the other track turn out to need.
+   This is not speculative work and cannot be planned in advance: writing a
+   library is how the gap is found.
+3. PDF.
+4. DocBook and Markdown.
+5. Formulas, double-octet, and Waterloo SCRIPT as an alternate base
+   (section 2).
+
+**The libraries**, in parallel from the moment step 1 runs:
+
+| Library | What it waits on |
+|---|---|
+| GML Starter Set | nothing: SH20-9187-06 is on hand (section 8) |
+| BookMaster | its manual, which the project does not have |
+| BookManager BUILD | its manual, which the project does not have |
+
+Three things follow, and they change the order this section used to give.
+
+**A library is the first real test of the thrust.** Mapping existing documents
+is what the program is for (section 1), and the documents that exist are
+mostly written in these tag languages rather than in bare control words. Until
+one library exists, nothing the program does can be shown on a real document.
+So one real document formatted as text comes **before** PDF, not after it:
+a GML Starter Set document in text is evidence, and a control-word document in
+PDF is a demonstration.
+
+**The libraries are the best source of requirements on step 1.** Writing the
+GML Starter Set library against SH20-9187-06 says exactly which control words
+the base must have and which of them behave as the manual needs. That is worth
+more than reading the control-word reference straight through, and it is the
+reason step 2 exists as a step rather than as a surprise.
+
+**Two of the three cannot be scheduled at all.** BookMaster and BookManager
+BUILD need manuals the project does not have (section 9, "Not a question but a
+need"), so they are not behind anything -- they are waiting on a document, and
+nothing else waits on them. If a manual turns up, that library starts then,
+whatever else is in progress.
+
+Priorities are Shmuel's (framework.md section 8.1); this is the re-evaluation
+he asked for, with the reasons, not a decision taken.
 
 ## 8. Sources
 
