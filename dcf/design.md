@@ -545,7 +545,7 @@ passes, and returns the `Outcome`. An editor or the test suite calls
 | `Renderer` | `Text`, `PDF`, `DocBook`, `Markdown` | one output format each |
 | `Device` | `Line_Printer`, `Terminal`, `Page`, `None` | the specification's three classes of logical device, and none |
 | `Message_Sink` | `Console`, `File`, `Both`, `Collecting` | the test suite needs the last |
-| `Base` | `DCF`, `Waterloo_SCRIPT` | the base is the control-word language: which names are recognized and what each means. DCF is the default and a conflict resolves in its favour, so `.DR` defines a rule; an option selects the other base, where it sets output direction (document-processor.md section 2) |
+| `Dialect` | `DCF`, `Waterloo_SCRIPT` | a dialect is the control-word language: which names are recognized and what each means. Each has a base and takes in whatever of the other does not conflict, so `.DR` defines a rule in the `dcf` dialect and sets output direction in the other (document-processor.md section 2) |
 | `Source`, `Library` | `Sources`, `Libraries` | the shared packages (framework.md section 4.1) |
 
 `Binding` -- what a file-id points at (script-command.md section 2.2) -- is a

@@ -54,11 +54,24 @@ approximate, and existing documents are a design constraint.
 second tag-definition language. Each standard tag set ships as a library of
 such definitions.
 
-**Added:** the base is an explicit option, never guessed, and DCF by default
-(section 2, "The base is DCF"). The standard tag sets are not bases: each is a
-library of definitions written in the base's own control words, as the
-paragraph above says, so GML and BookMaster are things a document asks for and
-not languages it is read in.
+**Added:** the dialect is an explicit option, never guessed, and `dcf` by
+default (section 2, "The base is DCF").
+
+**The tag set is chosen by the libraries the invocation names** (Shmuel, 29
+December 2026: "the choice of gml ss, bm, bm build is not via what the
+document explicitly reads in but by what libraries are specified by the
+invocation"). The GML Starter Set, BookMaster and BookManager BUILD are not
+dialects and are not things a document selects: each is a library of
+definitions in native control words, and which of them a run has is which
+library is in the macro chain that the invocation gave
+([script-command.md](script-command.md) section 2).
+
+The two halves fit together without overlapping: the **invocation** says which
+libraries exist and in what order, and the **document** says when a library is
+to be searched, which is the original's own rule for `LIB` -- a search happens
+because the document asked for one, and what it finds is whatever the
+invocation put there. So one document formats against BookMaster or against a
+site's own tag set without being edited, which is the point.
 
 **Added:** facilities the original didn't list, from the control-word reference:
 
@@ -89,19 +102,20 @@ documents need fewer of them:
 
 **The base is DCF, with whatever Waterloo syntax does not conflict** (Shmuel,
 29 December 2026). So the language the processor accepts is not a choice made
-control word by control word: it is one base, and the base is DCF's, to which
-every Waterloo control word that DCF does not already use is added. `.TD`,
-`.JD` and `.ID` are added, because DCF has none of them. `.DR` is **not**: DCF
-has `.DR [Define Rule]` (SH35-0070-07), and a conflict is resolved in favour
-of the base, so in the base `.DR` defines a rule and Waterloo's output
-direction has no spelling. A document that uses it is told that the control
-word belongs to the other base and which option selects it.
+control word by control word: one **dialect** is in force for a whole run, and
+the `dcf` dialect has DCF as its base, taking in every Waterloo control word
+that DCF does not already use. `.TD`, `.JD` and `.ID` are taken in, because
+DCF has none of them. `.DR` is **not**: DCF has `.DR [Define Rule]`
+(SH35-0070-07), and a conflict is resolved in favour of the base, so in the
+`dcf` dialect `.DR` defines a rule and Waterloo's output direction has no
+spelling. A document that uses it is told that the control word belongs to the
+other dialect and which option selects it.
 
 **A run-time option could select an alternate base**, and the design allows for
-it: with Waterloo SCRIPT as the base, `.DR` is output direction and whatever
-DCF syntax does not conflict is added instead. One base is in force for a
-whole run. What is never done is resolving a name by guessing which language
-the document is in.
+it: the `waterloo` dialect has Waterloo SCRIPT as its base, so `.DR` is output
+direction there and whatever DCF syntax does not conflict is taken in instead.
+What is never done is resolving a name by guessing which language the document
+is in; `dialect=` says so, and it defaults to `dcf`.
 
 Conflicts are therefore a list to be found and recorded rather than a
 mechanism: each one is written down here as it is met, with the control word,

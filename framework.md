@@ -1269,6 +1269,19 @@ platform are separate, in section 5.1.
 
    What makes it safe is order and form, not intention:
 
+   - **The retained artifact is an abstract design** (Shmuel, 29 December
+     2026: "when ingesting an existing code base for design ideas, the
+     retained artifact should be an abstract design, not, e.g., field widths,
+     encoding"). What is written down is the division of the problem: what the
+     parts are, what each is responsible for, what passes between them, and
+     which decision each part makes. What is **not** written down, at all, is
+     anything a machine or an era settled -- field and record widths, encodings
+     and code pages, address width, buffer and table sizes, limits on nesting
+     or on a count, the layout of a control block, the order of fields. Those
+     examples are examples: the test is whether the fact would be the same on
+     any machine, and if it would not, it is not retained. An abstract design
+     can be read against this project's own constraints; a field width can
+     only be copied or ignored.
    - A candidate is written down as **what problem it solved and under what
      constraints**, not as a module list or a diagram. A structure that has
      been drawn has already won.
