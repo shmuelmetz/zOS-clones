@@ -1,0 +1,8 @@
+# letter-landscape -- the same sheet, text placed across it.
+# The sheet is not turned: a landscape page is rotation, which is what
+# device-description.md section 2.1 says rotation is for. The text area
+# follows from the rotation, not from swapping the sheet's measurements.
+class       = page
+like        = letter
+rotation    = 90
+intended    = US letter paper, 8.5 by 11 inches, printed landscape

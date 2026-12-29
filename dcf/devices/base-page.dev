@@ -1,0 +1,19 @@
+# base-page -- the base every page description starts from.
+# It is not meant to be used directly: it states the fields a page device
+# must have, with the plainest values, so that a description need only say
+# what differs. device-description.md section 2.2 (like).
+class       = page
+lines-inch  = 6
+page-width  = 8.5i
+page-length = 11i
+columns     = 1
+rotation    = 0
+bind        = 0i
+top         = 1i
+bottom      = 1i
+left        = 1i
+right       = 1i
+direction   = ltr
+fonts       = Times-Roman, Helvetica, Courier
+reorder     = yes
+intended    = the base for page devices: US letter, portrait, one column

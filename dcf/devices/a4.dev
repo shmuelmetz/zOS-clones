@@ -1,0 +1,8 @@
+# a4 -- ISO A4, portrait. The plain page device for the PDF renderer
+# outside the United States.
+class       = page
+like        = base-page
+page-width  = 210mm
+page-length = 297mm
+rotation    = 0
+intended    = ISO A4 paper, 210 by 297 mm, printed portrait

@@ -192,8 +192,15 @@ Enough to be honest, not a catalogue of 1980s printers:
 | `text` | line | the default: the output format section 5 of document-processor.md says to write first |
 | `terminal` | line | a terminal of the width the environment reports, and 66 lines |
 | `1403` | line | the original's line printer, by its table's measurements |
-| `a4`, `letter` | page | plain page devices for the PDF renderer |
+| `a4`, `letter` | page | plain page devices for the PDF renderer, portrait |
+| `a4-landscape`, `letter-landscape` | page | the same sheets, printed landscape: `rotation = 90` |
 | `none` | none | for renderers that paginate for themselves |
+
+The page descriptions above exist as files, in
+[devices/](devices/README.md), with the base they share. A landscape
+description is a `rotation`, not a sheet with its measurements swapped: the
+sheet is the sheet, and section 2.1 says rotation is how the text is placed
+on it.
 
 The original's **line** devices are added as the tables are transcribed, each
 with its `intended` line saying what it stands for. A device nobody can test

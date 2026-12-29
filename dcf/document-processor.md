@@ -455,7 +455,7 @@ made of -- is [script-command.md](script-command.md).
 
 | Format | Notes |
 |---|---|
-| Text | Do this first: it is the easiest to compare with real output |
+| Text | Do this first: it is the easiest to compare with real output. Specified in [renderer-text.md](renderer-text.md) |
 | PDF | Use an existing library |
 | DocBook XML | Target 5.2, the current standard; validate against its schema |
 | Markdown | Loses the most. **Added:** say which Markdown |

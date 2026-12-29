@@ -1,0 +1,7 @@
+# letter -- US letter, portrait. The plain page device for the PDF renderer.
+class       = page
+like        = base-page
+page-width  = 8.5i
+page-length = 11i
+rotation    = 0
+intended    = US letter paper, 8.5 by 11 inches, printed portrait

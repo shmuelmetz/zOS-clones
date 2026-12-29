@@ -1189,7 +1189,9 @@ section 4.2 (one tree of tag occurrences, an index per unit).
 1. `Composition`'s own structure -- what a keep, a footnote awaiting placement
    and a running head are as types, and how many of them may be open at once.
    It wants the first renderer, since what is composed is what a renderer must
-   be handed. The division it sits in is settled (section 1.2.3); its inside
+   be handed; [renderer-text.md](renderer-text.md) now says what that renderer
+   may observe, which is half the question, and the other half waits on it
+   being built. The division it sits in is settled (section 1.2.3); its inside
    is not.
 2. Whether `Lines` (section 1.7) is one package or two, a sequence and an
    editing history over it. The editors decide that; DCF uses the sequence

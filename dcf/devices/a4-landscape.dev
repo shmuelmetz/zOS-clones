@@ -1,0 +1,6 @@
+# a4-landscape -- the same sheet, text placed across it. See
+# letter-landscape.dev for why this is a rotation and not a swap.
+class       = page
+like        = a4
+rotation    = 90
+intended    = ISO A4 paper, 210 by 297 mm, printed landscape
