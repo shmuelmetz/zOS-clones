@@ -1279,11 +1279,19 @@ platform are separate, in section 5.1.
      the operating-system layer, reuse, the clean design of rule 12, what the
      data structures must carry -- and the comparison is recorded, not just
      its outcome. A candidate that was rejected is kept, with the reason.
-   - A constraint the other implementation worked under is recorded as a
-     **fact about that implementation** and never as a constraint here. A
-     structure built for a 24-bit address space, fixed-length records and no
-     Unicode will carry that in its bones, and the techniques it implies are
-     the ones this work has most reason to refuse.
+   - **Sort what is read into specification, design and implementation**
+     before judging it, by section 8.2's own test. Address width, code page,
+     record format and the like are **implementation** (Shmuel, 29 December
+     2026: "the address width and code page for waterloo are implementation,
+     not design"), so they are facts about a 1970s machine and say nothing
+     for or against the division of the problem that sits above them. An
+     earlier draft of this rule had it that such a structure "carries them in
+     its bones", which overstated the danger and would have thrown away the
+     part worth having: what a candidate offers is its **design**, and that is
+     exactly what survives being read on a different machine.
+     Where an implementation fact *has* shaped the design -- a division made
+     only because a table had to fit in core -- say so and name the fact, which
+     is a reason to reject that division here, not a reason not to have looked.
    - Where an AI is reading the candidate: it cannot attest to its own
      freedom from the anchor, so it does not claim to. It states what it
      read, and the rules above do the work.

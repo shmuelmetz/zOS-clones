@@ -291,7 +291,7 @@ gets an answer that cannot be mistaken for one, and a document may test for
 `0` to mean "running until it settles". On the writing pass -- which is known
 to be the last when it starts -- `&$PSNO` and `&$PASS` both carry the real
 number, so a document that prints the count in a trailer prints a true one.
-The rule is stated in the dialect's own documentation, because it is visible
+The rule is stated in the language's own documentation, because it is visible
 to documents and so it is part of the language this implementation offers,
 not an internal matter.
 
@@ -373,10 +373,10 @@ adds an option without a change to this command.
 | Ours | The original's | Default | Note |
 |---|---|---|---|
 | `libraries.text=`, `.macros=`, `.segments=`, `.fonts=`, `.dictionaries=`, `.devices=` | `SEARCH`, `LIB`, `SEGLIB`, `FONTLIB`, `TLIB`, -- | the document's own library for `text`, else none | one chain per role, section 2 |
-| `profile=`, `noprofile` | `PROFILE`, `NOPROF` | the dialect's standard profile | |
+| `profile=`, `noprofile` | `PROFILE`, `NOPROF` | the base's standard profile | |
 | `names=` | -- | `native` | which derivation rule, section 2.1 |
 | `input-is-handle` | `SORCDD`, `NOSORCDD` | off | the operand names something the environment bound, not a path |
-| `dialect=` | -- | **required** | never guessed |
+| `base=` | -- | `dcf` | the control-word language, never guessed: `dcf` is DCF plus whatever Waterloo SCRIPT syntax does not conflict, `waterloo` the other way about ([document-processor.md](document-processor.md) section 2) |
 | `passes=`, `passes-limit=` | `FPASSES`, `TWOPASS` | 1, 4 | section 3 |
 | `continue=` | `CONTINUE`, `NOCONT` | `no` | severity is the message's, section 3 |
 | `device=` | `DEVICE` | `text` | a logical device, as the original's is: [device-description.md](device-description.md) |

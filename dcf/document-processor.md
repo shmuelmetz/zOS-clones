@@ -43,7 +43,7 @@ character. What this requires of each structure is
 | BookManager BUILD | Manual needed |
 | **Added:** SCRIPT Mathematical Formula Formatter | S544-3306-00 |
 | **Added:** double-octet feature | S544-3795-01 |
-| **Added, later and optional:** Waterloo SCRIPT, a separate dialect | Manuals of 1979 and 1983 |
+| **Added, later and optional:** Waterloo SCRIPT, an alternate base | Manuals of 1979 and 1983 |
 
 **IBM DCF comes first.**
 
@@ -54,7 +54,11 @@ approximate, and existing documents are a design constraint.
 second tag-definition language. Each standard tag set ships as a library of
 such definitions.
 
-**Added:** the dialect is an explicit option, never guessed.
+**Added:** the base is an explicit option, never guessed, and DCF by default
+(section 2, "The base is DCF"). The standard tag sets are not bases: each is a
+library of definitions written in the base's own control words, as the
+paragraph above says, so GML and BookMaster are things a document asks for and
+not languages it is read in.
 
 **Added:** facilities the original didn't list, from the control-word reference:
 
@@ -81,15 +85,27 @@ documents need fewer of them:
 | `.TD` text direction | Mostly automatic; kept for old documents and exceptions |
 | `.JD` justify direction | Still needed, as the base direction |
 | `.ID` input direction | Only for old files stored in visual order |
-| `.DR`, `REVERSE` output direction | Only for devices that can't reorder text; page and column order still need a setting |
+| `.DR`, `REVERSE` output direction | Only for devices that can't reorder text; page and column order still need a setting. Not in the DCF base: it conflicts, see below |
 
-**`.DR` means two different things, and the dialect decides which.** In DCF it
-is Define Rule (SH35-0070-07, `.DR [Define Rule]`); in Waterloo SCRIPT it is
-output direction. A processor that accepts both dialects cannot resolve it by
-name alone, so it is resolved by the dialect in force, and a document that
-relies on the other dialect's meaning gets a message naming both. This is the
-clearest case of why a dialect is a matter of behaviour and not of vocabulary,
-and there are likely others: each is recorded here as it is found.
+**The base is DCF, with whatever Waterloo syntax does not conflict** (Shmuel,
+29 December 2026). So the language the processor accepts is not a choice made
+control word by control word: it is one base, and the base is DCF's, to which
+every Waterloo control word that DCF does not already use is added. `.TD`,
+`.JD` and `.ID` are added, because DCF has none of them. `.DR` is **not**: DCF
+has `.DR [Define Rule]` (SH35-0070-07), and a conflict is resolved in favour
+of the base, so in the base `.DR` defines a rule and Waterloo's output
+direction has no spelling. A document that uses it is told that the control
+word belongs to the other base and which option selects it.
+
+**A run-time option could select an alternate base**, and the design allows for
+it: with Waterloo SCRIPT as the base, `.DR` is output direction and whatever
+DCF syntax does not conflict is added instead. One base is in force for a
+whole run. What is never done is resolving a name by guessing which language
+the document is in.
+
+Conflicts are therefore a list to be found and recorded rather than a
+mechanism: each one is written down here as it is met, with the control word,
+what each base means by it, and what the base in force does with it.
 
 **Added:** a way to isolate a phrase, such as a part number inside Hebrew text.
 
@@ -233,8 +249,11 @@ and SGML considered separately. It must not shape the design.
   code. The issue is premature binding rather than IP"). What its source can
   give is a candidate structure, and a candidate is worth having on the terms
   of framework.md section 8, rule 0g: recorded as the problem it solved and
-  the constraints it solved it under, never alone, never as a diagram, and
-  never with its 1970s constraints carried over as though they were ours. The
+  the constraints it solved it under, never alone, and never as a diagram.
+  Its address width, its code page and its record formats are implementation
+  (Shmuel, 29 December 2026) and are read as facts about the machine it ran
+  on; what is worth reading is the design above them, which is not a 1970s
+  thing at all. The
   direction facility in it is Shmuel Metz's own (section 2), so for that part
   the design is available from its designer, which no reading of source
   improves on.

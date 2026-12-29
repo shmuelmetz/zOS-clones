@@ -131,8 +131,8 @@ what the design has.
 They are members of the `Devices` chain -- one of the library roles of
 [script-command.md](script-command.md) section 2 -- so:
 
-    pscript GUIDE dialect=dcf4 device=1403
-    pscript GUIDE dialect=dcf4 device=1403 libraries.devices=mysite:shipped
+    pscript GUIDE base=dcf device=1403
+    pscript GUIDE base=dcf device=1403 libraries.devices=mysite:shipped
 
 The shipped descriptions are a library like any other. A site's own
 descriptions go in front of it, which is how a shop corrects the `1403` it

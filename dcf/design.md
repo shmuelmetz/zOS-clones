@@ -485,7 +485,7 @@ combining mark takes no width and a wide character takes two, and a formatter
 that confused the two would break pointed Hebrew lines early by the number of
 points. Octets are never a unit of either.
 
-**A symbol's length is in characters**, which the dialect's own documentation
+**A symbol's length is in characters**, which the language's own documentation
 must state, since the original's is in octets and a document that computed a
 width from `&L'` got a different answer. This is a change, and it is the right
 way for it to change: the alternative is a length nobody can use for anything.
@@ -545,7 +545,7 @@ passes, and returns the `Outcome`. An editor or the test suite calls
 | `Renderer` | `Text`, `PDF`, `DocBook`, `Markdown` | one output format each |
 | `Device` | `Line_Printer`, `Terminal`, `Page`, `None` | the specification's three classes of logical device, and none |
 | `Message_Sink` | `Console`, `File`, `Both`, `Collecting` | the test suite needs the last |
-| `Dialect` | `DCF4`, `GML`, `BookMaster`, `Waterloo` | dialects differ in behaviour, not only in vocabulary: `.DR` is Define Rule in DCF and output direction in Waterloo SCRIPT, so the same name must resolve two ways (document-processor.md section 2) |
+| `Base` | `DCF`, `Waterloo_SCRIPT` | the base is the control-word language: which names are recognized and what each means. DCF is the default and a conflict resolves in its favour, so `.DR` defines a rule; an option selects the other base, where it sets output direction (document-processor.md section 2) |
 | `Source`, `Library` | `Sources`, `Libraries` | the shared packages (framework.md section 4.1) |
 
 `Binding` -- what a file-id points at (script-command.md section 2.2) -- is a
