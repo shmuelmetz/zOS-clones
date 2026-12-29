@@ -534,13 +534,18 @@ document can observe them:
     except through the workspace it was given.
   * **Not copied.** The type is limited: copying one would duplicate open
     sources and a half-laid-out page, and there is no use for the copy.
-  * **Not saved.** A run is not resumed from the middle; a pass that fails is
-    run again from the source. Saving the workspace would add a second format
-    to keep in step with the program, and what is worth keeping the run
-    already keeps: the symbol table the passes rebuild, and the working files,
-    which are files (section 1.2.2). `--show-workspace` prints the workspace
-    for diagnosis, and nothing reads that back.
   * **Not the editors' workspace** (section 1.7).
+
+An earlier draft had a third bullet here, denying that the workspace is saved.
+Nothing in DCF asks for it to be, and the bullet was answering a question an
+editor raises -- an editor's workspace *is* saved, to a member -- which had
+leaked in from the comparison in section 1.7 (Shmuel, 29 December 2026: "it
+read like a leak from an editor"). A formatting run has nothing to resume
+from and nothing to serialize: what outlives a pass is the working files, and
+those are files already (section 1.2.2). The bullet is gone rather than
+rewritten, with the invented `--show-workspace` option that had crept in with
+it: an option is observable from outside the program, so it is the
+specification's to state and not this document's to invent.
 
 ### 1.7 What DCF shares with the editors
 
@@ -945,10 +950,12 @@ workspace and nothing varies by kind; they are types with state.
     function May_Reorder (D : Device) return Boolean;
     function Source_Of (D : Device; Field : Field_Name) return Source_Name;
 
-`Source_Of` is in the interface and not only in a diagnostic, because
-`--show-device` and the refusals of device-description.md section 4 both need
-it, and a field's provenance is the one thing a user asks about a description
-they did not write.
+`Source_Of` is in the interface and not only in a diagnostic, because the
+refusals of device-description.md section 4 need it, and because a field's
+provenance is the one thing a user asks about a description they did not
+write. A draft of this paragraph also cited a `--show-device` option, which no
+specification states: it was invented here, as `--show-workspace` was, and
+naming options is not this document's business.
 
 The formatter asks a `Device` for geometry and never for its name. A
 `Renderer` takes the `Device` and may refuse it. That is the whole coupling,
