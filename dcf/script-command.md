@@ -19,26 +19,29 @@ program number **5748-XX9**, superseding SH35-0070-06, and applying "to all
 subsequent releases of this product until otherwise indicated". So it is the
 last level, not merely a late one, and "Release 4" below always means 4.0.
 
-The reference is on disk as extracted text in the manuals catalogue
-(`%LOCALAPPDATA%\manuals\z_OS_V3R2.text\`), and it was read for this draft.
-It is the authority for everything said here about the original, except where
-the 1978 *User's Guide* SH20-9161-0 is named. Nothing is cited from a manual
-that has not been read.
+The reference is on disk twice over: as the PDF itself, in the indexed z/OS
+3.2 publication package
+(`Documents\IBM\zOS\V3R2\zOS320-Indexed-PDF-package-(2026-07-31)\`, 421
+files, fifteen of them DCF), and as extracted text in the manuals catalogue
+(`%LOCALAPPDATA%\manuals\z_OS_V3R2.text\`), which is what was read for this
+draft. It is the authority for everything said here about the original, except
+where the 1978 *User's Guide* SH20-9161-0 is named. Nothing is cited from a
+manual that has not been read.
 
-**What the two sets on disk actually hold**, since this mattered twice. The
-catalogue has fifteen DCF manuals as text, but **five of them are text in name
-only** -- one line of form feeds, nothing extracted: the current *Text
-Programmer's Guide* SH35-0069-06, the *GML Starter Set Reference*
-SH20-9187-06, the *GML Application Guide* G544-3305-00, the *Diagnosis Guide*
-and *About DCF*. The catalogue keeps no PDFs, so for those five there is
-nothing on disk to read. Of the ten that do have text, SH35-0070-07 is much
-the largest.
+**What is readable, and what only exists.** Of the fifteen DCF manuals in the
+catalogue, ten have usable text and **five are text in name only** -- one line
+of form feeds: the Release 4.0 *Text Programmer's Guide* SH35-0069-06, the
+*GML Starter Set Reference* SH20-9187-06, the *GML Application Guide*
+G544-3305-00, the *Diagnosis Guide* and *About DCF*. Their PDFs are in the
+package, so the manuals are here; the text extraction of those five produced
+nothing, which is a thing to fix with OCR rather than a gap in the holdings.
+The syntax diagrams come out as box-drawing rubble even in the ten that
+extracted, so a diagram is read in the PDF, never from the text.
 
-The four PDFs in `Documents\DCF\` are therefore not simply the old copies:
-the catalogue holds no DCF *User's Guide* at any level and no SH35-0050, so
-SH20-9161-0, SH35-0050-2 and GH20-9175-1 exist only there -- and SH35-0069-3,
-Release 3, is the only *readable* Text Programmer's Guide on this machine,
-its Release 4.0 level being one of the five empty ones.
+`Documents\DCF\` holds four older PDFs besides, and two of them exist
+nowhere else on this machine: the 1978 *User's Guide* SH20-9161-0, of which
+the package has no level at all, and the *GML Implementation Guide*
+SH35-0050-2.
 
 **The name is `PSCRIPT`**, Shmuel's own suggestion, made when the question was
 how to avoid colliding with util-linux's `script` on a POSIX system. It is not
