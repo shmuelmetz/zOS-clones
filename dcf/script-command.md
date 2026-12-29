@@ -34,40 +34,64 @@ So the command's own work is exactly three things: turn words into
 `Settings`, call `Formatter.Run`, and turn an `Outcome` into messages and an
 exit status. No formatting decision is taken in it.
 
-**The name.** `script` is taken on Linux: util-linux's `script` records a
-terminal session, and a user who types `script` meaning that and gets a
-document processor has been astonished (section 8, rule 0d). The program is
-therefore built as **`dcfscript`**, with `script` offered as an alias the
-installer makes only if the user asks for it. On z/OS-like usage inside our
-own ISPF the command is `SCRIPT`, since there it is the only one. *Open
-question 1 below.*
+**The name is `script`** -- his word for it ("design the script command"), and
+the name the shops know. It is what the command is called everywhere in this
+specification and inside our own ISPF.
+
+One practical matter follows, and it is a matter of installation rather than
+of naming: util-linux's `script` records a terminal session, so on a POSIX
+system the two are different programs competing for one name. The project
+does not resolve that by renaming its own: it installs `script` where the
+user's PATH decides, as any program with a common name is installed, and
+BUILD.md will say so plainly with the one-line check (`command -v script`) a
+user can run to see which he has in front. `dcfscript` is built as a second
+name for anyone who wants both at once; nothing in the code or the
+documentation calls the command by it.
 
 ## 2. Invocation
 
-    dcfscript <document> [<option>...]
+    script <document> [<option>...]
 
 The **document operand** is a source, in the taxonomy of framework.md section
 4.1: a member of a concatenation, or a stream. Both reach the formatter
 through `Sources` as they stand, so
 
-    dcfscript MYLIB(GUIDE)        a member of a library
-    dcfscript GUIDE.SCRIPT        a file on its own
-    dcfscript MYLIB(GUIDE) libraries=MYLIB:OTHER:macros.tar
+    script MYLIB(GUIDE)        a member of a library
+    script GUIDE.SCRIPT        a file on its own
+    script MYLIB(GUIDE) libraries=MYLIB:OTHER:macros.tar
 
 are the same command with different sources. A member named with no library
-is sought in the library concatenation (section 4), so `dcfscript GUIDE` works
+is sought in the library concatenation (section 4), so `script GUIDE` works
 where `libraries=` names where GUIDE lives.
+
+**A file document has a library all the same: the directory it sits in.** A
+stream has no members and is not a library (framework.md section 4.1), so a
+file document would appear to leave `.IM` of an unqualified name nowhere to
+look. But a directory with no entry file IS one of this project's library
+formats (pds/FORMATS.md section 2) -- the files in it are its members -- so
+the answer is already in the model rather than a convenience invented here:
+the directory the document was found in is the first part of the
+concatenation, and `libraries=` or the environment puts others after it. A
+user who does not want it says so by naming the parts he does want. What this
+gives up is noted in section 5 of pds/FORMATS.md: such a library keeps no
+statistics, record format or code page, which for imbedded source matters only
+where the imbed needs a code page of its own, and then the member must come
+from a library that records one.
 
 **Option syntax** is `name=value`, as `pdsutil`'s `--create` and
 `--set-library` take `lrecl=80 maxgens=3`, and a plain `name` where the value
 is a yes. One vocabulary across the project's commands, and no second parser
 to learn.
 
-The original's syntax is `SCRIPT dsname (options`, and documents and JCL in
-the wild carry it. The `(` form is accepted as an **alternative**, not as the
-model: `dcfscript MYLIB(GUIDE) ( PROFILE(none) DEVICE(2741)`. Which option
-names that form takes is the manual's business, not ours, and it is read with
-the same table as the long form. *Open question 2.*
+The original's syntax is `SCRIPT dsname (options`, and JCL in the wild carries
+it. The `(` form is accepted as an **alternative**, not as the model:
+`script MYLIB(GUIDE) ( PROFILE(none) DEVICE(2741)`. Both forms are read with
+one table, so an option exists once and is spelled two ways, never
+implemented twice. This follows "compatibility is explicit, never
+approximate" (document-processor.md section 2): an invocation a shop has in
+its JCL is as much a thing that exists as a document is, and the cost of
+taking it is one parser branch. Which option names that form takes, and which
+abbreviations of them, is the manual's business and is section 9's item.
 
 ## 3. Where a setting comes from
 
@@ -105,7 +129,7 @@ site-specific defaults").
 
 | Variable | Sets | Default when unset |
 |---|---|---|
-| `ZOSCLONES_SCRIPT_LIBRARIES` | the library concatenation searched for the document, its imbeds and its macros | the document's own library, then nothing |
+| `ZOSCLONES_SCRIPT_LIBRARIES` | the library concatenation searched for the document, its imbeds and its macros | the document's own library; for a file document, the directory it sits in (section 2) |
 | `ZOSCLONES_SCRIPT_PROFILE` | the profile to read before the document | the dialect's standard profile |
 | `ZOSCLONES_SCRIPT_DIALECT` | which dialect to process | none: the dialect is explicit, never guessed (document-processor.md section 2) |
 | `ZOSCLONES_SCRIPT_DEVICE` | the device description to format for | `text`, the format section 5 says to write first |
@@ -134,13 +158,13 @@ section 5, which gives it and says why it is not like the others.
 | Option | Value | Default | What it does |
 |---|---|---|---|
 | `profile=` | a source, or `none` | the dialect's standard profile | control words read before the document |
-| `libraries=` | a list | the document's own library | the concatenation searched for imbeds, macros and unqualified names |
+| `libraries=` | a list | the document's own library, and for a file document the directory it sits in | the concatenation searched for imbeds, macros and unqualified names |
 | `dialect=` | `dcf4`, `gml`, `bookmaster`, `waterloo` | **none; required** | which language is being processed. Never guessed |
 | `device=` | a device description's name | `text` | what the output is formatted for: line length, page depth, fonts, whether it can reorder text |
 | `format=` | `text`, `pdf`, `docbook`, `markdown` | `text` | which renderer runs |
 | `out=` | a path, a member, or `-` | standard output | where the formatted document goes |
 | `messages=` | a path, or `-` | standard error | where messages go. Separate from `out=`, so that output may be a file and messages a terminal |
-| `passes=` | 1..N, or `auto` | `auto` | formatting passes. `auto` runs until the references settle or the limit is reached, and says which |
+| `passes=` | 1..N, or `auto` | `auto` | formatting passes. `auto` runs until the references settle or the limit is reached; either way the messages say how many ran, so a count is never a silent guess. A document or shop that needs a fixed number says it, as the original's `FPASSES` does |
 | `sysvar.<name>=` | text | unset | one system variable, readable by the document |
 | `syscmd` | yes/no | **no** | whether `.SY` may run system commands. Off unless the user turns it on (document-processor.md section 2), and never settable by a document |
 | `normalize=` | `none`, `nfc`, `nfd`, `nfkc`, `nfkd` | `none` | normalization of the text, which can change pointed Hebrew and so is never silent |
@@ -153,7 +177,7 @@ section 5, which gives it and says why it is not like the others.
 **Why `syscmd` is a flag and not a value.** A value invites `syscmd=maybe`.
 There are two states, the document may not change either, and the refusal when
 it is off names the control word and where it was (`.SY at GUIDE line 41:
-system commands are off; dcfscript was run without syscmd`).
+system commands are off; script was run without syscmd`).
 
 ## 6. Data structures
 
@@ -217,28 +241,20 @@ report: the messages say what happened, and `--trace` says what the run did.
 
 ## 9. Open questions
 
-**For Shmuel:**
+None of these is a question for Shmuel: each is answered by a manual that is
+not yet ingested, or by the writing itself.
 
-1. **The command's name.** `dcfscript`, with `script` as an alias only if
-   asked for, because util-linux's `script` is a terminal recorder. Is that
-   right, or is there a name the shops would know it by?
-2. **How much of the original's syntax to accept.** This design takes
-   `name=value` as the project's form and the original's `(` form as an
-   alternative. Should a document's own JCL-era invocation work unchanged, or
-   is a conversion the user's business?
-3. **Where a document's library comes from when the document is a file.** A
-   file on its own has no library, so `.IM` of an unqualified name has nowhere
-   to look unless `libraries=` says. Should the file's own directory be a
-   library by default, which is convenient and a little magical, or should a
-   file document require `libraries=` for imbeds?
-4. **Whether `passes=auto` is right.** The original says how many passes to
-   run; this design runs until the references settle. Is a fixed count what a
-   user expects?
-
-**Ours, to be settled in the writing:**
-
-5. Which option names the `(` form takes, once SH35-0070-07 is in hand.
-6. Whether a device description is a file the user may write, or a built-in
-   table with the few devices that matter. The first is more useful and is a
-   format to specify.
-7. Whether `trace=` output is a message sink or a stream of its own.
+1. Which option names the `(` form takes, and which abbreviations of them,
+   once SH35-0070-07 is in hand. Section 2 accepts the form; the table of
+   names is the manual's.
+2. What the original's own default is for `FPASSES`, which decides whether
+   `auto` or a fixed count should be the default this command ships with.
+   Section 5 takes `auto` and reports the number run, which is right either
+   way; only the default changes.
+3. Whether a device description is a file the user may write or a built-in
+   table of the few devices that matter. The first is more useful and is a
+   format to specify, so it needs its own section before it is written.
+4. Whether `trace=` output is a message sink or a stream of its own.
+5. How the tag record of document-processor.md section 4 is carried, which
+   that specification already lists as ours to settle; the command's side of
+   it is only that `trace=macros` has to be able to print it.
