@@ -181,6 +181,34 @@ the model must record the tag before expanding it, and user-defined tags need a
 way to say what they mean. Text and PDF can work from layout alone; DocBook and
 Markdown can't.
 
+### Where a block tag ends
+
+His question, 29 December 2026: handling both the `:foo.` / `:efoo.` and the
+`:foo.` / `::foo.` forms for block tags.
+
+**Both forms are accepted, and the form in force is declared, never guessed.**
+A tag library states which end-tag form its tags use, as part of defining
+them; a document does not switch form mid-way, and a processor that meets the
+other form where one was declared reports it, naming the tag, the form found
+and the form expected.
+
+The two are not equally safe, which is why declaring is required rather than
+convenient. In `:efoo.` the end tag is **itself a tag name**: the original
+builds end tags out of ordinary names, which is how `.AA [Associate APF]` can
+give one tag an APF for its start and another for its end, with separate
+attribute-scanning rules for each (SH35-0070-07). So `:eq.` is the end of `q`
+or the tag `eq`, and nothing in the spelling says which: it can be resolved
+only against the tags the library defines and the elements open at that point.
+`::foo.` carries the distinction in the delimiter, cannot collide with a tag
+name, and needs neither table nor stack to be recognized.
+
+A processor must therefore be able to say, for every tag it meets, whether it
+opens an element, closes one, or stands alone, and must report an end tag that
+matches no open element, naming the tag and the element open instead. The
+element's extent is observable in the output -- a tagged PDF and a DocBook
+element have a start and an end -- so a processor that guessed wrong would
+produce a different document, not merely a different diagnostic.
+
 ### Retaining tags, so that rendering can consider semantics
 
 His requirement, 27 December 2026. The mechanism that answers the problem

@@ -986,7 +986,37 @@ passes, and returns the `Outcome`. An editor or the test suite calls
 say; from then on they are inside, frozen, and the workspace is the only thing
 any part of the formatter is given.
 
-### 3.1 A proposal: `.DD` and `.IM` for libraries
+### 3.1 Ending a block tag: both forms
+
+document-processor.md ("Where a block tag ends") requires both the `:efoo.`
+and the `::foo.` forms, with the form declared by the library rather than
+guessed. The design that meets it is one step, and it is the step the engine
+would need anyway for the element extents of section 1.2.3.
+
+The parser does not try to recognize an end tag from its spelling. It asks the
+**tag table** of the library in force, which knows, for each name it defines,
+whether the name opens an element, closes one, or stands alone, and under
+which end-tag form. So:
+
+  * under the `::foo.` form, the delimiter settles it before any table is
+    consulted, and the name is matched to the innermost open element;
+  * under the `:efoo.` form, the name is looked up as it stands. A name the
+    library defines is that tag, whatever letter it begins with, so a library
+    with a tag `eq` keeps it; only a name the library does not define is tried
+    as an end, by removing the leading `e` and matching what is left against
+    the open elements. A document that uses a tag the library does not define
+    at all is unchanged in its treatment: the tag is kept verbatim
+    (document-processor.md, "Nothing is normalized away");
+  * either way the parser closes the **innermost** open element of that name
+    and reports an end that matches none, naming the tag and what is open.
+
+Only the parser knows about the two forms. By the time anything downstream
+sees it, there is an external marker with its extent (section 1.2.3), which is
+what a tagged PDF and a DocBook element need, and nothing below the parser can
+tell which form the source used. That is the test of whether this belongs in
+the parser: a renderer that could tell would be a renderer that had to care.
+
+### 3.2 A proposal: `.DD` and `.IM` for libraries
 
 Raised by Shmuel, 29 December 2026 ("enhance .DD and .IM for libraries?"), and
 recorded here with what the original does, because the answer is a departure
@@ -1116,4 +1146,4 @@ takes the silence for a ruling.
    does not settle it; a document that writes and imbeds within one pass is
    the case that tests it.
 9. Whether `.DD` and `.IM` are extended to name a library member
-   (section 3.1).
+   (section 3.2).
