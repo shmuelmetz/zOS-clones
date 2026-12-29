@@ -301,24 +301,32 @@ belonged outside the workspace.
 
 Taken one at a time rather than as a class (Shmuel, 29 December 2026: "look at
 system symbols case by case"), because they do not all belong to the same
-component. **Each belongs to exactly one** -- the component that owns the state
-it reports -- and what differs from symbol to symbol is which component that is
-and whether the value is stored there or computed from it. There is no system
-symbol that belongs to none: a view is a view *of* something, and the thing it
-is a view of is in a component. The original groups them in seven tables of
-its own (SH35-0070-07, Tables 17 to 23), and the grouping is nearly the
-answer.
+component.
 
-**Most of them are views, not stored values.** A system symbol usually reports
-the state of something the workspace already holds, so it is computed when it
-is referenced and nothing is kept for it -- which says where it is stored, not
-where it belongs. That is the single most useful
-conclusion here, and it has a consequence worth having: a document that reads
-`&$IN` inside a keep gets the keep's indentation, with no code written for the
-case, because saving the formatting environment saves everything the views
-report.
+**A system symbol is a document's name for part of a component's state.** It
+is not a thing beside the state, reporting on it: "a computed value is
+computed from something and is part of the state of that something" (Shmuel,
+29 December 2026). `&$IN` is not a view of the page environment; it **is** the
+page environment's indentation, under the name a document uses for it. Whether
+a component materializes such a value as a field or derives it when asked is
+that component's own business, invisible from outside and no part of this
+division. An earlier draft of this section called most of them "views, not
+stored values", which put them outside the thing they are part of and made a
+representation choice look like a classification.
 
-| These report | Which component | Examples from the original's tables |
+So this section answers one question per symbol -- which component holds the
+state it names -- and the tables below are read that way. The original groups
+them in seven tables of its own (SH35-0070-07, Tables 17 to 23), and the
+grouping is nearly the answer.
+
+Two things follow at once. A document that reads `&$IN` inside a keep gets the
+keep's indentation with no code written for the case, and that is now a
+tautology rather than a happy result: the keep saved the environment, the
+indentation is the environment's state, so it was saved. And the interface
+needs no accessor per symbol -- `Active` and `Page_Environment` already carry
+what the names refer to.
+
+| State named | Which component | Names the original uses |
 |---|---|---|
 | the logical and physical device, and the output destination | invocation state | `&$LDEV`, `&$PDEV`, `&$OUT` (Table 18) |
 | the options the run was given | invocation state | `&$ASCI`, `&$DCF`, `&$DDUT`, `&$EQ`, `&$INDX`, `&$LIB`, `&$PARM` (Table 19) |
@@ -327,25 +335,27 @@ report.
 | the current font | local state: the active environment | `&$TYPEFACE`, `&$TYPESIZE`, `&$TYPEITAL`, `&$TYPEWGT`, `&$CODEPAGE`, `&$MAXA`, `&$MAXD` (Table 22) |
 | the file being read | local state: `Input` | `&$FNAM`, the current input file name |
 
-Five cases are not views of a setting, and each tells the design something it
-would otherwise have had to guess.
+Five cases do not name a setting, and each tells the design something it would
+otherwise have had to guess.
 
-1. **The date and time are frozen values, and must be read once.**
-   `&SYSYEAR`, `&SYSMONTH`, `&SYSDAYOFM`, `&SYSDAYOFW`, `&SYSDAYOFY`,
-   `&SYSHOUR`, `&SYSMINUTE` and `&SYSSECOND` (Table 17) are invocation state:
-   the clock is read when the run is invoked and never again. Reading it at
-   each substitution would print two dates in a document formatted across
-   midnight and two times on the same page of a two-pass run, and would make
-   the output of a test unrepeatable. This is the one group that is stored
-   rather than computed.
+1. **The date and time are part of the invocation's state, and the clock is
+   read once.** `&SYSYEAR`, `&SYSMONTH`, `&SYSDAYOFM`, `&SYSDAYOFW`,
+   `&SYSDAYOFY`, `&SYSHOUR`, `&SYSMINUTE` and `&SYSSECOND` (Table 17) name
+   when the run was invoked, which is why they belong to invocation state and
+   why nothing may consult the clock again. Reading it at each substitution
+   would print two dates in a document formatted across midnight and two times
+   on the same page of a two-pass run, and would make the output of a test
+   unrepeatable. Here the component has no choice about materializing the
+   value: a derived one would be a different value each time.
 
-2. **`&$LC` reads what is being composed.** The original defines it as "the
-   number of lines remaining in the current column, excluding unplaced keeps,
-   floats, footnotes, tables, widow zones, and partial lines". So
-   `Composition` is not an internal buffer the formatter alone touches: it
-   must answer that question, with that exclusion list, at any point. It is
-   the only system symbol that reads composition, and it is enough to make
-   composition a queryable part.
+2. **`&$LC` is part of `Composition`'s state.** The original defines it as
+   "the number of lines remaining in the current column, excluding unplaced
+   keeps, floats, footnotes, tables, widow zones, and partial lines". Whether
+   composition keeps that number or works it out from the vertical position
+   and the unplaced material is its own affair; what the design must say is
+   that the number is composition's to answer, with that exclusion list, at
+   any point -- so composition is not a buffer the formatter alone touches. It
+   is the only system symbol naming composition state, and one is enough.
 
 3. **`&$ENV` and `&$ENVARRAY(n)` make the nesting public.** `&$ENV` reports
    which kind of formatting environment is active -- the original's values are
@@ -358,16 +368,16 @@ would otherwise have had to guess.
    to be shaped freely: its depth and contents are observable, and the
    specification says so.
 
-4. **`&$PASS` and `&$PSNO` describe the pass, not the document.** `&$PASS` is
-   set when the pass begins and is the one piece of state that is neither
-   frozen nor carried over nor about a line or a page; `Begin_Pass` sets it,
-   and nothing else writes it. `&$PSNO` is invocation state -- the number of
+4. **`&$PASS` names the pass's own state.** It is the number of the pass now
+   running: the one piece of state that is neither frozen, nor carried over,
+   nor about a line or a page. The workspace holds it because the pass is the
+   workspace's; `Begin_Pass` sets it and nothing else writes it. `&$PSNO` is invocation state -- the number of
    passes asked for -- except under `passes=settle`, where section 1.4 of
    script-command.md has already ruled what it answers.
 
 5. **A symbol for an option this implementation does not have answers
-   truthfully rather than being undefined.** `&$UNF` and `&$SEPM` report
-   `UNFORMAT` and `SEPMASTR`, which are not carried over (script-command.md
+   truthfully rather than being undefined.** `&$UNF` and `&$SEPM` name the
+   state of `UNFORMAT` and `SEPMASTR`, which are not carried over (script-command.md
    section 5). They are not left undefined, because the original leaves an
    undefined symbol in the line as text, which would put the characters
    `&$UNF` into somebody's document. They answer the state that is the case:
@@ -382,9 +392,10 @@ know -- what it is being formatted for -- and the original's model numbers are
 not reproduced.
 
 Finally, the table-of-contents and index symbols (Table 23: the heading
-strings, the page-range separator, the page-list separator) are not views at
-all. They are ordinary symbols with documented defaults that a document may
-set, so they live in `Symbols` with everything else a document sets. They
+strings, the page-range separator, the page-list separator) name no other
+component's state at all. They are ordinary symbols with documented defaults
+that a document may set, so they live in `Symbols` with everything else a
+document sets. They
 should not be mistaken for the collection itself: the headings and the page
 numbers are `Contents` (section 1.2.2), and these symbols only say how that
 collection is to be headed and punctuated when it is placed.
