@@ -641,8 +641,12 @@ None are open.
 
 ### Design decisions (ours)
 
-1. How the tag record of section 4 is carried: a stack per unit, or an index
-   into one tree.
+1. *Answered* (29 December 2026): the tag record of section 4 is carried as
+   one tree of tag occurrences with an index in each unit, not a stack per
+   unit. [design.md](design.md) section 4.2 gives the interface and the
+   reasons; what follows from it here is that a unit's context is read by
+   walking the enclosing occurrences, and that an unrecognized tag is an
+   occurrence like any other.
 2. Which Markdown (section 5 asks the question; the answer follows from what
    the renderer can hold, not from scope).
 3. *Answered* (Shmuel, 29 December 2026: "the workspace is the heart and soul

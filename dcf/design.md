@@ -223,7 +223,7 @@ of thing, and they are kept apart (Shmuel, 29 December 2026):
    revision code -- and some sit at a **point**: a **hyphenation point**,
    where a word may be divided, and a **mandatory break**, where a line or a
    page must end;
-3. **external markers**: markers whose meanings are defined outside the
+2. **external markers**: markers whose meanings are defined outside the
    engine. **Tags** above all -- the element a tag opened, a heading, a
    citation, a term. Some are **points**: an index entry, a
    table-of-contents target, a footnote reference, a cross-reference anchor.
@@ -338,7 +338,7 @@ the original's, not ours:
    "not carried back to the normal text environment". So the operation is copy,
    use, discard -- never a reference to the enclosing environment, which would
    let a running head change the text that follows it.
-4. **Some of what is saved is a count, not a setting.** The original saves
+3. **Some of what is saved is a count, not a setting.** The original saves
    "the number of lines remaining" for centering and for symbol substitution,
    and `LADDER` is a limit on consecutive hyphenated lines. Saving and
    restoring a count is a behaviour: a footnote's own lines do not count
@@ -472,7 +472,7 @@ otherwise have had to guess.
    passes asked for -- except under `passes=settle`, where section 1.4 of
    script-command.md has already ruled what it answers.
 
-5. **A symbol for an option this implementation does not have answers
+4. **A symbol for an option this implementation does not have answers
    truthfully rather than being undefined.** `&$UNF` and `&$SEPM` name the
    state of `UNFORMAT` and `SEPMASTR`, which are not carried over (script-command.md
    section 5). They are not left undefined, because the original leaves an
@@ -1113,40 +1113,102 @@ The formatter asks a `Device` for geometry and never for its name. A
 `Renderer` takes the `Device` and may refuse it. That is the whole coupling,
 and it runs one way.
 
+### 4.2 How the tag record is carried (decided 29 December 2026)
+
+One tree of tag occurrences, and each unit holds an index into it. Not a stack
+copied into every unit.
+
+    type Tag_Occurrence_Index is private;             --  Model.Tag_Records
+    No_Enclosing_Tag : constant Tag_Occurrence_Index;
+
+    function Recorded (Tag_Name             : String;
+                       Attributes           : Attribute_List;
+                       Declared_Category    : Tag_Category;
+                       Written_At           : Source_Position;
+                       Enclosed_By          : Tag_Occurrence_Index)
+                      return Tag_Occurrence_Index;
+    function Tag_Name_Of         (Occurrence : Tag_Occurrence_Index) return String;
+    function Attributes_Of       (Occurrence : Tag_Occurrence_Index) return Attribute_List;
+    function Declared_Category_Of (Occurrence : Tag_Occurrence_Index) return Tag_Category;
+    function Written_At          (Occurrence : Tag_Occurrence_Index) return Source_Position;
+    function Enclosing_Occurrence (Occurrence : Tag_Occurrence_Index) return Tag_Occurrence_Index;
+
+A unit carries one field, `Produced_Within : Tag_Occurrence_Index`, and the
+whole context document-processor.md requires -- name as written, attributes,
+declared category, nesting, source position -- is read by walking
+`Enclosing_Occurrence` from there.
+
+**Why not a stack per unit.** The context is the same for every unit a tag
+produces, and a tag produces many: each run of text, each line, each break
+opportunity. A stack copied into each one stores the nesting depth over again
+per unit and copies it again at every split, and a document model made of
+short-lived units pays that cost continuously. One occurrence is recorded once
+per tag in the source, not once per unit, so the tree is the size of the
+document's markup rather than of its text.
+
+**What the tree gets right that a stack does not.**
+
+- Splitting a unit copies one index. The bounds rule of section 2.4 says a
+  split leaves both pieces in the same spans; here both pieces are literally
+  in the same context, not in two contexts that compare equal.
+- Moving a unit into a keep or a footnote carries one index with it, so the
+  context travels with the text as section 2.4 requires, with nothing to
+  rebuild at the destination.
+- Two units are in the same context exactly when their indices are equal.
+  A renderer grouping units under one structure element asks that question
+  constantly, and on stacks it is a comparison down the whole depth.
+- A tag is recorded before its macro runs (document-processor.md), so the
+  occurrence exists before any unit the macro produces, and those units point
+  at it. The requirement that generated control words be children of the tag
+  and not orphans is then a property of the structure rather than a rule
+  somebody has to remember.
+- An unrecognized tag is an occurrence like any other. Nothing in the tree
+  interprets a name, which is what "nothing is normalized away" asks for.
+
+**What it costs.** The tree lives as long as any unit that indexes it, which
+in practice is the whole pass: a unit may outlive the close of the tag that
+produced it, so nothing may be freed when a tag closes. It grows and is never
+pruned within a pass. An occurrence is immutable once recorded, which is what
+makes sharing it safe without copying, and the index stays valid across every
+split, join and move.
+
+**What this does not decide.** Whether the index is an index into an array or
+an access type, and how attributes are stored in the node, are implementation
+questions below this interface. Nor does it decide `Composition`'s structure,
+which is the next item and wants a renderer.
+
 ## 5. What is not designed yet
 
 Each is a decision that waits on work not yet done, named here so that nobody
 takes the silence for a ruling. Settled since this list was written: which
 Unicode library implements the algorithms, decided 29 December 2026 in
 framework.md section 3.1 (ICU4C), which also fixes the Unicode version
-`version` reports.
+`version` reports; and how the tag record is carried, decided the same day in
+section 4.2 (one tree of tag occurrences, an index per unit).
 
-1. How the tag record is carried: a stack per unit, or an index into one tree
-   (document-processor.md). It is a question about `Model`, and the answer
-   wants a renderer that reads it.
-2. `Composition`'s own structure -- what a keep, a footnote awaiting placement
+1. `Composition`'s own structure -- what a keep, a footnote awaiting placement
    and a running head are as types, and how many of them may be open at once.
    It wants the first renderer, since what is composed is what a renderer must
    be handed. The division it sits in is settled (section 1.2.3); its inside
    is not.
-3. Whether `Lines` (section 1.7) is one package or two, a sequence and an
+2. Whether `Lines` (section 1.7) is one package or two, a sequence and an
    editing history over it. The editors decide that; DCF uses the sequence
    either way.
-4. Shaping -- the glyph forms a script needs, and the fonts that carry them.
+3. Shaping -- the glyph forms a script needs, and the fonts that carry them.
    It is a renderer's question, not the model's, since the model holds
    characters; it has to be answered before the PDF renderer is written, and
    it decides nothing above it.
-5. Which of Waterloo SCRIPT's four direction control words earn a place, and
+4. Which of Waterloo SCRIPT's four direction control words earn a place, and
    what each means in a program whose reordering is the Unicode algorithm
    (section 2.2). `.ID` has a job no Unicode mechanism does; the other three
    have to be shown to do something the algorithm and the isolates do not. It
    wants real documents that use them.
-6. The normalization form for dictionary lookup, and whether anything but a
+5. The normalization form for dictionary lookup, and whether anything but a
    lookup copy is normalized (section 2.3). It wants the first hyphenation
    dictionary.
-7. What `.WF IMBED` reads when the same pass has already written to the file.
+6. What `.WF IMBED` reads when the same pass has already written to the file.
    The two-sequence rule of section 1.5 is this design's answer and the manual
    does not settle it; a document that writes and imbeds within one pass is
    the case that tests it.
-8. Whether `.DD` and `.IM` are extended to name a library member
+7. Whether `.DD` and `.IM` are extended to name a library member
    (section 3.2).
