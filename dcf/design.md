@@ -115,8 +115,30 @@ files, the renderer's output. Not any state of the run.
 |---|---|
 | `Symbols` | user symbols, from `.SE` and `.DV`, **and their values from earlier passes** |
 | `Definitions` | macros and the tags that are macros (document-processor.md section 4) |
+| `Contents` | the head-levels collected with their page numbers, and the index entries with theirs |
+| `Dictionary` | the addenda `.DU` has added and deleted |
 | `Performed` | the side effects met, and which have been performed, with the source and line of each |
 | `Messages` | the message log and the counts by severity |
+
+**"E.g., variable values" names an example, not the component.** The component
+is defined by its dynamics -- dynamic, carried over between passes -- so what
+belongs in it is found by asking that question of each mechanism, not by
+taking the example for the list. Two more answer it:
+
+`Contents` is the other thing a pass hands on, and the original names it in
+the same breath as the reason for a second pass: "The first formatting pass
+allows SCRIPT/VS to collect head-levels and corresponding page numbers. The
+second formatting pass, which produces output, places the page numbers from
+the first pass into the table of contents." That collection is not symbols and
+is not derivable from them -- one symbol cannot hold a list of headings with
+their pages -- so it is a part of its own. The index entries go with it: they
+are accumulated as they are met and sorted before they are placed.
+
+`Dictionary` is run-scoped by the original's own words: the changes `.DU`
+makes "are in effect only during the formatting of the current document". Not
+the current pass -- the document. So a word added on pass one is still added on
+pass two, and spelling verification gives the same answer on every pass, which
+it must, or a document's unverified-word count would depend on the pass count.
 
 **Persisting variables is the whole point of a second pass, and a great deal
 is built on it** (Shmuel, 29 December 2026). This is the load-bearing
@@ -164,6 +186,7 @@ are a line and a page, and the parts are in that spirit:
 | `File_Ids` | the bindings in force, as `.DD` has left them, over those the invocation gave (script-command.md section 2.2) |
 | `Written` | the lines `.WF` has written, one sequence per bound file-id (section 1.5) |
 | `Model` | the document units and the tag record (document-processor.md, "Retaining tags") |
+| `Counters` | the numbering that accumulates through a pass: head levels, footnotes, and whatever else is numbered in order |
 | the formatting environment | the rest of this section |
 
 `File_Ids` is local, not global, and the reason is worth stating: a `.DD` is
@@ -171,6 +194,14 @@ re-executed on every pass, and carrying a binding over would leave a file
 bound by a branch the writing pass does not take. For a symbol that crossing
 is the whole point; for a file binding there is no forward reference to
 resolve.
+
+`Counters` is local for the same kind of reason read the other way: a head
+level numbered 3.2.1 on one pass must be 3.2.1 on the next, and it will be
+only if the counters start the pass where they started the first one. Carrying
+them over would number the second pass's headings from where the first pass
+left off. They are here, and not in `Composition`, because they belong to the
+document's order rather than to the page being built: a counter advances when
+a heading is met, whatever page it lands on.
 
 **The heavy lifting is here** (Shmuel: "most of the heavy lifting, e.g.,
 hyphenation, will be tied to the local state"), and the rest of section 1.2
@@ -269,14 +300,19 @@ belonged outside the workspace.
 #### 1.2.4 The system symbols, case by case
 
 Taken one at a time rather than as a class (Shmuel, 29 December 2026: "look at
-system symbols case by case"), because they do not belong to one component and
-most of them do not belong to any. The original groups them in seven tables of
+system symbols case by case"), because they do not all belong to the same
+component. **Each belongs to exactly one** -- the component that owns the state
+it reports -- and what differs from symbol to symbol is which component that is
+and whether the value is stored there or computed from it. There is no system
+symbol that belongs to none: a view is a view *of* something, and the thing it
+is a view of is in a component. The original groups them in seven tables of
 its own (SH35-0070-07, Tables 17 to 23), and the grouping is nearly the
 answer.
 
 **Most of them are views, not stored values.** A system symbol usually reports
 the state of something the workspace already holds, so it is computed when it
-is referenced and nothing is kept for it. That is the single most useful
+is referenced and nothing is kept for it -- which says where it is stored, not
+where it belongs. That is the single most useful
 conclusion here, and it has a consequence worth having: a document that reads
 `&$IN` inside a keep gets the keep's indentation, with no code written for the
 case, because saving the formatting environment saves everything the views
@@ -348,8 +384,10 @@ not reproduced.
 Finally, the table-of-contents and index symbols (Table 23: the heading
 strings, the page-range separator, the page-list separator) are not views at
 all. They are ordinary symbols with documented defaults that a document may
-set, so they live in `Symbols` with everything else a document sets, and they
-carry across passes like the rest -- which is what a table of contents needs.
+set, so they live in `Symbols` with everything else a document sets. They
+should not be mistaken for the collection itself: the headings and the page
+numbers are `Contents` (section 1.2.2), and these symbols only say how that
+collection is to be headed and punctuated when it is placed.
 
 ### 1.3 What crosses a pass boundary
 
@@ -360,14 +398,15 @@ the division the workspace is built on and not a commentary on it:
 |---|---|
 | invocation state | unchanged: it was frozen before pass one and no pass may touch it |
 | global state | carried over, which is what makes it global |
-| local state | gone: a pass begins in the initial formatting environment, with the save stack and the named saves empty, nothing composed, the input stack holding only the primary input, the `.WF` sequences empty and no model |
+| local state | gone: a pass begins in the initial formatting environment, with the save stack and the named saves empty, nothing composed, the input stack holding only the primary input, the `.WF` sequences empty, the counters at their starting values and no model |
 
 The initial formatting environment is built from invocation state -- the
 logical output device and the profile -- so it is the same at the start of
 every pass, and a pass begins where the first one began.
 
-What a pass hands the next is therefore the symbol table, the definitions, and
-the two records kept for reporting. Nothing else, and nothing hidden: if a
+What a pass hands the next is therefore the symbol table, the definitions, the
+collected contents and index, the dictionary addenda, and the two records kept
+for reporting. Nothing else, and nothing hidden: if a
 formatting decision depends on something a previous pass did, that something
 is in global state by name, where a reader can find it.
 
@@ -502,6 +541,8 @@ not cut out of the editors later.
     --  global state (section 1.2.2): carried over between passes
     function Symbols     (W : aliased in out Workspace) return Symbols_Ref;
     function Definitions (W : aliased in out Workspace) return Definitions_Ref;
+    function Contents    (W : aliased in out Workspace) return Contents_Ref;
+    function Dictionary  (W : aliased in out Workspace) return Dictionary_Ref;
     function Performed   (W : aliased in out Workspace) return Performed_Ref;
     function Messages    (W : aliased in out Workspace) return Messages_Ref;
 
@@ -510,6 +551,7 @@ not cut out of the editors later.
     function File_Ids    (W : aliased in out Workspace) return File_Ids_Ref;
     function Written     (W : aliased in out Workspace) return Written_Ref;
     function Model       (W : aliased in out Workspace) return Model_Ref;
+    function Counters    (W : aliased in out Workspace) return Counters_Ref;
     function Active      (W : aliased in out Workspace) return Active_Ref;
     function Page_Env    (W : aliased in out Workspace) return Page_Env_Ref;
     function Translations(W : aliased in out Workspace) return Translations_Ref;
@@ -721,7 +763,8 @@ adding a role is one line and no new mechanism. Every role exists from the
 start, empty where nothing is bound: an empty chain gives a better diagnostic
 than a role that does not exist.
 
-`Symbols`, `Definitions`, `Input`, `File_Ids`, `Written`, `Composition`,
+`Symbols`, `Definitions`, `Contents`, `Dictionary`, `Input`, `File_Ids`,
+`Written`, `Counters`, `Composition`,
 `Performed` and `Messages` are not classes. There is one of each per
 workspace and nothing varies by kind; they are types with state.
 
