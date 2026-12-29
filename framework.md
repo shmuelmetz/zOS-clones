@@ -457,16 +457,38 @@ not a caller's: a library told to keep three keeps three of every member, and
 a library whose definition says nothing keeps the current copy alone -- not
 some number nobody chose.
 
-Replacing a member puts the copy that was current into generation 1, moves
-what was there down, and rolls off whatever falls past the number kept.
+Replacing a member puts the copy that was current into generation 1 and rolls
+off whatever falls past the number kept. Nothing below it moves: a generation
+keeps the name it was made with.
 Deleting a member deletes its generations with it: they are the member's
 history, not the library's. Recovery makes a generation current again, and
-what was current becomes generation 1, as ISPF's recovery does.
+what was current becomes generation 1, as ISPF's recovery does. The generation
+BECOMES the current copy; it is not copied into it, so a library that keeps
+three generations holds three distinct copies and never two with a twin.
 
-A generation lives in a file beside the member, named for it -- ALPHA.G01 --
+A generation lives in a file beside the member, named for it -- ALPHA.G0007 --
 and that suffix is not a member name (member_names.ads admits no dot), which
 is what makes it safe: no member can collide with a generation file. Opening
 a library passes over those files rather than refusing them.
+
+**The number says WHEN a generation was made, not WHERE IT SITS** (Shmuel,
+28 December 2026: "refactor so library copy is not necessary"). It rises with
+each generation made and is never reused, so the newest is the highest and the
+counting -- generation 1, generation 2 -- is read off the order of the numbers
+rather than written into the names. What follows is the point of it:
+
+  * making a generation is **one rename** of the current copy, and copies no
+    content at all;
+  * a recovery is **two renames**, the second undoing the first if it fails;
+  * nothing is ever shifted, so no command has a chain of renames that could
+    be left half walked, and none needs the library copied to be safe.
+
+Until 28 December 2026 the number was the position, ALPHA.G01 being the
+newest, so a push renamed every generation down a place and copied the current
+member into G01. An entry file of level 2 or less names them that way: it is
+read as it stands -- under that naming the lowest number is the newest -- and
+converted at the first write, oldest first, from a number past the positional
+ones, so that an interrupted conversion carries on where it stopped.
 
 A generation is a copy, so it occupies the library it is kept in and is
 counted in the used clusters. A library that counted only current copies would
@@ -1121,16 +1143,23 @@ platform are separate, in section 5.1.
 
      * **one member at a time**: a write that cannot be completed writes
        nothing, which `Add_Member` and `Replace_Member` already promise;
-     * **a whole library at a time**: a command whose work is not one write
-       builds the new state in a staging library beside the target
-       (`<target>.staging`) and puts it in place only when all of it has been
-       written. Two commands need it: `--copy`, which writes many members,
-       and `--recover`, where making a generation current again sends what is
-       current to generation 1, moves every older generation down a place by
-       rename and rolls the oldest off, so a failure in the middle would
-       leave generations half shifted or a member whose content and whose
-       statistics disagree -- and nothing outside the library could put that
-       right. A merge is built on a copy of what is there, so the
+     * **a whole library at a time, where that costs nothing**: `--copy`
+       into a library that is not there yet builds it in a staging library
+       beside the target (`<target>.staging`) and renames it into place at
+       the end. There is no library to copy, so the guarantee is free.
+     * **the room for all of it, before any of it**: `--copy` into a library
+       that IS there writes into it directly and finds the room for every
+       member first, so the failure such a copy actually meets -- not enough
+       room -- happens while nothing has been written. Each member then lands
+       whole or not at all, and the report says which ones landed. Staging
+       this would mean copying somebody's whole library to add a few members
+       to it, which is why it does not (Shmuel, 28 December 2026: "refactor
+       so library copy is not necessary").
+     * **a structure that cannot be left halfway**: where a command's work
+       was a chain of renames, the answer is not to stage the chain but to
+       get rid of it. Generations are numbered by when they were made, so a
+       push is one rename and a recovery is two, each undoing itself on
+       failure. A command with nothing to shift needs nothing to stage. A merge is built on a copy of what is there, so the
        library itself is untouched until the swap; a staging library already
        in the way is reported, never reused, since it is either another run or
        the remains of an interrupted one, and that is for a person to look at.

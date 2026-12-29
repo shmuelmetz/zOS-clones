@@ -359,6 +359,13 @@ private
       --  reported as stale, and the space it governs is not modelled until
       --  somebody restates it in clusters.
       Allocation_Stated_In_Sectors : Boolean := False;
+
+      --  An entry file of level 2 or less named a generation by its position
+      --  (ALPHA.G01 was the newest) and every push shifted them all down. A
+      --  library read from such a file is read that way and converted at the
+      --  first write; from level 3 the number rises with each generation
+      --  made and nothing is ever shifted.
+      Positional_Generations : Boolean := False;
    end record;
 
 end Libraries.PDS;

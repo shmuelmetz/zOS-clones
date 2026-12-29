@@ -116,9 +116,6 @@ procedure Pdsutil is
    function Staging_Path (Target : String) return String is
      (Target & ".staging");
 
-   function Displaced_Path (Target : String) return String is
-     (Target & ".replaced");
-
    --  Remove a tree if it is there. Used to clean up after a failure, where
    --  raising again out of the cleanup would hide the real diagnostic.
    procedure Discard (Path : String) is
@@ -130,48 +127,21 @@ procedure Pdsutil is
       when others => null;
    end Discard;
 
-   --  Copy a library's files into a fresh directory: the staging copy of a
-   --  target that already exists, so that a merge into it is built apart from
-   --  it and the library itself is untouched until the swap.
-   procedure Stage_From (Source : String; Stage : String) is
-      use Ada.Directories;
-      Search : Search_Type;
-      Item   : Directory_Entry_Type;
-   begin
-      Create_Path (Stage);
-      Start_Search (Search, Source, "*", [Ordinary_File => True,
-                                          others => False]);
-      while More_Entries (Search) loop
-         Get_Next_Entry (Search, Item);
-         Copy_File (Full_Name (Item),
-                    Compose (Stage, Simple_Name (Item)));
-      end loop;
-      End_Search (Search);
-   end Stage_From;
 
-   --  Put the staged library in place of the target, in the fewest steps the
-   --  file system gives us: a target that was not there is a rename; one that
-   --  was is moved aside first and removed only once the new one is in place,
-   --  so that a failure in the middle leaves the old library findable.
+   --  Put the staged library in place: one rename, because only a target
+   --  that is not there yet is staged. Nothing copies a library (Shmuel, 28
+   --  December 2026: "refactor so library copy is not necessary"), so there
+   --  is no case here where an existing library has to be moved aside -- a
+   --  command that writes into one writes into it.
    procedure Put_In_Place (Stage : String; Target : String) is
       use Ada.Directories;
    begin
-      if not Exists (Target) then
-         Rename (Stage, Target);
-      else
-         Discard (Displaced_Path (Target));
-         Rename (Target, Displaced_Path (Target));
-         begin
-            Rename (Stage, Target);
-         exception
-            when others =>
-               --  Put the old one back before letting the failure out: a
-               --  library must never be left with no directory at all.
-               Rename (Displaced_Path (Target), Target);
-               raise;
-         end;
-         Discard (Displaced_Path (Target));
+      if Exists (Target) then
+         raise Constraint_Error
+           with Target & " appeared while it was being built: the copy is in "
+                & Stage & ", and nothing of it has been put in place";
       end if;
+      Rename (Stage, Target);
    end Put_In_Place;
 
    --  A DIAGNOSTIC NAMES THE LIBRARY THE USER NAMED. The staging library is
@@ -1005,37 +975,20 @@ begin
             return;
          end if;
          declare
+            L      : Libraries.PDS.Handle := Libraries.PDS.Open (Path);
             Member : constant String := Ada.Command_Line.Argument (3);
             Back   : constant Positive :=
               Positive'Value (Ada.Command_Line.Argument (4));
-            Stage  : constant String := Staging_Path (Path);
          begin
-            --  THROUGH THE STAGING LIBRARY (framework.md 8, rule 0e). A
-            --  recovery is not one write: what is current becomes generation
-            --  1, every older generation moves down a place by rename, and
-            --  the oldest rolls off, before the entry file is written at the
-            --  end. A failure anywhere in that chain would leave a member
-            --  whose content and whose statistics disagree, or generations
-            --  half shifted, and there is no undoing that from outside. So
-            --  the whole thing is done on a copy and put in place at the end.
-            if Ada.Directories.Exists (Stage) then
-               raise Constraint_Error
-                 with Stage & " is in the way: either another command is" &
-                      " working on " & Path & ", or one was interrupted." &
-                      " Look at it, then remove it";
-            end if;
-            Stage_From (Path, Stage);
-            declare
-               L : Libraries.PDS.Handle := Libraries.PDS.Open (Stage);
-            begin
-               Libraries.PDS.Recover_Generation (L, Member, Back);
-               Libraries.PDS.Save (L);
-            end;
-            Put_In_Place (Stage, Path);
-         exception
-            when E : others =>
-               Discard (Stage);
-               Re_Raise_About (E, Stage, Path);
+            --  No staging, and no copy of anything (Shmuel, 28 December
+            --  2026: "refactor so library copy is not necessary"). A
+            --  recovery is two renames in the library itself: what is
+            --  current takes the next generation number and the wanted
+            --  generation takes the member's name. The second rename undoes
+            --  the first if it fails, so the library is either as it was or
+            --  as it should be, and there is nothing in between to clean up.
+            Libraries.PDS.Recover_Generation (L, Member, Back);
+            Libraries.PDS.Save (L);
          end;
 
       elsif Command = "--space" then
@@ -1212,17 +1165,27 @@ begin
                       " another copy into " & Target_Path & " is running, or" &
                       " one was interrupted. Look at it, then remove it";
             end if;
+            --  A target that is not there yet is built in the staging
+            --  library and renamed into place, which costs nothing: there is
+            --  no library to copy.
+            --
+            --  A target that IS there is written into directly, because
+            --  staging it would mean copying somebody's whole library to add
+            --  a few members to it (Shmuel, 28 December 2026: "refactor so
+            --  library copy is not necessary"). What takes the place of the
+            --  copy is a pre-flight, below: the room for every member, in
+            --  the directory and in the data, is found before the first one
+            --  is written, so the failure a merge actually meets -- not
+            --  enough room -- happens while nothing has been written yet.
+            --  Each member then lands whole or not at all, and the report
+            --  says which ones landed.
             if Fresh then
                Create_Path (Staging_Path (Target_Path));
-            else
-               --  A merge is built on a copy of what is there, so that the
-               --  library keeps its members, its definition and its space
-               --  whatever becomes of this command.
-               Stage_From (Target_Path, Staging_Path (Target_Path));
             end if;
             declare
-               To : Libraries.PDS.Handle :=
-                 Libraries.PDS.Open (Staging_Path (Target_Path));
+               Writing_Into : constant String :=
+                 (if Fresh then Staging_Path (Target_Path) else Target_Path);
+               To : Libraries.PDS.Handle := Libraries.PDS.Open (Writing_Into);
                Keeps : constant Libraries.Statistics_Fidelity :=
                  To.Statistics_Of_Format;
                --  A library's own definition travels with it: its default
@@ -1323,6 +1286,41 @@ begin
                      end;
                   end;
                end if;
+               --  THE ROOM FOR ALL OF IT, BEFORE ANY OF IT (what takes the
+               --  place of copying the library). A merge into a library that
+               --  is already there is written into it directly, so the one
+               --  failure it is likely to meet -- not enough room -- is
+               --  found here, while nothing has been written and the
+               --  library is still untouched. A member that is being
+               --  replaced is charged at its new length; one that is new is
+               --  charged whole.
+               if not Fresh and then Libraries.PDS.Allocated_Clusters (To) /= 0
+               then
+                  declare
+                     Needed : Natural := 0;
+                  begin
+                     for I in 1 .. From.Member_Count loop
+                        Needed := Needed + Libraries.PDS.Clusters_For
+                          (To, From.Content (From.Member_Name (I))'Length);
+                     end loop;
+                     if Needed > Libraries.PDS.Free_Clusters (To) then
+                        --  The library's own exception, so that a refusal
+                        --  for want of room reads the same whichever command
+                        --  met it.
+                        raise Libraries.PDS.Out_Of_Space
+                          with "the copy needs" & Natural'Image (Needed) &
+                               " clusters of" &
+                               Natural'Image
+                                 (Libraries.PDS.Cluster_Octets (To)) &
+                               " octets and " & Target_Path & " has" &
+                               Natural'Image
+                                 (Libraries.PDS.Free_Clusters (To)) &
+                               " free: nothing has been written, and the" &
+                               " library is as it was";
+                     end if;
+                  end;
+               end if;
+
                --  In the order the source keeps, so that a listing of the
                --  copy reads as the original did.
                for I in 1 .. From.Member_Count loop
@@ -1350,7 +1348,9 @@ begin
                   end;
                end loop;
                Libraries.PDS.Save (To);
-               Put_In_Place (Staging_Path (Target_Path), Target_Path);
+               if Fresh then
+                  Put_In_Place (Staging_Path (Target_Path), Target_Path);
+               end if;
 
                Put_Line ("from            " & Path & " (" & From.Kind & ")");
                Put_Line ("to              " & Target_Path & " (" & To.Kind &

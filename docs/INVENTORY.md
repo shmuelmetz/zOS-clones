@@ -141,8 +141,20 @@ Six differences a user may meet:
    presented at the time, which this package no longer asks for. Such a
    library reports its space as not modelled and names the figure, and
    `--set-library allocated=<clusters>` restates it. Writing the library
-   again writes an entry file of level 2.
-6. **A concatenation reports space part by part, in octets, and never a
+   again writes an entry file of level 3.
+6. **A generation's number says when it was made, not where it sits.** The
+   number in `ALPHA.G0007` rises with each generation made and is never
+   reused, so the newest is the highest and nothing is renamed when a new one
+   arrives: making a generation is one rename of the current copy and copies
+   no content, and a recovery is two renames, the second undoing the first if
+   it fails. An entry file of **level 2 or less** numbered them by position
+   (`ALPHA.G01` was the newest, and every push shifted them all down): such a
+   library is read as it stands and converted at the first write, oldest
+   first, so an interrupted conversion carries on where it stopped. A
+   recovered generation **becomes** the current copy rather than being copied
+   into it, so the library never holds the same content twice -- a difference
+   from the behaviour before 28 December 2026, in the user's favour.
+7. **A concatenation reports space part by part, in octets, and never a
    total** (Shmuel, 28 December 2026: "it's an allocation and chaining issue,
    not just quota"). The parts allocate separately, each on its own volume in
    a cluster of its own size, and a tar or a zip allocates nothing of its
@@ -173,13 +185,16 @@ write; the original's IEBCOPY also selects, excludes and renames members, which
 is not here yet. What a copy costs in statistics is reported before it is paid,
 which the original leaves to the user to know.
 
-A command that fails changes nothing: a command whose work is not one write --
-`--copy`, which writes many members, and `--recover`, which walks a member's
-generations along a chain of renames -- is built in a staging library beside
-the target (`<target>.staging`) and put in place only when all of it has been
-written, a merge is built on a copy of what is there, and a directory the
-command created goes with the failure. A diagnostic out of such a command names
-the library the user named: the staging library is the program's business. The original does not promise this
+A command that fails changes nothing, and no library is copied to arrange it.
+`--copy` into a library that is not there yet is built in a staging library
+beside the target (`<target>.staging`) and renamed into place at the end, which
+costs nothing because there is no library to copy. `--copy` into a library that
+is already there writes into it directly and finds the room for every member
+before writing the first, so a copy that will not fit fails while nothing has
+been written; each member then lands whole or not at all, and the report says
+which ones landed. `--recover` needs neither, because a recovery is two renames
+that undo themselves. A directory the command created goes with the failure, and
+a diagnostic names the library the user named. The original does not promise this
 -- an IEBCOPY that abends partway leaves what it had copied -- so this is a
 difference, and it is in the user's favour.
 

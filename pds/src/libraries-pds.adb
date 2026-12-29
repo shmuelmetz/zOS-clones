@@ -95,14 +95,199 @@ package body Libraries.PDS is
    function Member_File_Path (L : Handle; Name : String) return String is
      (Ada.Directories.Compose (L.Path, Name));
 
+   --  A GENERATION IS NAMED BY WHEN IT WAS MADE, NOT BY WHERE IT SITS
+   --  (Shmuel, 28 December 2026: "refactor so library copy is not
+   --  necessary"). The number in the name rises and is never reused:
+   --  ALPHA.G0007 was made after ALPHA.G0006, whatever either is now called
+   --  in the counting. Which is to say that making a generation costs ONE
+   --  RENAME and no copy of anything, and nothing has to be shifted, so
+   --  there is no chain to be left half walked and nothing to stage.
+   --
+   --  Until 28 December 2026 the number was the position -- ALPHA.G01 was
+   --  the newest -- so every push renamed every generation down a place and
+   --  copied the current member to G01. An entry file of level 2 or less
+   --  still names them that way; it is read as it stands and converted at
+   --  the first write (Convert_Generation_Names).
+
+   --  The number in a generation file's name, or 0 where the name is not
+   --  one of ours.
+   function Generation_Sequence (Simple : String) return Natural is
+      Dot : constant Natural :=
+        Ada.Strings.Fixed.Index (Simple, ".G", Ada.Strings.Backward);
+      N   : Natural := 0;
+   begin
+      if Dot = 0 or else Dot + 2 > Simple'Last then
+         return 0;
+      end if;
+      for I in Dot + 2 .. Simple'Last loop
+         if Simple (I) not in '0' .. '9' then
+            return 0;
+         end if;
+         N := N * 10 + (Character'Pos (Simple (I)) - Character'Pos ('0'));
+      end loop;
+      return N;
+   end Generation_Sequence;
+
+   --  The generation files of one member, by their numbers. Answers how many
+   --  there are, and the Nth in rising order of number through Sequence_At:
+   --  the caller says which end is the newest, because an entry file of
+   --  level 2 counted from the other one.
+   procedure Scan_Generations
+     (L      : Handle;
+      Member : String;
+      Count  : out Natural;
+      Lowest : out Natural;
+      Highest : out Natural)
+   is
+      use Ada.Directories;
+      Search : Search_Type;
+      Item   : Directory_Entry_Type;
+   begin
+      Count := 0;
+      Lowest := Natural'Last;
+      Highest := 0;
+      if not Exists (L.Path) then
+         Lowest := 0;
+         return;
+      end if;
+      Start_Search (Search, L.Path, Member & ".G*",
+                    [Ordinary_File => True, others => False]);
+      while More_Entries (Search) loop
+         Get_Next_Entry (Search, Item);
+         declare
+            N : constant Natural := Generation_Sequence (Simple_Name (Item));
+         begin
+            if N /= 0 then
+               Count := Count + 1;
+               if N < Lowest then
+                  Lowest := N;
+               end if;
+               if N > Highest then
+                  Highest := N;
+               end if;
+            end if;
+         end;
+      end loop;
+      End_Search (Search);
+      if Count = 0 then
+         Lowest := 0;
+      end if;
+   end Scan_Generations;
+
+   --  The number of the Back'th newest generation of a member, or 0 where
+   --  there is no such generation. Newest is the highest number, except
+   --  under the old positional naming, where it is the lowest.
+   function Generation_Number (L : Handle; Member : String; Back : Positive)
+      return Natural
+   is
+      use Ada.Directories;
+      Search : Search_Type;
+      Item   : Directory_Entry_Type;
+      Bound  : Natural := (if L.Positional_Generations then 0
+                           else Natural'Last);
+      Chosen : Natural := 0;
+   begin
+      --  Walk in from the newest end Back times. The numbers are few -- a
+      --  library keeps what its definition allows -- so this costs less than
+      --  holding them.
+      for Step in 1 .. Back loop
+         Chosen := 0;
+         if not Exists (L.Path) then
+            return 0;
+         end if;
+         Start_Search (Search, L.Path, Member & ".G*",
+                       [Ordinary_File => True, others => False]);
+         while More_Entries (Search) loop
+            Get_Next_Entry (Search, Item);
+            declare
+               N : constant Natural :=
+                 Generation_Sequence (Simple_Name (Item));
+            begin
+               if N /= 0 then
+                  if L.Positional_Generations then
+                     if N > Bound and then (Chosen = 0 or else N < Chosen) then
+                        Chosen := N;
+                     end if;
+                  else
+                     if N < Bound and then N > Chosen then
+                        Chosen := N;
+                     end if;
+                  end if;
+               end if;
+            end;
+         end loop;
+         End_Search (Search);
+         exit when Chosen = 0;
+         Bound := Chosen;
+      end loop;
+      return Chosen;
+   end Generation_Number;
+
+   --  The name a generation number makes. Four digits is the width a new one
+   --  is written in; a number past 9999 simply takes more, since the name is
+   --  read as a number and not as a fixed field.
+   --  The file that holds generation number N, whatever width its name was
+   --  written in: a level-2 library wrote two digits and this one writes
+   --  four, and a number read out of a name must find its way back to that
+   --  same name. Only a name for a NEW generation is built from the number
+   --  alone, by Generation_File_Named below.
+   function Generation_Path_Of (L : Handle; Member : String; N : Positive)
+      return String
+   is
+      use Ada.Directories;
+      Search : Search_Type;
+      Item   : Directory_Entry_Type;
+      Found  : Natural := 0;
+      Answer : String (1 .. 4096);
+      Last   : Natural := 0;
+   begin
+      if not Exists (L.Path) then
+         return Member_File_Path (L, Member & ".G-none");
+      end if;
+      Start_Search (Search, L.Path, Member & ".G*",
+                    [Ordinary_File => True, others => False]);
+      while More_Entries (Search) loop
+         Get_Next_Entry (Search, Item);
+         declare
+            Simple : constant String := Simple_Name (Item);
+         begin
+            if Generation_Sequence (Simple) = N then
+               Found := Found + 1;
+               Last := Simple'Length;
+               Answer (1 .. Last) := Simple;
+            end if;
+         end;
+      end loop;
+      End_Search (Search);
+      if Found = 0 then
+         return Member_File_Path (L, Member & ".G-none");
+      end if;
+      return Member_File_Path (L, Answer (1 .. Last));
+   end Generation_Path_Of;
+
+   function Generation_File_Named (L : Handle; Member : String; N : Positive)
+      return String
+   is
+      Digits_Of : constant String :=
+        Ada.Strings.Fixed.Trim (Positive'Image (N), Ada.Strings.Both);
+      Padding   : constant String :=
+        (case Digits_Of'Length is
+            when 1 => "000", when 2 => "00", when 3 => "0", when others => "");
+   begin
+      return Member_File_Path (L, Member & ".G" & Padding & Digits_Of);
+   end Generation_File_Named;
+
    function Generation_File (L : Handle; Name : String; Back : Positive)
       return String
    is
-      Number : constant String :=
-        Ada.Strings.Fixed.Trim (Positive'Image (Back), Ada.Strings.Both);
+      N : constant Natural := Generation_Number (L, Name, Back);
    begin
-      return Member_File_Path
-        (L, Name & ".G" & (if Back < 10 then "0" else "") & Number);
+      --  A name that cannot exist, where there is no such generation: the
+      --  callers all ask Exists of what they get back.
+      if N = 0 then
+         return Member_File_Path (L, Name & ".G-none");
+      end if;
+      return Generation_Path_Of (L, Name, N);
    end Generation_File;
 
    --  How many the library's definition says to keep, the current copy
@@ -110,19 +295,25 @@ package body Libraries.PDS is
    function Generations_Kept (L : Handle) return Natural is
      (if L.Max_Gens < 1 then 1 else L.Max_Gens);
 
+   --  Any number of digits, not two: a generation made since 28 December
+   --  2026 is numbered by when it was made and the number only rises, so the
+   --  name is as long as the number needs. Open passes over these and so
+   --  refuses none of them as a member name.
    function Is_Generation_Name (Name : String) return Boolean is
+      Mark : constant Natural :=
+        Ada.Strings.Fixed.Index (Name, ".G", Ada.Strings.Backward);
    begin
-      if Name'Length < 4 then
+      if Mark = 0 or else Mark + 2 > Name'Last then
          return False;
       end if;
-      declare
-         Tail : constant String := Name (Name'Last - 3 .. Name'Last);
-      begin
-         return Tail (Tail'First) = '.'
-           and then Tail (Tail'First + 1) = 'G'
-           and then Tail (Tail'First + 2) in '0' .. '9'
-           and then Tail (Tail'First + 3) in '0' .. '9';
-      end;
+      for I in Mark + 2 .. Name'Last loop
+         if Name (I) not in '0' .. '9' then
+            return False;
+         end if;
+      end loop;
+      --  Two digits at least, so that a member called X.G1 -- which member
+      --  names do not allow anyway -- could never be mistaken for one.
+      return Name'Last - (Mark + 1) >= 2;
    end Is_Generation_Name;
 
    function Find (L : Handle; Name : String) return Natural is
@@ -281,6 +472,10 @@ package body Libraries.PDS is
                   --  file changed, so members and their entries read as they
                   --  always did.
                   L.Allocation_Stated_In_Sectors := Item = "1";
+                  --  Levels 1 and 2 named a generation by its position, so
+                  --  the lowest number was the newest. From level 3 the
+                  --  number rises with each generation made.
+                  L.Positional_Generations := Item = "1" or else Item = "2";
                elsif Eq = 0 then
                   Complain (Path, Line_No,
                             "the header word """ & Item &
@@ -1047,17 +1242,19 @@ package body Libraries.PDS is
          Not_There (L, Name);
       end if;
       --  Counted, not recorded: the files are the fact, and a count in the
-      --  entry file could disagree with them.
-      for Back in 1 .. Generations_Kept (L) - 1 loop
-         if Ada.Directories.Exists
-              (Generation_File (L, Canonical_Name (L, Name), Back))
-         then
-            Found := Found + 1;
-         else
-            exit;   --  they are kept without gaps
-         end if;
-      end loop;
-      return Found;
+      --  entry file could disagree with them. One pass of the directory,
+      --  since 28 December 2026: the numbers in the names no longer say
+      --  where a generation sits, so there is nothing to walk in order.
+      declare
+         Lowest, Highest : Natural;
+      begin
+         Scan_Generations (L, Canonical_Name (L, Name),
+                           Found, Lowest, Highest);
+      end;
+      --  More files than the definition keeps can only be a roll-off that
+      --  did not finish; the library holds what it promises and the next
+      --  push tidies the rest.
+      return Natural'Min (Found, Generations_Kept (L) - 1);
    end Generation_Count;
 
    procedure No_Generation (L : Handle; Name : String; Back : Positive) is
@@ -1082,85 +1279,180 @@ package body Libraries.PDS is
         (Generation_File (L, Canonical_Name (L, Name), Back));
    end Generation_Content;
 
-   --  Move the generations down one, rolling off what falls past the number
-   --  kept, and put the current copy into generation 1. Called with the
-   --  current copy still on disk, before the new one is written.
-   procedure Push_Generation (L : Handle; Name : String) is
-      Keep   : constant Natural := Generations_Kept (L);
-      Member : constant String := Canonical_Name (L, Name);
+   --  Bring a library's generation names up to level 3: the positional names
+   --  become numbered ones, oldest first, so that the order is kept and a
+   --  conversion stopped halfway carries on from where it left off (the next
+   --  number is always one past the highest already there). Renames only:
+   --  nothing is copied and no member's content is read.
+   procedure Convert_Generation_Names (L : in out Handle) is
+      Keep : constant Natural := Generations_Kept (L);
    begin
-      if Keep <= 1 then
-         return;   --  the library's definition keeps only the current copy
+      if not L.Positional_Generations then
+         return;
       end if;
-
-      --  From the oldest down, so nothing is overwritten before it moves.
-      for Back in reverse 1 .. Keep - 1 loop
+      for I in 1 .. L.Used loop
          declare
-            This : constant String := Generation_File (L, Member, Back);
+            Member : constant String := L.Entries (I).Name.all;
+            Count, Lowest, Highest : Natural;
          begin
-            if Ada.Directories.Exists (This) then
-               if Back = Keep - 1 then
-                  Ada.Directories.Delete_File (This);   --  rolled off
-               else
-                  declare
-                     Next : constant String :=
-                       Generation_File (L, Member, Back + 1);
-                  begin
-                     if Ada.Directories.Exists (Next) then
-                        Ada.Directories.Delete_File (Next);
-                     end if;
-                     Ada.Directories.Rename (This, Next);
-                  end;
-               end if;
-            end if;
+            --  From the oldest positional name (the highest number) to the
+            --  newest (the lowest), each taking the next number up.
+            for Back in reverse 1 .. Keep - 1 loop
+               declare
+                  Old_Name : constant String := Member_File_Path
+                    (L, Member & ".G" & (if Back < 10 then "0" else "") &
+                     Ada.Strings.Fixed.Trim
+                       (Positive'Image (Back), Ada.Strings.Both));
+               begin
+                  if Ada.Directories.Exists (Old_Name)
+                    and then Generation_Sequence
+                               (Ada.Directories.Simple_Name (Old_Name)) < 100
+                  then
+                     Scan_Generations (L, Member, Count, Lowest, Highest);
+                     Ada.Directories.Rename
+                       (Old_Name,
+                        Generation_File_Named
+                          (L, Member,
+                           (if Highest < 100 then 100 else Highest) + 1));
+                  end if;
+               end;
+            end loop;
          end;
       end loop;
+      L.Positional_Generations := False;
+      L.Dirty := True;
+   end Convert_Generation_Names;
 
-      declare
-         Current : constant String := Member_File_Path (L, Member);
-         First   : constant String := Generation_File (L, Member, 1);
-      begin
-         if Ada.Directories.Exists (Current) then
-            if Ada.Directories.Exists (First) then
-               Ada.Directories.Delete_File (First);
-            end if;
-            Ada.Directories.Copy_File (Current, First);
-         end if;
-      end;
+   --  Make the current copy a generation, and roll off what falls past the
+   --  number the library's definition keeps. Called with the current copy
+   --  still on disk, before the new one is written.
+   --
+   --  ONE RENAME (Shmuel, 28 December 2026: "refactor so library copy is not
+   --  necessary"). The current copy is not copied anywhere: it is renamed to
+   --  the next generation number, which no file holds and none ever held. So
+   --  there is no chain of renames to be interrupted, nothing to stage and
+   --  no library to copy -- a failure can only be the one rename failing,
+   --  and then nothing has moved at all.
+   procedure Push_Generation (L : in out Handle; Name : String) is
+      Keep   : constant Natural := Generations_Kept (L);
+      Member : constant String := Canonical_Name (L, Name);
+      Current : constant String := Member_File_Path (L, Member);
+      Count, Lowest, Highest : Natural;
+   begin
+      if Keep <= 1 then
+         --  The definition keeps only the current copy. The write that
+         --  follows puts a temporary in place by rename, so the old copy
+         --  goes at the moment the new one arrives and the member is never
+         --  missing in between.
+         return;
+      end if;
+      Convert_Generation_Names (L);
+      if not Ada.Directories.Exists (Current) then
+         return;
+      end if;
+      Scan_Generations (L, Member, Count, Lowest, Highest);
+      Ada.Directories.Rename
+        (Current, Generation_File_Named (L, Member, Highest + 1));
+
+      --  Then the roll-off, oldest first. It comes after the rename because
+      --  it is the part that can be done again: a generation that should
+      --  have gone is a file too many, which the next push removes, while a
+      --  generation lost early cannot be got back.
+      loop
+         Scan_Generations (L, Member, Count, Lowest, Highest);
+         exit when Count <= Keep - 1 or else Count = 0;
+         Ada.Directories.Delete_File
+           (Generation_Path_Of (L, Member, Lowest));
+      end loop;
    end Push_Generation;
 
    --  Delete every generation of a member: its history goes with it.
+   --  Every file of the member's, whatever its number and whichever naming
+   --  it was made under: a member's history goes with the member, and a
+   --  generation left behind would be charged to the library for ever.
    procedure Drop_Generations (L : Handle; Name : String) is
       Member : constant String := Canonical_Name (L, Name);
+      Count, Lowest, Highest : Natural;
    begin
-      for Back in 1 .. Generations_Kept (L) - 1 loop
-         declare
-            This : constant String := Generation_File (L, Member, Back);
-         begin
-            if Ada.Directories.Exists (This) then
-               Ada.Directories.Delete_File (This);
-            end if;
-         end;
+      loop
+         Scan_Generations (L, Member, Count, Lowest, Highest);
+         exit when Count = 0;
+         Ada.Directories.Delete_File
+           (Generation_Path_Of (L, Member, Lowest));
       end loop;
    end Drop_Generations;
 
+   --  TWO RENAMES, AND NOTHING COPIED (Shmuel, 28 December 2026: "refactor
+   --  so library copy is not necessary"). What is current takes the next
+   --  generation number, and the wanted generation takes the member's name.
+   --  Nothing is read, nothing is written, and the library occupies exactly
+   --  what it did: the same two files under two other names. If the second
+   --  rename fails, the first is undone and the library is as it was, so
+   --  there is nothing to stage and no copy of the library to make.
+   --
+   --  Note what this does NOT do, and did until today: it does not leave the
+   --  recovered content in two places. The generation becomes the current
+   --  copy instead of being copied into it, so a library that keeps three
+   --  generations holds three distinct copies and not two with a twin.
    procedure Recover_Generation
      (L : in out Handle; Name : String; Back : Positive)
    is
-      Wanted : constant Natural := Generation_Count (L, Name);
+      Member   : constant String := Canonical_Name (L, Name);
+      Current  : constant String := Member_File_Path (L, Member);
+      At_Index : constant Natural := Find (L, Name);
+      Count, Lowest, Highest : Natural;
    begin
-      if Back > Wanted then
+      if At_Index = 0 then
+         Not_There (L, Name);
+      end if;
+      if Back > Generation_Count (L, Name) then
          No_Generation (L, Name, Back);
       end if;
+      Convert_Generation_Names (L);
+
       declare
-         Text : constant String := Generation_Content (L, Name, Back);
-         A    : Members.Member_Attributes := Attributes (L, Name);
+         --  Read after the conversion, which renames the very file wanted.
+         Wanted : constant String := Generation_File (L, Member, Back);
+         Length : constant Natural :=
+           Natural (Ada.Directories.Size (Wanted));
+         Pushed : Natural;
       begin
-         --  Through Replace_Member, so that the space and the generations
-         --  are accounted for exactly as any other replacement is: what is
-         --  current now becomes generation 1.
-         A.Octet_Length := Text'Length;
-         Replace_Member (L, Name, Text, A);
+         Scan_Generations (L, Member, Count, Lowest, Highest);
+         Pushed := Highest + 1;
+         if Ada.Directories.Exists (Current) then
+            Ada.Directories.Rename
+              (Current, Generation_File_Named (L, Member, Pushed));
+         end if;
+         begin
+            Ada.Directories.Rename (Wanted, Current);
+         exception
+            when others =>
+               --  Put the current copy back before letting the failure out.
+               if Ada.Directories.Exists
+                    (Generation_File_Named (L, Member, Pushed))
+               then
+                  Ada.Directories.Rename
+                    (Generation_File_Named (L, Member, Pushed), Current);
+               end if;
+               raise;
+         end;
+
+         --  The length is the recovered copy's; everything else about the
+         --  member -- its version, who changed it, its line counts -- is the
+         --  member's own and is not rolled back, which is what ISPF does.
+         L.Entries (At_Index).Attr.Octet_Length := Length;
+         L.Entries (At_Index).On_Disk := True;
+         L.Dirty := True;
+
+         --  Roll off anything past the number kept, oldest first, as a push
+         --  does: the recovery added one generation and took one away, so
+         --  there is usually nothing to do here.
+         loop
+            Scan_Generations (L, Member, Count, Lowest, Highest);
+            exit when Count <= Generations_Kept (L) - 1 or else Count = 0;
+            Ada.Directories.Delete_File
+              (Generation_Path_Of (L, Member, Lowest));
+         end loop;
       end;
    end Recover_Generation;
 
@@ -1300,7 +1592,11 @@ package body Libraries.PDS is
       --  The header carries the library's own properties. A reader of an
       --  older header, which has the version alone, gets 0 for both, which
       --  is "not recorded" and not a value.
-      Put_Line (File, Directory_Entry_Name & " 2" &
+      --  Level 3: generations numbered by when they were made. Nothing else
+      --  in the file changed, so a reader of level 2 reads everything here
+      --  but the generation names, and a level-2 library is converted at its
+      --  first write rather than on sight.
+      Put_Line (File, Directory_Entry_Name & " 3" &
                 (if L.Default_Len /= 0
                  then " lrecl=" & Image (L.Default_Len) else "") &
                 (if L.Max_Gens /= 0

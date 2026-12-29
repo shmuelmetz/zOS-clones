@@ -100,11 +100,26 @@ call check 'a recovered generation is the current copy', ,
 call check 'and what was current became generation 1', ,
     run(exe, '--generation' quoted(lib) 'PROG 1')~caselessPos('fourth') > 0, .true
 
+/* THE NUMBER SAYS WHEN, NOT WHERE (Shmuel, 28 December 2026: "refactor so
+   library copy is not necessary"). It rises with each generation made and
+   is never reused, so a push renames the current copy once and shifts
+   nothing: the generation files of a member that has been replaced three
+   times carry three different numbers, none of them 1. */
+call SysFileTree lib || .File~separator || 'PROG.G*', 'made.', 'FO'
+call check 'a generation is numbered by when it was made', ,
+    made.0 > 0, .true
+highest = 0
+do i = 1 to made.0
+    parse value made.i with . '.G' number
+    if number~dataType('W') & number > highest then highest = number
+end
+call check 'and the numbers have risen past the first', highest > 1, .true
+
 /* A generation file is not a member: it never shows in the library, and it
    is not refused as a bad name either. */
 out = run(exe, '--list' quoted(lib))
 call check 'generations do not show as members', ,
-    out~caselessPos('.G01') = 0, .true
+    out~caselessPos('.G') = 0, .true
 call check 'and the library still opens cleanly', ,
     out~pos('PROG') > 0, .true
 
@@ -150,12 +165,69 @@ call check 'a generation that is not kept is refused', ,
     out~caselessPos('NO_SUCH_GENERATION') > 0, .true
 call check 'and the refusal names the library the user named', ,
     out~caselessPos('.staging') = 0, .true
-call check 'the generation is still there', ,
-    .File~new(lib || .File~separator || 'MEM.G01')~exists, .true
+call SysFileTree lib || .File~separator || 'MEM.G*', 'gens.', 'FO'
+call check 'the generation is still there', gens.0, 1
 call check 'the statistics are as they were', ,
     run(exe, '--list' quoted(lib)), before
 call check 'and no staging library survives', ,
     .File~new(lib || '.staging')~exists, .false
+
+/* AN ENTRY FILE OF LEVEL 2 NAMED GENERATIONS BY POSITION: ALPHA.G01 was
+   the newest and every push shifted them all down. Such a library is read
+   as it stands -- there the lowest number is the newest -- and converted at
+   the first write, oldest first, so an interrupted conversion carries on
+   from where it stopped. Built here from a library this program made, by
+   renaming its generations to the old names and setting the header back. */
+call cleanUp work
+call SysMkDir work
+v3 = work || .File~separator || 'v3.txt'
+call writeFile v1, 'one' || '0A'x
+call writeFile v2, 'two' || '0A'x
+call writeFile v3, 'three' || '0A'x
+call run exe, '--create' quoted(lib) 'lrecl=80 maxgens=3'
+call run exe, '--add' quoted(lib) 'MEM' quoted(v1)
+call run exe, '--replace' quoted(lib) 'MEM' quoted(v2)
+call run exe, '--replace' quoted(lib) 'MEM' quoted(v3)
+call SysFileTree lib || .File~separator || 'MEM.G*', 'now.', 'FO'
+call check 'two generations to convert', now.0, 2
+lowest = 99999
+highest = 0
+do i = 1 to now.0
+    parse value now.i with . '.G' number
+    if number < lowest then lowest = number
+    if number > highest then highest = number
+end
+/* The newest becomes G01 and the older G02, which is what level 2 meant. */
+newer = .File~new(lib || .File~separator || 'MEM.G' || highest)
+older = .File~new(lib || .File~separator || 'MEM.G' || lowest)
+moved = newer~renameTo(.File~new(lib || .File~separator || 'MEM.G01'))
+moved = older~renameTo(.File~new(lib || .File~separator || 'MEM.G02'))
+entry = charIn(lib || .File~separator || 'PDSDIR', 1, 60000)
+call stream lib || .File~separator || 'PDSDIR', 'c', 'close'
+call writeFile lib || .File~separator || 'PDSDIR', ,
+    entry~changeStr('PDSDIR 3', 'PDSDIR 2', 1)
+
+call check 'a level-2 library opens', ,
+    run(exe, '--list' quoted(lib))~pos('MEM') > 0, .true
+call check 'and its newest generation is the one with the lowest number', ,
+    run(exe, '--generation' quoted(lib) 'MEM 1')~caselessPos('two') > 0, .true
+call check 'and the one before that is the older', ,
+    run(exe, '--generation' quoted(lib) 'MEM 2')~caselessPos('one') > 0, .true
+
+/* The first write converts the names and the header. */
+call writeFile v1, 'four' || '0A'x
+call run exe, '--replace' quoted(lib) 'MEM' quoted(v1)
+call check 'a write converts the entry file', ,
+    charIn(lib || .File~separator || 'PDSDIR', 1, 8), 'PDSDIR 3'
+call stream lib || .File~separator || 'PDSDIR', 'c', 'close'
+call SysFileTree lib || .File~separator || 'MEM.G0*', 'conv.', 'FO'
+call check 'and the generation names with it', conv.0, 2
+call check 'no positional name survives', ,
+    .File~new(lib || .File~separator || 'MEM.G01')~exists, .false
+call check 'the order survived the conversion', ,
+    run(exe, '--generation' quoted(lib) 'MEM 1')~caselessPos('three') > 0, .true
+call check 'and so did what was under it', ,
+    run(exe, '--generation' quoted(lib) 'MEM 2')~caselessPos('two') > 0, .true
 
 call cleanUp work
 return 0
