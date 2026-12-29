@@ -1121,10 +1121,16 @@ platform are separate, in section 5.1.
 
      * **one member at a time**: a write that cannot be completed writes
        nothing, which `Add_Member` and `Replace_Member` already promise;
-     * **a whole library at a time**: a command that writes many members
+     * **a whole library at a time**: a command whose work is not one write
        builds the new state in a staging library beside the target
-       (`<target>.copying`) and puts it in place only when every member has
-       been written. A merge is built on a copy of what is there, so the
+       (`<target>.staging`) and puts it in place only when all of it has been
+       written. Two commands need it: `--copy`, which writes many members,
+       and `--recover`, where making a generation current again sends what is
+       current to generation 1, moves every older generation down a place by
+       rename and rolls the oldest off, so a failure in the middle would
+       leave generations half shifted or a member whose content and whose
+       statistics disagree -- and nothing outside the library could put that
+       right. A merge is built on a copy of what is there, so the
        library itself is untouched until the swap; a staging library already
        in the way is reported, never reused, since it is either another run or
        the remains of an interrupted one, and that is for a person to look at.

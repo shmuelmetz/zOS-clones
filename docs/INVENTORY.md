@@ -173,10 +173,13 @@ write; the original's IEBCOPY also selects, excludes and renames members, which
 is not here yet. What a copy costs in statistics is reported before it is paid,
 which the original leaves to the user to know.
 
-A command that fails changes nothing: a copy is built in a staging library
-beside the target (`<target>.copying`) and put in place only when every member
-has been written, a merge is built on a copy of what is there, and a directory
-the command created goes with the failure. The original does not promise this
+A command that fails changes nothing: a command whose work is not one write --
+`--copy`, which writes many members, and `--recover`, which walks a member's
+generations along a chain of renames -- is built in a staging library beside
+the target (`<target>.staging`) and put in place only when all of it has been
+written, a merge is built on a copy of what is there, and a directory the
+command created goes with the failure. A diagnostic out of such a command names
+the library the user named: the staging library is the program's business. The original does not promise this
 -- an IEBCOPY that abends partway leaves what it had copied -- so this is a
 difference, and it is in the user's favour.
 

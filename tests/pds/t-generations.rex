@@ -138,6 +138,25 @@ space = run(exe, '--space' quoted(lib))
 call check 'a generation is a copy, and takes its own cluster', ,
     field(space, 'used'), 2
 
+/* A RECOVERY THAT FAILS LEAVES THE GENERATIONS ALONE (framework.md 8,
+   rule 0e). Making a generation current again is not one write: what is
+   current goes to generation 1, every older generation moves down a place
+   by rename and the oldest rolls off. So it is done on a staged copy of
+   the library and put in place at the end, and a refusal leaves the
+   library -- content, generations and statistics -- exactly as it was. */
+before = run(exe, '--list' quoted(lib))
+out = run(exe, '--recover' quoted(lib) 'MEM 9')
+call check 'a generation that is not kept is refused', ,
+    out~caselessPos('NO_SUCH_GENERATION') > 0, .true
+call check 'and the refusal names the library the user named', ,
+    out~caselessPos('.staging') = 0, .true
+call check 'the generation is still there', ,
+    .File~new(lib || .File~separator || 'MEM.G01')~exists, .true
+call check 'the statistics are as they were', ,
+    run(exe, '--list' quoted(lib)), before
+call check 'and no staging library survives', ,
+    .File~new(lib || '.staging')~exists, .false
+
 call cleanUp work
 return 0
 

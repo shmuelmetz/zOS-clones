@@ -105,14 +105,16 @@ procedure Pdsutil is
    --  WHAT A FAILED COMMAND LEAVES BEHIND: nothing (framework.md 8, rule 0d,
    --  and pds/REQUIREMENTS.md). A command that writes many members must not
    --  stop in the middle and leave half a library, so the new state is built
-   --  in a directory beside the target and put in place only when every
-   --  member has been written.
+   --  in a directory beside the target and put in place only when all of it
+   --  has been written. Two commands build there: --copy, which writes many
+   --  members, and --recover, which moves a member's generations along a
+   --  chain of renames that must not be left half walked.
    --
    --  The names are derived from the target and are refused if they exist, so
    --  that two copies into one library cannot collide and nothing of
    --  somebody's is overwritten by a staging name.
    function Staging_Path (Target : String) return String is
-     (Target & ".copying");
+     (Target & ".staging");
 
    function Displaced_Path (Target : String) return String is
      (Target & ".replaced");
@@ -171,6 +173,38 @@ procedure Pdsutil is
          Discard (Displaced_Path (Target));
       end if;
    end Put_In_Place;
+
+   --  A DIAGNOSTIC NAMES THE LIBRARY THE USER NAMED. The staging library is
+   --  this program's business, not the user's: a refusal that said "member
+   --  ALPHA of L.staging" would answer a question nobody asked (framework.md
+   --  8, rule 0d). The failure is raised again with its own identity and its
+   --  own words, the staging name replaced by the target throughout.
+   procedure Re_Raise_About
+     (E : Ada.Exceptions.Exception_Occurrence;
+      Stage : String; Target : String)
+   is
+      Text : constant String := Diagnostics.Text_Of (E);
+      Said : String renames Text;
+      Out_Text : String (1 .. Said'Length + 64 * Target'Length);
+      Last : Natural := 0;
+      I    : Positive := Said'First;
+   begin
+      while I <= Said'Last loop
+         if I + Stage'Length - 1 <= Said'Last
+           and then Said (I .. I + Stage'Length - 1) = Stage
+         then
+            Out_Text (Last + 1 .. Last + Target'Length) := Target;
+            Last := Last + Target'Length;
+            I := I + Stage'Length;
+         else
+            Last := Last + 1;
+            Out_Text (Last) := Said (I);
+            I := I + 1;
+         end if;
+      end loop;
+      Ada.Exceptions.Raise_Exception
+        (Ada.Exceptions.Exception_Identity (E), Out_Text (1 .. Last));
+   end Re_Raise_About;
 
    --  One field=value of a library's own definition, applied to an open
    --  library. Shared by --create and --set-library so that the two cannot
@@ -971,13 +1005,37 @@ begin
             return;
          end if;
          declare
-            L      : Libraries.PDS.Handle := Libraries.PDS.Open (Path);
             Member : constant String := Ada.Command_Line.Argument (3);
             Back   : constant Positive :=
               Positive'Value (Ada.Command_Line.Argument (4));
+            Stage  : constant String := Staging_Path (Path);
          begin
-            Libraries.PDS.Recover_Generation (L, Member, Back);
-            Libraries.PDS.Save (L);
+            --  THROUGH THE STAGING LIBRARY (framework.md 8, rule 0e). A
+            --  recovery is not one write: what is current becomes generation
+            --  1, every older generation moves down a place by rename, and
+            --  the oldest rolls off, before the entry file is written at the
+            --  end. A failure anywhere in that chain would leave a member
+            --  whose content and whose statistics disagree, or generations
+            --  half shifted, and there is no undoing that from outside. So
+            --  the whole thing is done on a copy and put in place at the end.
+            if Ada.Directories.Exists (Stage) then
+               raise Constraint_Error
+                 with Stage & " is in the way: either another command is" &
+                      " working on " & Path & ", or one was interrupted." &
+                      " Look at it, then remove it";
+            end if;
+            Stage_From (Path, Stage);
+            declare
+               L : Libraries.PDS.Handle := Libraries.PDS.Open (Stage);
+            begin
+               Libraries.PDS.Recover_Generation (L, Member, Back);
+               Libraries.PDS.Save (L);
+            end;
+            Put_In_Place (Stage, Path);
+         exception
+            when E : others =>
+               Discard (Stage);
+               Re_Raise_About (E, Stage, Path);
          end;
 
       elsif Command = "--space" then
@@ -1366,17 +1424,19 @@ begin
                           else Count (Lost) & " field values dropped: the" &
                                " target keeps none of them"));
             exception
-               when others =>
+               when E : others =>
                   --  Whatever went wrong, the staging library goes and the
                   --  target is as it was. The diagnostic that comes out is
-                  --  the real one: nothing here may raise over it.
+                  --  the real one, in the names the user used: nothing here
+                  --  may raise over it.
                   Discard (Staging_Path (Target_Path));
-                  raise;
+                  Re_Raise_About (E, Staging_Path (Target_Path),
+                                  Target_Path);
             end;
          exception
-            when others =>
+            when E : others =>
                Discard (Staging_Path (Target_Path));
-               raise;
+               Re_Raise_About (E, Staging_Path (Target_Path), Target_Path);
          end;
 
       elsif Command = "--format" then

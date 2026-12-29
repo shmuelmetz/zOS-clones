@@ -202,7 +202,7 @@ call check 'a copy that runs out of space says so', ,
 call check 'and leaves no library behind', ,
     .File~new(work || sep || 'NEVER')~exists, .false
 call check 'and no staging library either', ,
-    .File~new(work || sep || 'NEVER.copying')~exists, .false
+    .File~new(work || sep || 'NEVER.staging')~exists, .false
 
 /* The same failure into a library that already holds a member: the library
    keeps its member and its own record length, and the copy is gone. */
@@ -218,7 +218,7 @@ call check 'the library still has its own member', ,
 call check 'and nothing of the copy', kept~caselessPos('ALPHA') = 0, .true
 call check 'and its own record length', field(kept, 'library-lrecl'), '133'
 call check 'and the staging library is gone', ,
-    .File~new(keep || '.copying')~exists, .false
+    .File~new(keep || '.staging')~exists, .false
 
 /* A create that is refused leaves no empty library: the directory this
    command made goes with the failure. */
