@@ -128,13 +128,75 @@ what each base means by it, and what the base in force does with it.
 
 - Unicode internally. Input and output code pages are chosen independently.
 - Character references by code point (`U+00DF`) or by name (`LATIN SMALL LETTER
-  SHARP S`), case-insensitive.
+  SHARP S`), case-insensitive. How one is written: section 3.1.
 - NFC, NFD, NFKC and NFKD are available. **Changed:** none is applied unless
   asked for. The original called NFC a reasonable default for interchange, but
   also asked for the source to be preserved, and NFC can change pointed Hebrew.
 - Tag names and identifiers are never normalized silently, and the rules for
   matching them are stated.
 - The Unicode version used for names and normalization is documented.
+
+### 3.1 How a character reference is written
+
+His request, 29 December 2026: add or overload a control word for a Unicode
+character by name or `U+xxxx` code point. The requirement was already in
+section 3; what was missing was the spelling. **It is not a control word, and
+the reason is the shape of the problem rather than a shortage of mnemonics.**
+
+A control word begins a line. A character reference is wanted *inside a word*
+-- `na&iuml;ve`, a joiner between two letters, a mark on the letter before it
+-- so a facility that occupies a line cannot deliver it. The original's only
+mechanism that substitutes text where text is being set is symbol
+substitution, and it is therefore the mechanism to extend.
+
+**The form is a system symbol, which is the one namespace a document cannot
+collide with.** `&$` is reserved to the processor, so no document's own symbol
+can be hidden or hide these:
+
+| Written | Means |
+|---|---|
+| `&$U'05D0'` | the character at that code point, written in hexadecimal, with or without a `U+` prefix |
+| `&$N'HEBREW LETTER ALEF'` | the character of that Unicode name |
+
+A quoted operand needs no terminating period, unlike a bare symbol reference,
+and a reference stands wherever text may stand: in running text, in a control
+word's operand, in a macro, in a tag's attribute value. Nothing new is needed
+to give one a name of its own -- `.SE alef = &$U'05D0'` is the existing
+`.SE [Set Symbol]`, and `&alef.` then inserts it.
+
+**Which names are accepted**: the Unicode Name property; a Name_Alias, since
+the characters most likely to be wanted this way have no Name at all (`U+200D`
+is ZERO WIDTH JOINER by name, but `U+000A` is LINE FEED only as an alias); and
+the algorithmic names, `CJK UNIFIED IDEOGRAPH-4E00` and `HANGUL SYLLABLE GA`
+among them. Matching is the loose matching of UAX #44 (rule UAX44-LM2): case,
+whitespace, underscores and medial hyphens ignored, with the hyphen of
+`HANGUL JUNGSEONG O-E` kept, as that rule requires. The Unicode version that
+supplied the names is the one section 3 already requires to be documented, and
+a name is resolved against that version only.
+
+**What is refused, naming the code point and the reason**: a value above
+`U+10FFFF`; a surrogate, `U+D800` to `U+DFFF`, which is not a character; a name
+that version does not define; and a code point given with digits that are not
+hexadecimal. Nothing is substituted for a refused reference and nothing is
+guessed -- the same rule the code page service already follows.
+
+**What is inserted is a character, not a glyph**, with every consequence that
+carries: a combining mark joins the cluster of the character before it, the
+reference counts as the cells of what it produced and not as the length of
+what was written, a dictionary lookup normalizes it with the rest of the word,
+and a code point no device can render is reported by that device rather than
+replaced (device-description.md). A reference is resolved once, where symbols
+are substituted, so nothing downstream of substitution knows a reference was
+written.
+
+**If a control word is wanted as well**, for bulk definitions or a file of
+names, the overload is `.DC [Define Character]`: its name is already exactly
+this, its operands are already characters, and it already takes a keyword and
+a value. `.UC` is not available -- it is Underscore and Capitalize -- and
+`&$CHAR` is not available either, being the list of font-IDs from the CHARS
+option of the SCRIPT command. Not adopted: a control word adds nothing the
+symbol form does not already do, and inventing a facility with no caller is
+what section 8 of framework.md warns against.
 
 ## 4. What the model must hold
 
