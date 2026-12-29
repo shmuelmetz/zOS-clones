@@ -115,7 +115,8 @@ files, the renderer's output. Not any state of the run.
 |---|---|
 | `Symbols` | user symbols, from `.SE` and `.DV`, **and their values from earlier passes** |
 | `Definitions` | macros and the tags that are macros (document-processor.md section 4) |
-| `Contents` | the head-levels collected with their page numbers, and the index entries with theirs |
+| `Working_Files` | the files the run owns, by file-id: the table of contents (`DSMUTTOC`), what `.WF` writes (`DSMUTWTF`), the messages (`DSMUTMSG`), the terminal files, and any the document defines with `.DD` |
+| `File_Ids` | the bindings of those file-ids to files |
 | `Dictionary` | the addenda `.DU` has added and deleted |
 | `Performed` | the side effects met, and which have been performed, with the source and line of each |
 | `Messages` | the message log and the counts by severity |
@@ -125,14 +126,35 @@ is defined by its dynamics -- dynamic, carried over between passes -- so what
 belongs in it is found by asking that question of each mechanism, not by
 taking the example for the list. Two more answer it:
 
-`Contents` is the other thing a pass hands on, and the original names it in
-the same breath as the reason for a second pass: "The first formatting pass
-allows SCRIPT/VS to collect head-levels and corresponding page numbers. The
-second formatting pass, which produces output, places the page numbers from
-the first pass into the table of contents." That collection is not symbols and
-is not derivable from them -- one symbol cannot hold a list of headings with
-their pages -- so it is a part of its own. The index entries go with it: they
-are accumulated as they are met and sorted before they are placed.
+**The working files are the other thing a pass hands on** (Shmuel, 29
+December 2026: "working files explicitly created by the document are
+conceptually part of the global state"), and they are also where the table of
+contents lives. An earlier draft of this section invented a `Contents` part to
+hold "the head-levels collected with their page numbers" -- the second time in
+this document that a mechanism was invented instead of looked up. The original
+has one: `DSMUTTOC`, "table of contents file", which SH35-0070-07 lists among
+the internally defined file-ids a `.DD` may redefine, beside `DSMUTWTF` (the
+`.WF` file), `DSMUTMSG` (the message file), `DSMTERMI` and `DSMTERMO` (the
+terminal files) and `DSMUTCTF`. So a pass collects headings by writing them to
+a file, and a later pass places them by reading that file, which is the same
+mechanism as `.WF` and `.WF IMBED` (section 1.5) and needs no second one.
+
+That settles the shape: the component holds **files**, named by file-id, not a
+structure per kind of collected thing. A file the document creates with `.DD`
+and writes with `.WF` sits in it on the same terms as the table of contents,
+which is what his rule says, and the index entries need no part of their own
+either.
+
+`File_Ids` goes with them, and the manual does not settle it. SH35-0070-07
+gives no remark on whether a `.DD` binding survives a pass boundary, and an
+earlier draft of this document asserted that it does not, reasoning that `.DD`
+is re-executed on every pass. That reasoning was mine, not the manual's. The
+design settles it the other way, for a reason the manual does supply: a file
+written on one pass must be found on the next, and it can only be found under
+the binding it was written under, so the binding lives as long as the file
+does. Where a later pass re-executes a `.DD` that binds the same file-id
+elsewhere, the new binding takes effect and a message reports it, naming the
+file-id and both files.
 
 `Dictionary` is run-scoped by the original's own words: the changes `.DU`
 makes "are in effect only during the formatting of the current document". Not
@@ -183,17 +205,9 @@ are a line and a page, and the parts are in that spirit:
 | Part | What it holds |
 |---|---|
 | `Input` | the stack of open sources, each with its source, line and open tag |
-| `File_Ids` | the bindings in force, as `.DD` has left them, over those the invocation gave (script-command.md section 2.2) |
-| `Written` | the lines `.WF` has written, one sequence per bound file-id (section 1.5) |
 | `Model` | the document units and the tag record (document-processor.md, "Retaining tags") |
 | `Counters` | the numbering that accumulates through a pass: head levels, footnotes, and whatever else is numbered in order |
 | the formatting environment | the rest of this section |
-
-`File_Ids` is local, not global, and the reason is worth stating: a `.DD` is
-re-executed on every pass, and carrying a binding over would leave a file
-bound by a branch the writing pass does not take. For a symbol that crossing
-is the whole point; for a file binding there is no forward reference to
-resolve.
 
 `Counters` is local for the same kind of reason read the other way: a head
 level numbered 3.2.1 on one pass must be 3.2.1 on the next, and it will be
@@ -397,8 +411,9 @@ component's state at all. They are ordinary symbols with documented defaults
 that a document may set, so they live in `Symbols` with everything else a
 document sets. They
 should not be mistaken for the collection itself: the headings and the page
-numbers are `Contents` (section 1.2.2), and these symbols only say how that
-collection is to be headed and punctuated when it is placed.
+numbers are in the table-of-contents working file (section 1.2.2), and these
+symbols only say how that collection is to be headed and punctuated when it is
+placed.
 
 ### 1.3 What crosses a pass boundary
 
@@ -409,15 +424,15 @@ the division the workspace is built on and not a commentary on it:
 |---|---|
 | invocation state | unchanged: it was frozen before pass one and no pass may touch it |
 | global state | carried over, which is what makes it global |
-| local state | gone: a pass begins in the initial formatting environment, with the save stack and the named saves empty, nothing composed, the input stack holding only the primary input, the `.WF` sequences empty, the counters at their starting values and no model |
+| local state | gone: a pass begins in the initial formatting environment, with the save stack and the named saves empty, nothing composed, the input stack holding only the primary input, the counters at their starting values and no model |
 
 The initial formatting environment is built from invocation state -- the
 logical output device and the profile -- so it is the same at the start of
 every pass, and a pass begins where the first one began.
 
 What a pass hands the next is therefore the symbol table, the definitions, the
-collected contents and index, the dictionary addenda, and the two records kept
-for reporting. Nothing else, and nothing hidden: if a
+working files with their bindings, the dictionary addenda, and the two records
+kept for reporting. Nothing else, and nothing hidden: if a
 formatting decision depends on something a previous pass did, that something
 is in global state by name, where a reader can find it.
 
@@ -428,17 +443,26 @@ is withheld.
 ### 1.4 Settling
 
 `passes=settle` repeats passes until one changes nothing, then runs one more,
-which writes. "Changes nothing" is `Symbols` reporting that no symbol ended the
-pass with a value different from the one it started with -- a symbol set again
-to the same value has not changed. That is the test because the symbol table
-is the forward-reference mechanism (section 1.2.2): if no symbol moved, no
-cross-reference can move either, and a further pass would read the same
-document. The limit, `passes-limit=`, is a count of passes and not of anything
-in the workspace.
+which writes. "Changes nothing" is a question put to the whole of global
+state, because global state is what one pass can tell the next
+(section 1.2.2):
 
-When the limit is reached, the message names the symbol that oscillated and
-the values it took, which `Symbols` can say because it keeps the value a
-symbol had at the start of the pass beside the one it has.
+  * no symbol ended the pass with a value different from the one it started
+    with -- a symbol set again to the same value has not changed; and
+  * no working file ended the pass with a sequence different from the one it
+    started with.
+
+Both are needed, and an earlier draft asked only the first. A table of
+contents is a working file, not a symbol (section 1.2.2), so a pass that moved
+a heading on to another page would change that file and need not change any
+symbol: asking only about symbols would call such a run settled while the next
+pass would still have produced a different document. The limit,
+`passes-limit=`, is a count of passes and not of anything in the workspace.
+
+When the limit is reached, the message names what oscillated -- the symbol and
+the values it took, or the file and the lines that differ -- which both parts
+can say because each keeps what it held at the start of the pass beside what
+it holds now.
 
 ### 1.5 `.WF`, and reading back what it wrote
 
@@ -449,20 +473,35 @@ to imbed any member that is written by .WF any time in the document"), with
 `.WF IMBED` a parameter of the control word for exactly that. So reading back
 is not an edge case to be tolerated; it is what the facility is for.
 
-The design makes writing a workspace operation:
+The design makes writing a workspace operation, and gives each working file
+two sequences, which is the whole of the mechanism:
 
-1. `.WF` appends to the `Written` sequence for the file-id it is bound to.
-   This happens on **every pass**, as the control word is met.
-2. `.WF IMBED` pushes that sequence on `Input`. What is read back is what this
-   pass has written so far, which is the only answer that does not depend on
-   the pass count.
-3. `.WF ERASE` empties the sequence.
-4. `Written` is emptied at each pass boundary, so the sequence a pass reads
-   back is its own.
-5. The **file** is written once, from the sequence left at the end of the
-   writing pass. Whether that appends to what the file held or replaces it is
-   the specification's business (script-command.md section 2.3), not the
+1. `.WF` appends to the sequence the **current pass** is building for the
+   file-id it is bound to. This happens on every pass, as the control word is
+   met.
+2. `.WF IMBED` pushes the sequence the **previous pass** left. That is what
+   makes a forward reference work: a table of contents written while the
+   headings go by on one pass is complete when it is imbedded at the front of
+   the document on the next. On the first pass there is no previous sequence
+   and the imbed reads nothing, which is why a document with a table of
+   contents needs two passes at all.
+3. `.WF ERASE` empties the sequence being built.
+4. At the pass boundary the sequence just built becomes the previous one.
+   Nothing accumulates across passes, so a file written on every pass holds
+   one pass's worth of lines and not two.
+5. The **file** is written once, from the sequence left at the end of the last
+   pass. Whether that appends to what the file held or replaces it is the
+   specification's business (script-command.md section 2.3), not the
    workspace's: the workspace hands over a sequence of lines.
+
+**What the manual settles and what it does not.** SH35-0070-07 gives the file
+and the control word -- `DSMUTWTF`, `DSMUTTOC`, `.WF IMBED`, and the advice to
+imbed what `.WF` writes -- and it gives the reason for a second pass. It does
+not say, in so many words, what an imbed reads when the same pass has already
+written to the file. The two-sequence rule above is this design's answer, and
+it is the one that makes the facility the manual describes work; a document
+that writes and imbeds within one pass is the case to test it against
+(section 5).
 
 This is what the rule "a side effect happens once, on the writing pass"
 (script-command.md section 3) comes to for `.WF`: the write into the workspace
@@ -495,35 +534,40 @@ document can observe them:
     except through the workspace it was given.
   * **Not copied.** The type is limited: copying one would duplicate open
     sources and a half-laid-out page, and there is no use for the copy.
-  * **Not saved.** There is no resume-from-pass-three. A saved workspace is a
-    second format to keep in step with the program, and the part worth saving,
-    the symbol table, is small and is rebuilt by running the passes.
-    `--show-workspace` prints it for diagnosis; nothing reads that back.
+  * **Not saved.** A run is not resumed from the middle; a pass that fails is
+    run again from the source. Saving the workspace would add a second format
+    to keep in step with the program, and what is worth keeping the run
+    already keeps: the symbol table the passes rebuild, and the working files,
+    which are files (section 1.2.2). `--show-workspace` prints the workspace
+    for diagnosis, and nothing reads that back.
   * **Not the editors' workspace** (section 1.7).
 
-### 1.7 The comparison framework.md section 4.2 asked for
+### 1.7 What DCF shares with the editors
 
-Section 4.2 settled that ISPF and Wylbur share one workspace and left open
-whether DCF joins them. It does not, and the comparison says why:
+framework.md section 4.2 settled that ISPF and Wylbur share one workspace and
+left open whether DCF joins them. This section answers that question, and
+nothing else belongs in it: the answer is no for the workspace and yes for one
+part of it.
 
-| | the editors' workspace | DCF's |
-|---|---|---|
-| what it holds | the lines being edited | the state of a formatting |
-| its unit | a line, at a position | a page being laid out, a symbol, a macro, a reference |
-| what changes it | the user, a command at a time | the document, an input line at a time |
-| history | undo, and sequence numbers to write back | none: a pass is repeated from the source, not undone |
-| lifetime | the editing session | one run, most of it reset per pass |
-| saved | yes, to a member | never (section 1.6) |
-
-There is no abstraction over those two columns that is not an empty word.
+An editor's workspace holds the lines a user is editing, and the history to
+undo them; this one holds the state of a formatting, most of it reset at each
+pass, and a pass that goes wrong is repeated from the source rather than
+undone. There is no abstraction over the two that is not an empty word.
 
 What they **do** share is one part: a **line sequence** -- ordered lines with
 physical positions, and insert, delete, replace and append over them. The
-editors' workspace is built on one; DCF uses one for each `Written` sequence
-(section 1.5) and for any source read from one rather than from a library. So
+editors' workspace is built on one; DCF uses one for each working file's
+sequences (section 1.5) and for any source read from one rather than from a library. So
 the shared package is `Lines`, not `Workspace`, and framework.md section 4.2's
 ruling that line operations belong to a workspace and not to the simulated PDS
 is where it already puts the structure.
+
+**Sequence numbers are not part of what they share.** In DCF a sequence number
+has one role: to identify the referent of a message (Shmuel, 29 December
+2026). Nothing in the formatter orders, finds or writes back a line by one; it
+is what a message quotes so a reader can go to the line it is about. In an
+editor a sequence number is a position, a key and the thing written back, and
+that difference is one more reason the two workspaces are not one.
 
 `Lines` has two callers ready, which is more than the rule asks ("a shared
 package may be written with one caller ready; the mantra is plan ahead",
@@ -552,15 +596,14 @@ not cut out of the editors later.
     --  global state (section 1.2.2): carried over between passes
     function Symbols     (W : aliased in out Workspace) return Symbols_Ref;
     function Definitions (W : aliased in out Workspace) return Definitions_Ref;
-    function Contents    (W : aliased in out Workspace) return Contents_Ref;
+    function Files       (W : aliased in out Workspace) return Files_Ref;
+    function File_Ids    (W : aliased in out Workspace) return File_Ids_Ref;
     function Dictionary  (W : aliased in out Workspace) return Dictionary_Ref;
     function Performed   (W : aliased in out Workspace) return Performed_Ref;
     function Messages    (W : aliased in out Workspace) return Messages_Ref;
 
     --  local state (section 1.2.3): rebuilt by each pass
     function Input       (W : aliased in out Workspace) return Input_Ref;
-    function File_Ids    (W : aliased in out Workspace) return File_Ids_Ref;
-    function Written     (W : aliased in out Workspace) return Written_Ref;
     function Model       (W : aliased in out Workspace) return Model_Ref;
     function Counters    (W : aliased in out Workspace) return Counters_Ref;
     function Active      (W : aliased in out Workspace) return Active_Ref;
@@ -613,16 +656,26 @@ caller that is not a shell.
 
 ## 2. Text: Unicode and direction
 
-Every structure that holds text holds it the same way, and the way is settled
-here rather than in each part, because a part that holds text otherwise
-cannot be repaired by the part that reads it (Shmuel, 29 December 2026: "the
-data structures must accommodate bidi and Unicode").
+Text crosses nearly every part of the program: it is decoded from a source,
+stored in a symbol, substituted into a macro, laid into a line, kept in the
+model and handed to a renderer. What survives that journey is whatever the
+weakest holder on it kept, so the representation is settled once, here, and
+every part holds text that way (Shmuel, 29 December 2026: "the data
+structures must accommodate bidi and Unicode").
 
 ### 2.1 What a run of text is
 
 A **run** is a sequence of Unicode characters in **logical order** -- the order
-in which they are read aloud -- together with the attributes that are constant
-over it: its base direction, and its script and language where they are known.
+in which they are read aloud -- together with the metadata that is constant
+over it. That metadata is not a fixed triple of direction, script and
+language. It carries whatever has to reach the far end of the program with the
+text, and **the semantic tags forwarded from the source are part of it**: the
+element a tag opened (a heading, a citation, a term), the language it
+declared, the revision code it is under. A PDF renderer needs them to write a
+tagged PDF, DocBook needs them to choose an element, and a text renderer
+discards them -- but none of the three can recover what the formatter dropped,
+so a run carries them and the set is open to additions.
+
 A paragraph is a sequence of runs. Nothing anywhere holds text in visual
 order, and nothing holds text as octets.
 
@@ -644,21 +697,40 @@ character, the member and the position, and is never replaced by anything
 
 **DCF has no bidirectional facility**: SH35-0070-07 does not use the word, and
 its only "Arabic" is a style of page number. **Waterloo SCRIPT has one**,
-designed by Shmuel Metz in 1975-76, and this implementation accepts its
-control words -- `.TD` text direction, `.JD` justify direction, `.ID` input
-direction, `.DR` output direction (document-processor.md section 2). So the
-facility is not ours to invent; what is ours is holding direction in the
-structures rather than in the text, and getting from four control words to
-Unicode without losing a document that uses them.
+designed by Shmuel Metz in 1975-76 -- `.TD` text direction, `.JD` justify
+direction, `.ID` input direction, `.DR` output direction
+(document-processor.md section 2).
 
-Two consequences shape the structures. A document written for DCF alone says
-nothing about direction, so there must be a base direction for it to inherit.
-A document written for Waterloo SCRIPT says a great deal, including `.ID`,
-which declares that its **input** is in visual order -- so visual order is
-read, at exactly one place, and converted to logical order as the line is
-decoded. That is the only point in the program where visual order is a thing
-that exists, and the `.ID` state belongs to `Input` (section 1.2) for that
-reason.
+**The facility here is nevertheless ours to design, and the context is
+Unicode** (Shmuel, 29 December 2026: "we need to invent bidi handling in the
+context of what unicode provides. My waterloo enhancements are suggestions
+whose utility with unicode must be shown"). An earlier draft of this section
+had it backwards: it said the facility was not ours to invent and that this
+implementation accepts those four control words, which would have inherited a
+1975 design into a program whose text is Unicode and whose reordering is the
+Unicode bidirectional algorithm. What Unicode provides is the starting point,
+and it provides a great deal that did not exist then: the `Bidi_Class` of
+every character, the algorithm itself, paragraph levels, the isolate
+characters for an override, `Bidi_Mirrored` for brackets, and the convention
+that storage is logical order.
+
+So each of the four is a **candidate**, and each has to earn its place by
+doing something the algorithm and the isolates do not already do. The
+questions, which section 5 keeps open until there are documents to answer them
+against:
+
+| Candidate | What it would add | What has to be shown |
+|---|---|---|
+| `.ID` input direction | that the **source** is in visual order, to be converted as it is decoded | nothing in Unicode does this: a visual-order file has to be declared as one, and the declaration cannot be inferred reliably. This is the strongest of the four, and the conversion point is `Input` (section 1.2) |
+| `.TD` text direction | a base direction for what follows | whether it does more than set the paragraph's base level, which the algorithm already takes, and what it should mean mid-paragraph |
+| `.JD` justify direction | which margin a line is aligned on | whether this is a direction question at all, or the alignment question `.FO LEFT`/`RIGHT` already asks, in which case it is formatting and not bidi |
+| `.DR` output direction | whether the device is handed reordered text | this one is about the device, not the text, and section 2.2's last bullet already treats it that way |
+
+Two things are settled whatever the four turn out to be worth. A document
+written for DCF alone says nothing about direction, so there must be a base
+direction for it to inherit. And visual order, wherever it is declared, is
+converted as the line is decoded, so that it exists at one point in the
+program and nowhere after it.
 
   * every paragraph has a base direction, and it comes from the first of
     these that is given: the document, by `.JD` or `.TD`; the logical
@@ -694,15 +766,49 @@ Three units, kept distinct, each with the one job it is good for:
 | cell | a terminal's columns, as device-description.md section 2 defines them | widths and line lengths on a `line` device |
 
 A position reported in a message is a character position, because that is what
-a user editing the source can count to. A width is in cells, because a
-combining mark takes no width and a wide character takes two, and a formatter
-that confused the two would break pointed Hebrew lines early by the number of
-points. Octets are never a unit of either.
+a user editing the source can count to. A width is in cells. Octets are never
+a unit of either.
+
+**The characters that take no width are the reason the three units cannot be
+collapsed**, and an earlier draft of this section mentioned combining marks
+only in passing. They are not a detail:
+
+  * a **combining mark** (`Mn`, and `Me`) is a character, is part of the
+    grapheme cluster its base begins, and is zero cells wide. Pointed Hebrew
+    and vocalised Arabic are mostly these, so a formatter that gave each a
+    cell would break such a line early by the number of points on it;
+  * a **zero-width character** that is not a mark counts the same in cells and
+    differently in every other way: the joiner and non-joiner (ZWJ, ZWNJ)
+    decide whether neighbours join and may not be dropped or reordered; the
+    bidi controls and isolates are text, not formatting the model may discard;
+    a variation selector binds to the character before it; a zero-width space
+    is a break opportunity that is not a blank, and a zero-width non-joiner is
+    not one;
+  * a **wide or fullwidth** character (East Asian `W` or `F`) is two cells,
+    as device-description.md section 2 has it;
+  * **no break falls inside a grapheme cluster**, which is what the unit is
+    for: not between a base and its marks, not between a joiner and what it
+    joins, not inside a flag or an emoji sequence.
 
 **A symbol's length is in characters**, which the language's own documentation
 must state, since the original's is in octets and a document that computed a
 width from `&L'` got a different answer. This is a change, and it is the right
 way for it to change: the alternative is a length nobody can use for anything.
+
+**Normalization is a separate decision, and the dictionaries force it**
+(Shmuel, 29 December 2026: "the hyphenation dictionary may require
+normalization"). The same word can be spelled in more than one sequence of
+characters -- a precomposed letter, or a base with a combining mark after it --
+and the two are equal to a reader and different to a comparison. A hyphenation
+or spelling dictionary looked up by one spelling therefore misses the other,
+silently: a word is reported unverified, or is not hyphenated, with nothing to
+say why. So a normalization form has to be chosen and applied on both sides of
+every lookup, to the word taken from the text and to the dictionary as it is
+loaded, and the dictionaries this project builds have to say which form they
+are in. Which form, and whether the text the document holds is normalized at
+all or only the lookups are, is open (section 5). What is settled is that the
+text the document wrote is what the model holds: normalizing a document's own
+text would change what it said, and the lookup can normalize a copy.
 
 ### 2.4 What each part must therefore hold
 
@@ -711,7 +817,7 @@ way for it to change: the alternative is a length nobody can use for anything.
 | `Symbols` | a value is a run, not a string of octets; the length operator counts characters |
 | `Definitions` | macro text is characters, so a macro may be written in any script |
 | `Input` | a line arrives as characters; the line number is the source's, the column is in characters |
-| `Written` | lines are held in logical order, so `.WF IMBED` reads back the text that was written and not a rendering of it |
+| `Working_Files` | lines are held in logical order, so `.WF IMBED` reads back the text that was written and not a rendering of it |
 | `Composition` | the line being filled is a sequence of runs, not an array of characters: a line may be part Hebrew and part English, and the break decision needs both |
 | `Translations` | a `.TI` or `.TR` table maps characters to characters, so it is not a 256-entry array and cannot be one |
 | `Model` | a unit holds runs, and carries the paragraph's base direction as an attribute of the paragraph |
@@ -724,15 +830,21 @@ hyphenated wrongly.
 
 ## 3. The run
 
-    source -> decode -> control words <-> tags
-                              |
-                       document model
-                              |
-             text | PDF | DocBook | Markdown
+    source -> decode -> tags -> control words
+                                      |
+                               document model
+                                      |
+                     text | PDF | DocBook | Markdown
 
-Tags and control words call each other, because in this implementation a tag
-runs a macro made of control words (document-processor.md section 4). Choices
-that depend on the output format stay in that format's module.
+**The arrow runs one way: a tag invokes a macro, and the macro is control
+words** (document-processor.md section 4). Control words do not invoke tags.
+An earlier draft of this section had them calling each other, which is wrong
+and would have put a cycle in the design where there is none: a tag is a name
+that resolves to a macro, and what that macro contains is control words, text
+and further tag invocations -- but no control word names a tag or causes one
+to be invoked. Control words can define, enable and disable tags; that is not
+invoking one. Choices that depend on the output format stay in that format's
+module.
 
     procedure PScript;                       --  parse, run, report, exit
     package Formatter is
@@ -752,6 +864,50 @@ passes, and returns the `Outcome`. An editor or the test suite calls
 `Open` takes the settings and the chains because they are what a caller has to
 say; from then on they are inside, frozen, and the workspace is the only thing
 any part of the formatter is given.
+
+### 3.1 A proposal: `.DD` and `.IM` for libraries
+
+Raised by Shmuel, 29 December 2026 ("enhance .DD and .IM for libraries?"), and
+recorded here with what the original does, because the answer is a departure
+and has to be argued rather than assumed.
+
+**What the original does.** `.IM` processes "the contents of a specified file"
+(SH35-0070-07): a file, named as a file. `.DD` binds a file-id to a file --
+file name, file type and file mode under CMS, a data set name under TSO.
+Libraries enter nowhere in either. They serve one other purpose entirely:
+`.LY` turns on retrieval of **unresolved** symbol values and macro definitions
+from the libraries the `LIB` option named, and the `SEARCH` option supplies a
+default type and search order. So a library is a place the formatter looks
+when something is missing, never a place a document can point at.
+
+**Why the gap is worth closing.** The thrust of this work is existing
+documents (document-processor.md section 1), and those live in partitioned
+data sets: a chapter is a member, not a file. A document that wants one named
+member of one named library has, in the original, no way to say so -- it must
+rely on search order resolving the name the way it did on the machine where it
+was written, which is exactly the kind of dependence that stops a document
+from formatting the same way twice. The write side already understands
+members: the original's `.WF` replaces the member when the file-id it is bound
+to is a PDS member. The read side cannot name one, and that asymmetry is the
+gap. We also have the part already: the `pds` package, with its tests, and
+library chains in invocation state (section 1.2.1).
+
+**What it would take, if it is adopted.** Three constraints, which are what
+make it a design question and not a small addition:
+
+  * the existing forms keep their present meaning exactly, so the library
+    form is new syntax a current document cannot reach by accident;
+  * a document may name only a library the invocation gave it. A document that
+    could name any library would be searching the file system from inside the
+    source, which is a different program with different security;
+  * one way to find a member, not two. If a member can be reached both by
+    search order and by name, the two must not be able to give different
+    answers in one run, and whichever is chosen has to be the one a message
+    reports.
+
+It is a departure from DCF, so it belongs in the specification as one, under
+the rule that every departure is listed (document-processor.md). Not adopted
+yet: section 5 keeps it open.
 
 ## 4. The types, and which are abstract
 
@@ -774,8 +930,8 @@ adding a role is one line and no new mechanism. Every role exists from the
 start, empty where nothing is bound: an empty chain gives a better diagnostic
 than a role that does not exist.
 
-`Symbols`, `Definitions`, `Contents`, `Dictionary`, `Input`, `File_Ids`,
-`Written`, `Counters`, `Composition`,
+`Symbols`, `Definitions`, `Working_Files`, `Dictionary`, `Input`, `File_Ids`,
+`Working_Files`, `Counters`, `Composition`,
 `Performed` and `Messages` are not classes. There is one of each per
 workspace and nothing varies by kind; they are types with state.
 
@@ -824,3 +980,17 @@ takes the silence for a ruling.
    It is a renderer's question, not the model's, since the model holds
    characters; it has to be answered before the PDF renderer is written, and
    it decides nothing above it.
+6. Which of Waterloo SCRIPT's four direction control words earn a place, and
+   what each means in a program whose reordering is the Unicode algorithm
+   (section 2.2). `.ID` has a job no Unicode mechanism does; the other three
+   have to be shown to do something the algorithm and the isolates do not. It
+   wants real documents that use them.
+7. The normalization form for dictionary lookup, and whether anything but a
+   lookup copy is normalized (section 2.3). It wants the first hyphenation
+   dictionary.
+8. What `.WF IMBED` reads when the same pass has already written to the file.
+   The two-sequence rule of section 1.5 is this design's answer and the manual
+   does not settle it; a document that writes and imbeds within one pass is
+   the case that tests it.
+9. Whether `.DD` and `.IM` are extended to name a library member
+   (section 3.1).
