@@ -121,11 +121,6 @@ So the design is a resolver, and its steps are the original's:
 | 3 | the convention's derivation rule |
 | 4 | failing all three, a diagnostic naming the internal name, each step tried, and the real name each produced |
 
-**A derivation rule is a class, not a switch**: `Name_Convention`, abstract,
-with `Native`, `CMS_Like` (a filetype, and `=` meaning the primary input's)
-and `TSO_Like` (`userid.name.TEXT`), because the rules are behaviour and a
-document written for one shop should be processable here by saying which shop.
-
 **`.DD` is the document's state, so it is per run**, and on every pass it
 starts again from what the command gave: a document that defines a file-id
 conditionally must behave the same way on each pass (section 3).
@@ -135,7 +130,79 @@ the first part of the `Text` chain: a directory with no entry file is one of
 this project's library formats (pds/FORMATS.md section 2), so that is the
 model's own answer, not a convenience invented here.
 
-### 2.2 Symbols and macros: a search the document asks for, and a cache
+### 2.2 What `.DD` binds a name to, and what `names=` therefore is
+
+Read in SH35-0070-07 (".DD [Define Data File-Id] in the CMS Environment" and
+"... in the MVS/TSO Environment"), and it settles what the earlier drafts left
+open. `.DD` does not map a name to a string. It **binds a file-id to one of
+three kinds of referent**, and which kinds exist is what the environments
+differ in:
+
+| The original | What is bound | Ours |
+|---|---|---|
+| `.DD file-id [LIB] memname`, and `LIB` **is the default**, needed only "when the file-id and memname are different" | a member of the library the `SEARCH` option gave | a member of the `Text` chain |
+| `.DD file-id DD ddname`, the ddname "defined to MVS either by a user-supplied JCL DD card or by the TSO ALLOCATE command" | something bound outside the program | a handle the `Environment` carries |
+| `.DD file-id DSN dsname [CATALOG] [DELETE]`, partially or fully qualified; a fully qualified name "must be entered in uppercase and enclosed in single quotation marks", and a partitioned one "must include the member name" | a data set named outright | a source named outright |
+| in CMS, `.DD file-id [LIB] (filename filetype filemode)`, the filetype defaulting to `SEARCH`'s and then to `SCRIPT`, the filemode to `*`; `LIB` accepted and ignored "for compatibility purposes" | a file, with defaults filled in | a source, with defaults filled in |
+
+So `Binding` is a variant -- `In_Chain (Member_Name)`, `Bound (Handle)`,
+`Named (Source)` -- and not a string. That is the whole answer to "dn or dsn":
+the original is all three, chosen per `.DD`, defaulting to the first.
+
+**It leaves `names=` a smaller and clearer job**: not "how is a name
+resolved", but **what fills in what a binding leaves out** -- which is exactly
+what the original's environments differ in. `Name_Convention` stays a class
+with three subclasses, and each answers three questions, no more:
+
+| Question | `Native` | `CMS_Like` | `TSO_Like` |
+|---|---|---|---|
+| with no `.DD` at all, what is `FOO`? | the member `FOO` of the `Text` chain, then `FOO` in the directory the document came from | `FOO`, filetype from `SEARCH` else `SCRIPT`, filemode `*` | `userid.FOO.TEXT`, or the member `FOO` of the data set the command named |
+| what does a partial name take from its surroundings? | the chain, in order | those filetype and filemode defaults | TSO qualification |
+| what makes a name literal instead of resolved? | quoting it | a filemode given explicitly | quoting it, as the original's fully qualified form requires |
+
+The quoting rule is the original's own and is kept: a user who writes a thing's
+full name means that thing.
+
+**Redefining a file-id that is in use is an error, and one already read is
+closed first.** The original: if the file-id "corresponds to a data set
+previously read and terminated by a .EF [End of File] control word, that
+original data set is closed before the redefinition is made. If the file-id
+corresponds to a data set that is currently active, an error occurs." That is
+a rule about the input stack (section 6), it is testable, and it is in the
+design: a `.DD` for a file-id on the stack is refused, naming the file-id, the
+source and the line that opened it.
+
+### 2.3 The program's own streams are file-ids too
+
+The part of `.DD` no earlier draft of this file had at all. SCRIPT/VS "has a
+number of internally defined file-ids that can be redefined by the .DD control
+word": `DSMTERMI` (terminal input), `DSMTERMO` (terminal output), `DSMUTMSG`
+(the message file), `DSMUTTOC` (the table of contents), `DSMUTWTF` (the `.WF`
+file) and `DSMUTCTF`. "For example, if the file-id DSMTERMI is associated with
+a data set, then whenever a .RV, .RD, or .TE control word is processed, the
+data is read from the specified data set."
+
+So **a document can redirect the program's own streams** -- the same mechanism
+the command's `out=` and `messages=` use from above. The design therefore has
+one set of named streams, reachable from either end:
+
+| Stream | What reads or writes it | From the command |
+|---|---|---|
+| `input` | `.RV`, `.RD`, `.TE` | `answers=` |
+| `output` | the renderer | `out=` |
+| `messages` | the message log | `messages=` |
+| `contents` | the table of contents | `contents=` |
+| `written` | `.WF` | `written=` |
+
+Two rulings follow, and the original has both. Whether a document may point a
+stream at an ordinary file at all is the command's decision, not the
+document's -- `DDUT` and `NODDUT` exist for exactly that, "DDUT: Enable
+SCRIPT/VS Utility File Redefinition" -- so ours is `redirect=yes|no`, default
+**no**, the refusal naming the stream and the control word. And a diagnostic
+about a redirection can never be written to the stream being redirected: it
+goes to the command's own sink.
+
+### 2.4 Symbols and macros: a search the document asks for, and a cache
 
 `LIB` "specifies which libraries SCRIPT/VS is allowed to search for a
 definition of the symbols and macros not defined within the input file", and
@@ -258,6 +325,8 @@ adds an option without a change to this command.
 | `device=` | `DEVICE` | `text` | a logical device, as the original's is |
 | `format=` | `PSOUT`, `CTF` in their way | `text` | which renderer |
 | `out=`, `messages=` | `FILE`, `PRINT`, `TERM`, `MESSAGE` | standard output, standard error | separate |
+| `answers=`, `contents=`, `written=` | the `DSMTERMI`, `DSMUTTOC` and `DSMUTWTF` file-ids | the terminal; none; none | the named streams of section 2.3, settable from either end |
+| `redirect=` | `DDUT`, `NODDUT` | **no** | whether the document may point a stream at a file of its own choosing, section 2.3 |
 | `pages=` | `PAGE` | all | selective output |
 | `index` | `INDEX` | off | enables `.PI` |
 | `spellcheck` | `SPELLCHK` | off | enables `.SV` |
@@ -280,8 +349,7 @@ accepts two languages.
 
 Not carried over, and why: `BIND`, `CHARS`, `DEST`, `SEPMASTR`, `STOP`,
 `NOWAIT`, `UPCASE` and `NOSPIE` describe 3800-era printing and MVS mechanics
-that have no counterpart here; `DDUT` and `NODDUT` are about redefining
-SCRIPT/VS's own utility files; `UNFORMAT` is `.LT`-like behaviour better had
+that have no counterpart here; `UNFORMAT` is `.LT`-like behaviour better had
 from a control word. Each is listed so that a reader of the original's option
 list can see it was considered rather than missed.
 
@@ -319,6 +387,11 @@ retrofit.
 | `Dialect` | `DCF4`, `GML`, `BookMaster`, `Waterloo` | dialects differ in behaviour, not only in vocabulary |
 | `Source`, `Library` | exist | `Sources`, `Libraries` |
 
+`Binding` (section 2.2) is a variant type and not a class hierarchy: the three
+kinds are what a file-id may point at, they are closed, and every one of them
+ends in a `Source`, so a case statement in one place is clearer than three
+subclasses that each answer the same question.
+
 `Symbols`, `Definitions`, `Input`, `Passes`, `Deferred` and `Messages` are not
 classes: one of each per run, nothing varying by kind. They are types with
 state, created per run.
@@ -328,15 +401,12 @@ adding a role is one line and no new mechanism (section 2).
 
 ## 8. Still open
 
-1. `.DD`'s own parameters, which decide what `names=` must express. The
-   Release 4 reference has the control-word description; it is the next thing
-   to read, and `names=` is provisional until then.
-2. What `&$PSNO` should answer under `passes=settle`. The design says the
+1. What `&$PSNO` should answer under `passes=settle`. The design says the
    limit; a document that sizes a table by it would be misled, and the
    alternative is to refuse `&$PSNO` under `settle` outright.
-3. Whether the `Segments`, `Fonts` and `Dictionaries` roles are worth having
+2. Whether the `Segments`, `Fonts` and `Dictionaries` roles are worth having
    before anything uses them. They are in the table because the original's
    name spaces are the design, but the chains for them may be empty for a long
    time.
-4. Whether a device description is a file the user may write. It should be,
+3. Whether a device description is a file the user may write. It should be,
    and it needs a specification of its own.
