@@ -185,6 +185,65 @@ vss-text at all. Its GNAT 16 floor conflicts with section 1.1, and what we most
 need from a library -- normalization and collation -- is what it does not claim
 to provide.
 
+### 3.1 The Unicode algorithms: ICU4C (decided 29 December 2026)
+
+The survey above asked which **Ada** library to use and found all of them
+wanting. It was the wrong question, because none of them implements the
+algorithms the work actually needs: the bidirectional algorithm (UAX #9), line
+breaking (UAX #14), grapheme clusters (UAX #29), normalization, East Asian
+width, and lookup of a character by its Unicode name. Those live in C
+libraries, which Ada binds as a matter of course.
+
+The candidates, checked 29 December 2026:
+
+| Library | What it does | Licence | State |
+|---|---|---|---|
+| [ICU4C](https://icu.unicode.org/) | UAX #9, UAX #14 and UAX #29 (break iteration), normalization, case folding, collation, character database, character names, code-page conversion | [Unicode License V3](https://chromium.googlesource.com/chromium/deps/icu/+/refs/heads/main/LICENSE), permissive | ICU 79.1, 22 October 2026 |
+| [FriBidi](https://github.com/fribidi/fribidi/) | UAX #9 only | LGPL-2.1-or-later | 1.0.14 |
+| [libunibreak](https://github.com/GerHobbelt/libunibreak) | UAX #14 line breaking, UAX #29 word and grapheme breaking | zlib | 7.0 |
+| [utf8proc](https://github.com/JuliaLang/utf8proc) | normalization, case folding, grapheme boundaries, character width, categories | MIT, with the Unicode data licence | 2.11.x |
+
+**The decision is ICU4C**, for three reasons, of which the first is the one
+that settles it.
+
+**Nothing else supplies character names.** document-processor.md section 3.1
+requires a character to be writable by its Unicode name, matched by the loose
+matching of UAX #44, with Name_Alias and the algorithmic names included. ICU
+has that lookup; FriBidi, libunibreak and utf8proc have none of it among them,
+so choosing them means carrying and parsing the Unicode character database
+ourselves -- which is to say writing the part of ICU we would have been
+avoiding.
+
+**One Unicode version instead of three.** script-command.md requires the
+program to report the Unicode version it uses. Three libraries mean three
+versions, each moving on its own schedule, and a document could then be
+hyphenated by one version's rules and reordered by another's. libunibreak's
+own notes have carried exactly that kind of gap -- Unicode 15.0 for line
+breaking beside 15.1 for word and grapheme breaking, with no plan stated for
+closing it (the fork's README, February 2024; not confirmed against 7.0).
+
+**Licence.** ICU is under the Unicode License, which a MIT program may use
+without conditions on the program. FriBidi is LGPL, which puts relinking
+obligations on whoever ships a binary. That is not a reason to call FriBidi
+unusable, and it is a reason not to take it when a permissive library does
+more.
+
+**What it costs, and what to do about it.** ICU is large, and the bulk of it is
+data for locales and converters that this work does not need; its own footprint
+guide says a minimal configuration still covers bidi, normalization and break
+iteration, so the build takes a data filter rather than the full set. ICU4C
+also decorates its C symbols with the release number (`u_charFromName_79`), so
+the binding either builds with renaming off or binds the versioned names
+deliberately; either way the choice is written down where the binding is, not
+left to a header macro. And this is a C dependency on all four platforms, which
+BUILD.md must state for each.
+
+**What this does not decide:** collation, which no part of the work needs yet,
+and whether anything else in the program uses ICU for text handling. The
+structures of dcf/design.md section 2 are unchanged by this: they were written
+to be independent of which library implements the algorithms, which is why the
+dependency could be settled after them.
+
 ## 4. Candidates
 
 These are unrelated projects. Each has its own design, code, syntax,

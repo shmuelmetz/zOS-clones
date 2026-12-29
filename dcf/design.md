@@ -1116,7 +1116,10 @@ and it runs one way.
 ## 5. What is not designed yet
 
 Each is a decision that waits on work not yet done, named here so that nobody
-takes the silence for a ruling.
+takes the silence for a ruling. Settled since this list was written: which
+Unicode library implements the algorithms, decided 29 December 2026 in
+framework.md section 3.1 (ICU4C), which also fixes the Unicode version
+`version` reports.
 
 1. How the tag record is carried: a stack per unit, or an index into one tree
    (document-processor.md). It is a question about `Model`, and the answer
@@ -1129,27 +1132,21 @@ takes the silence for a ruling.
 3. Whether `Lines` (section 1.7) is one package or two, a sequence and an
    editing history over it. The editors decide that; DCF uses the sequence
    either way.
-4. Which Unicode library does the bidirectional algorithm, the line-breaking
-   algorithm and the character database, and whether one library does all
-   three. The structures of section 2 are what they are whichever it is, which
-   is the point of settling them first; what waits is the dependency, and with
-   it which version of Unicode the program reports (`version` prints it,
-   script-command.md section 5).
-5. Shaping -- the glyph forms a script needs, and the fonts that carry them.
+4. Shaping -- the glyph forms a script needs, and the fonts that carry them.
    It is a renderer's question, not the model's, since the model holds
    characters; it has to be answered before the PDF renderer is written, and
    it decides nothing above it.
-6. Which of Waterloo SCRIPT's four direction control words earn a place, and
+5. Which of Waterloo SCRIPT's four direction control words earn a place, and
    what each means in a program whose reordering is the Unicode algorithm
    (section 2.2). `.ID` has a job no Unicode mechanism does; the other three
    have to be shown to do something the algorithm and the isolates do not. It
    wants real documents that use them.
-7. The normalization form for dictionary lookup, and whether anything but a
+6. The normalization form for dictionary lookup, and whether anything but a
    lookup copy is normalized (section 2.3). It wants the first hyphenation
    dictionary.
-8. What `.WF IMBED` reads when the same pass has already written to the file.
+7. What `.WF IMBED` reads when the same pass has already written to the file.
    The two-sequence rule of section 1.5 is this design's answer and the manual
    does not settle it; a document that writes and imbeds within one pass is
    the case that tests it.
-9. Whether `.DD` and `.IM` are extended to name a library member
+8. Whether `.DD` and `.IM` are extended to name a library member
    (section 3.2).

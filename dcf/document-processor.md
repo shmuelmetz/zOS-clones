@@ -623,6 +623,17 @@ None are open.
   so it is worth reading for what a formatted page consists of. Reading it is
   not writing it, and no part of the design waits on it.
 
+- **Does an author need a control word that inserts a character, after all?**
+  His three options of 29 December 2026 are evaluated in section 3.2, and the
+  evaluation recommends against all three: concatenation already builds a word
+  (`&a1.&a2`), Unicode's own characters already say "do not break here", and
+  `.SE` with `&$U'05D0'` already names a character. The recommendation rests
+  on one assumption about documents, which is his to confirm or refute: that
+  an author wanting a single unnamed character in running text, where writing
+  two lines instead of one is a real cost, is the rare case rather than the
+  common one. If it is the common case, `.IU` earns its place and the
+  evaluation is wrong.
+
 ### Not a question but a need
 
 - BookMaster and BookManager BUILD manuals, and documents to test with. The
