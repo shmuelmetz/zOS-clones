@@ -22,12 +22,38 @@ package body Concatenations is
       C.Parts (C.Used) := (Sort => A_Library, Held => Part);
    end Append;
 
+   --  Can Target be reached from Here, Here itself counting? A chain is a
+   --  tree while it is being built and the parts are few, so this walks it.
+   function Reaches (Here : Chain; Target : System.Address) return Boolean is
+   begin
+      if Here'Address = Target then
+         return True;
+      end if;
+      for I in 1 .. Here.Used loop
+         if Here.Parts (I).Sort = A_Concatenation
+           and then Reaches (Here.Parts (I).Nested.all, Target)
+         then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Reaches;
+
    procedure Append (C : in out Chain; Part : Chain_Access) is
    begin
       Check_Room (C);
-      if Part.all'Address = C'Address then
+      --  A CYCLE IS REFUSED HOWEVER DEEP. Adding a chain that can reach this
+      --  one -- itself, or one holding it at any depth -- would make a
+      --  lookup search for ever. It is caught here, where the part can still
+      --  be refused, and not when a name is looked up.
+      if Reaches (Part.all, C'Address) then
          Diagnostics.Fail
-           (Circular'Identity, "a concatenation cannot contain itself");
+           (Circular'Identity,
+            (if Part.all'Address = C'Address
+             then "a concatenation cannot contain itself"
+             else "that concatenation holds this one, at some depth: " &
+                  "adding it would make a search for a name that no part " &
+                  "has run for ever"));
       end if;
       C.Used := C.Used + 1;
       C.Parts (C.Used) := (Sort => A_Concatenation, Nested => Part);
@@ -217,5 +243,51 @@ package body Concatenations is
       end if;
       return Gather (1);
    end Cannot_Represent;
+
+   ------------------------------------------------------------------
+   --  What is behind the winner, and where a write goes
+   ------------------------------------------------------------------
+
+   function Next_Part_Holding (C : Chain; Name : String; After : Natural)
+      return Natural is
+   begin
+      for I in After + 1 .. C.Used loop
+         if Answers (C.Parts (I), Name) then
+            return I;
+         end if;
+      end loop;
+      return 0;
+   end Next_Part_Holding;
+
+   function Parts_Holding (C : Chain; Name : String) return Natural is
+      Found : Natural := 0;
+      At_Part : Natural := Part_Holding (C, Name);
+   begin
+      while At_Part /= 0 loop
+         Found := Found + 1;
+         At_Part := Next_Part_Holding (C, Name, At_Part);
+      end loop;
+      return Found;
+   end Parts_Holding;
+
+   function Library_Of_Part (C : Chain; Index : Positive)
+      return Libraries.Library_Access is
+   begin
+      Check_Index (C, Index);
+      case C.Parts (Index).Sort is
+         when A_Library       => return C.Parts (Index).Held;
+         --  A nested chain's own first part, since a part has to denote a
+         --  library for a caller to do anything with it.
+         when A_Concatenation => return Library_Of_Part
+                                         (C.Parts (Index).Nested.all, 1);
+      end case;
+   end Library_Of_Part;
+
+   function Statistics_Held (C : Chain; Name : String)
+      return Libraries.Statistics_Support is
+     (Holding_Library (C, Name).Statistics_Held);
+
+   function Statistics_Mapping (C : Chain; Name : String) return String is
+     (Holding_Library (C, Name).Statistics_Mapping);
 
 end Concatenations;

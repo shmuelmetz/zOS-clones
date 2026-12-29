@@ -791,12 +791,62 @@ begin
          --  Parts of any kind, in search order: a directory, a tar, a plain
          --  file, in any mixture (Shmuel, 27 December 2026).
          declare
-            C : Concatenations.Chain;
+            C : aliased Concatenations.Chain;
+
+            --  A PART MAY ITSELF BE A CHAIN, which is how a DD built from
+            --  other DDs behaves (framework.md 4.1). [ and ] in the argument
+            --  list open and close such a part, so that the nesting the
+            --  design allows can actually be built:
+            --
+            --     pdsutil --concat MYLIB [ OTHER lib.tar ] third.zip
+            --
+            --  The nested chains are allocated and never freed: pdsutil
+            --  builds a chain, reads it and exits, and a chain does not own
+            --  its parts in any case.
+            Depth : Natural := 0;
+            Stack : array (1 .. 8) of Concatenations.Chain_Access;
+
+            function Current return Concatenations.Chain_Access is
+              (if Depth = 0 then C'Unchecked_Access else Stack (Depth));
          begin
             for I in 2 .. Ada.Command_Line.Argument_Count loop
-               Concatenations.Append
-                 (C, Open_Library (Ada.Command_Line.Argument (I)));
+               declare
+                  Word : constant String := Ada.Command_Line.Argument (I);
+               begin
+                  if Word = "[" then
+                     if Depth = Stack'Last then
+                        raise Constraint_Error
+                          with "concatenations nested more than" &
+                               Natural'Image (Stack'Last) & " deep are a" &
+                               " mistake, not a use";
+                     end if;
+                     declare
+                        Nested : constant Concatenations.Chain_Access :=
+                          new Concatenations.Chain;
+                        Outer  : constant Concatenations.Chain_Access :=
+                          Current;
+                     begin
+                        Concatenations.Append (Outer.all, Nested);
+                        Depth := Depth + 1;
+                        Stack (Depth) := Nested;
+                     end;
+                  elsif Word = "]" then
+                     if Depth = 0 then
+                        raise Constraint_Error
+                          with "a ] with no [ before it: a nested part has" &
+                               " to be opened before it can be closed";
+                     end if;
+                     Depth := Depth - 1;
+                  else
+                     Concatenations.Append (Current.all, Open_Library (Word));
+                  end if;
+               end;
             end loop;
+            if Depth /= 0 then
+               raise Constraint_Error
+                 with "a [ with no ] after it: the nested part was never" &
+                      " closed";
+            end if;
             Put_Line ("parts          " &
                       Ada.Strings.Fixed.Trim
                         (Natural'Image (Concatenations.Part_Count (C)),
@@ -832,16 +882,57 @@ begin
                       (if Concatenations.Cannot_Represent (C) = ""
                        then "nothing"
                        else Concatenations.Cannot_Represent (C)));
+            --  WHERE A WRITE WOULD GO IS THIS PROGRAM'S RULE, not the
+            --  chain's (Shmuel, 28 December 2026: "Should there be write in
+            --  concatenation? Why?"). A concatenation says which part
+            --  answers to a name and nothing else; pdsutil, like a DD opened
+            --  for output and like an ISPF edit, writes to the first part,
+            --  and says so here because a user who has just read that a
+            --  member comes from part 3 would otherwise expect to write
+            --  back to part 3.
+            if Concatenations.Part_Count (C) /= 0 then
+               Put_Line
+                 ("write-to       part 1 " &
+                  Concatenations.Part_Kind (C, 1) &
+                  (if Concatenations.Part_Count (C) = 1 then ""
+                   else ", by this program's rule: a member written there" &
+                        " hides any of that name further down"));
+            end if;
             for I in 1 .. Concatenations.Member_Count (C) loop
                declare
-                  Name : constant String :=
+                  Name  : constant String :=
                     Concatenations.Member_Name (C, I);
+                  Won   : constant Natural :=
+                    Concatenations.Part_Holding (C, Name);
+                  Behind : Natural :=
+                    Concatenations.Next_Part_Holding (C, Name, Won);
+                  Shadowed : String (1 .. 256);
+                  Last     : Natural := 0;
                begin
+                  --  What the winner hides. The chain cannot reach these at
+                  --  all, so a listing that named only the winner would be
+                  --  the whole truth about what is readable and none of the
+                  --  truth about what is there.
+                  while Behind /= 0 loop
+                     declare
+                        Says : constant String :=
+                          (if Last = 0 then ", also in part" else " and part")
+                          & Natural'Image (Behind) & " " &
+                          Concatenations.Part_Kind (C, Behind);
+                     begin
+                        exit when Last + Says'Length > Shadowed'Last;
+                        Shadowed (Last + 1 .. Last + Says'Length) := Says;
+                        Last := Last + Says'Length;
+                     end;
+                     Behind := Concatenations.Next_Part_Holding
+                                 (C, Name, Behind);
+                  end loop;
                   Put_Line
-                    (Name & " from part" &
-                     Natural'Image (Concatenations.Part_Holding (C, Name)) &
-                     " " & Concatenations.Part_Kind
-                             (C, Concatenations.Part_Holding (C, Name)));
+                    (Name & " from part" & Natural'Image (Won) & " " &
+                     Concatenations.Part_Kind (C, Won) &
+                     Shadowed (1 .. Last) &
+                     (if Last = 0 then ""
+                      else " (hidden: the first part holding a name wins)"));
                end;
             end loop;
          end;

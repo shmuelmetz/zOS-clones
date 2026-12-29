@@ -10,12 +10,12 @@
 --  concatenating different archive types",
 --  then "don't conflate container with concatenation".
 --
---  So a concatenation is NOT a container, and this package no longer pretends
---  that it is. A container (containers.ads) holds named members: a library, a
---  tar, a zip, a text file. A concatenation holds containers, in search
---  order, and its work is to say which of them answers to a name. A library
---  on its own is a container, not a concatenation of one part; a program that
---  wants one container asks that container.
+--  So a concatenation is NOT a library, and this package does not pretend
+--  that it is. A library (libraries.ads) holds named members: the simulated
+--  PDS, a tar, a zip, an IEBCOPY unload. A concatenation holds libraries, in
+--  search order, and its work is to say WHICH OF THEM ANSWERS to a name. A
+--  library on its own is a library, not a concatenation of one part; a
+--  program that wants one library asks that library.
 --
 --  A part may itself be a concatenation, which is how a DD built from other
 --  DDs behaves: the two sorts of part are distinct, and resolving a name
@@ -68,13 +68,13 @@ package Concatenations is
    function Holding_Library (C : Chain; Name : String)
       return Libraries.Library_Access;
 
-   --  The members of every part, in search order, each name once: a name in
-   --  two parts is reported from the part that wins.
    --  Each part's own space, in octets. A chain has no space of its own to
    --  report: the parts allocate separately, in units of their own, and a
    --  total over them would be a number no file system would honour.
    function Part_Space (C : Chain; Index : Positive) return Libraries.Space;
 
+   --  The members of every part, in search order, each name once: a name in
+   --  two parts is reported from the part that wins.
    function Member_Count (C : Chain) return Natural;
    function Member_Name (C : Chain; Index : Positive) return String;
    function Has_Member (C : Chain; Name : String) return Boolean;
@@ -86,11 +86,66 @@ package Concatenations is
    --  The union of what the parts cannot represent, named part by part.
    function Cannot_Represent (C : Chain) return String;
 
+   ------------------------------------------------------------------
+   --  What is behind the winner, and where a write goes
+   ------------------------------------------------------------------
+
+   --  The next part after After that answers to a name, 0 when there is
+   --  none. The first part holding a name wins, so every copy this reports
+   --  is one the chain cannot reach: a caller that lists members would
+   --  otherwise hide the fact that there are others.
+   function Next_Part_Holding (C : Chain; Name : String; After : Natural)
+      return Natural;
+
+   --  How many parts hold a name at all, the winner included.
+   function Parts_Holding (C : Chain; Name : String) return Natural;
+
+   --  THE LIBRARY A PART DENOTES, descending through a part that is itself
+   --  a chain, so that the answer is always a library. Raises
+   --  Libraries.Not_Found where there is no such part.
+   --
+   --  THERE IS NO WRITING HERE, and the question "where would a write go?"
+   --  is not this package's to answer (Shmuel, 28 December 2026: "Should
+   --  there be write in concatenation? Why?"). Three reasons, and the first
+   --  is the one that settles it:
+   --
+   --    * a concatenation's work is to say WHICH PART ANSWERS to a name. It
+   --      holds nothing and allocates nothing. Writing is a library's
+   --      operation, on the library's own terms;
+   --    * libraries.ads has no write operation at all -- it is a read
+   --      interface, and only the simulated PDS writes -- so a chain could
+   --      not write generically even if it wanted to. Anything it offered
+   --      would be the naming of a part, with "write" misleadingly in its
+   --      name;
+   --    * where output goes is the CALLER'S rule, and callers differ. A DD
+   --      opened for output writes to the first data set; an ISPF edit of a
+   --      member found further down saves to the first library and says so;
+   --      a compiler reading the same list writes nowhere. A chain that
+   --      answered "part 1" would be pressing one caller's policy on all of
+   --      them, in a package whose whole point is that it does not hold
+   --      things.
+   --
+   --  So a caller that means to write asks for the part it has decided on
+   --  and writes to that library. What the chain adds is only what a caller
+   --  cannot see for itself: the descent through a nested part.
+   function Library_Of_Part (C : Chain; Index : Positive)
+      return Libraries.Library_Access;
+
+   --  What the library holding a member keeps of its statistics, and how it
+   --  says so. By NAME, not by chain: a member's statistics come from the
+   --  part it was found in, as its attributes and its code page do, and a
+   --  chain of a PDS and a tar has no single answer. Raises
+   --  Libraries.Not_Found where no part holds the name.
+   function Statistics_Held (C : Chain; Name : String)
+      return Libraries.Statistics_Support;
+   function Statistics_Mapping (C : Chain; Name : String) return String;
+
    --  More parts than this in one concatenation is a mistake, not a use.
    Maximum_Parts : constant := 64;
 
-   --  Raised when a part is added past the limit, or when a chain is added
-   --  to itself, which would search for ever.
+   --  Raised when a part is added past the limit, or when the part added is
+   --  a chain from which this chain can be reached -- itself, or a chain
+   --  that holds it however deep -- which would search for ever.
    Too_Many_Parts : exception;
    Circular       : exception;
 

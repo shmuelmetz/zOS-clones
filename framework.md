@@ -246,6 +246,40 @@ day):
   concatenation of one part, which is what a DD naming one data set is
   -- distinct types, so nothing is conflated.
 
+**There is no writing in a concatenation, and where output goes is not its
+question** (Shmuel, 28 December 2026: "Should there be write in
+concatenation? Why?"). A concatenation's work is to say which part answers to
+a name; it holds nothing and allocates nothing. Writing belongs to a library,
+on the library's own terms -- and `libraries.ads` has no write operation at
+all, since it is a read interface and only the simulated PDS writes, so a
+chain could not write generically if it tried. Nor does it answer "where would
+a write go?": a DD opened for output writes to the first data set, an ISPF
+edit of a member found further down saves to the first library and says so,
+and a compiler reading the same list writes nowhere. That is the caller's
+rule, and a chain that answered "part 1" would press one caller's policy on
+all of them. What the chain gives a caller that means to write is only what
+the caller cannot see for itself: `Library_Of_Part`, the library a part
+denotes, descending through a part that is itself a chain.
+
+**A name in more than one part is shadowed, and a caller can see it.** The
+first part holding a name wins, so the copies behind it are not reachable
+through the chain at all; a listing that showed only the winner would hide
+that. A chain therefore walks on (`Next_Part_Holding`), and a program that
+writes into the first part a name a later part holds says what it has just
+hidden. That is the least astonishing behaviour (section 8, rule 0d), not an
+extra: on z/OS it is the commonest surprise a concatenation produces.
+
+**A cycle is refused however deep it is.** A part that is a chain may not be
+one from which this chain can be reached: not only "a concatenation cannot
+contain itself", but A containing B containing A, which would search for
+ever. Reachability is checked when the part is added, where it can still be
+refused, and not when a name is looked up.
+
+**A member's statistics contract comes from the part it was found in**, as its
+attributes and its code page do: `Statistics_Held` and `Statistics_Mapping` of
+a chain take a member name, because the answer is the holding library's and a
+chain of a PDS and a tar has no single answer.
+
 What the four kinds of source differ in is **numbering**, so numbering
 belongs to the class: every source answers how many lines it has and what
 each line's text is, and says whether it carries numbers of its own.

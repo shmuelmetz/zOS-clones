@@ -154,7 +154,20 @@ Six differences a user may meet:
    recovered generation **becomes** the current copy rather than being copied
    into it, so the library never holds the same content twice -- a difference
    from the behaviour before 28 December 2026, in the user's favour.
-7. **A concatenation reports space part by part, in octets, and never a
+7. **A concatenation resolves names and nothing else.** The first part
+   holding a name wins, as on z/OS; a member's attributes, its code page and
+   its statistics contract come from the part it was found in; a part may
+   itself be a concatenation, and `[` `]` in `--concat`'s argument list build
+   one. A name held by more than one part is **shadowed**: the copies behind
+   the winner cannot be reached through the chain at all, so they are named
+   (`also in part 2 pds`) rather than passed over. A cycle is refused when
+   the part is added, however deep it lies. There is **no writing in a
+   concatenation**, and it does not say where a write would go: that is the
+   caller's rule -- `pdsutil` writes to the first part, as a DD opened for
+   output and an ISPF edit do, and its `write-to` line says so in its own
+   name. What the chain gives a would-be writer is `Library_Of_Part`, the
+   library a part denotes, descending through a nested part.
+8. **A concatenation reports space part by part, in octets, and never a
    total** (Shmuel, 28 December 2026: "it's an allocation and chaining issue,
    not just quota"). The parts allocate separately, each on its own volume in
    a cluster of its own size, and a tar or a zip allocates nothing of its
