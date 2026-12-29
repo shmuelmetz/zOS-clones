@@ -1421,7 +1421,14 @@ begin
             Reclaimed : constant Natural := Libraries.PDS.Compress (L);
          begin
             Libraries.PDS.Save (L);
-            Put_Line ("reclaimed" & Natural'Image (Reclaimed) & " sectors");
+            --  Clusters, the unit a library is counted in, and the unit
+            --  --space reports. It said "sectors" until 28 December 2026,
+            --  which was a survivor of the rename and told the user a number
+            --  in a unit nothing here charges in.
+            Put_Line ("reclaimed" & Natural'Image (Reclaimed) &
+                      " clusters of" &
+                      Natural'Image (Libraries.PDS.Cluster_Octets (L)) &
+                      " octets");
          end;
 
       elsif Command = "--delete" then

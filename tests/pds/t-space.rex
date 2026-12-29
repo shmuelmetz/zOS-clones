@@ -9,7 +9,7 @@
 
    And his ruling of the same day on the structure: "compress is a sign that
    you designed the wrong data structure". So the default here is a free list
-   -- a freed sector goes back at once and is handed to the next member that
+   -- a freed cluster goes back at once and is handed to the next member that
    needs it -- and the original's behavior, where only a compress reclaims
    what a deletion freed, is a mode asked for by name (reuse=compress) for
    fidelity. Both are tested: the structure, and the emulation.
@@ -126,7 +126,7 @@ call check 'the library is left as it was', ,
 /* Deleting makes room at once: no compress, no utility, no advice. */
 call run exe, '--delete' quoted(lib) 'BIG'
 call run exe, '--add' quoted(lib) 'ALSOBIG' quoted(big)
-call check 'the freed sectors are handed to the next member', ,
+call check 'the freed clusters are handed to the next member', ,
     run(exe, '--list' quoted(lib))~pos('ALSOBIG') > 0, .true
 
 /* The emulation, asked for by name: there the space goes as it does on the
@@ -145,6 +145,12 @@ call check 'and the free space does not grow', ,
 out = run(exe, '--compress' quoted(emul))
 call check 'and there a compress reclaims it', ,
     out~caselessPos('reclaimed' 1) > 0, .true
+/* And in the unit a library is counted in, not the device's: the message
+   said "sectors" until 28 December 2026, which was a survivor of the
+   rename (framework.md 4.3, "A sector is the volume's, not the
+   library's"). */
+call check 'and says the unit it reclaimed them in', ,
+    out~caselessPos('clusters of') > 0, .true
 
 /* Replacing a member: the old space comes back at once under the structure,
    and is left behind only where the original is being emulated. */

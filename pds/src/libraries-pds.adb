@@ -863,8 +863,8 @@ package body Libraries.PDS is
 
    --  What a member of this many octets occupies. A file occupies whole
    --  clusters -- that is what the file system takes away from the volume --
-   --  and the count is given in sectors, the unit of transfer, which is what
-   --  the allocation is stated in. An empty member occupies nothing.
+   --  the count is given in clusters, which is what the allocation is stated
+   --  in. An empty member occupies nothing.
    function Clusters_For (L : Handle; Octets : Natural) return Natural is
    begin
       if L.Cluster_Size = 0 then
@@ -908,7 +908,7 @@ package body Libraries.PDS is
       return Total;
    end Used_Clusters;
 
-   --  Under the structure this is always 0: a freed sector goes straight
+   --  Under the structure this is always 0: a freed cluster goes straight
    --  back to the free list. It is not 0 only while the original's behavior
    --  is being emulated.
    function Wasted_Clusters (L : Handle) return Natural is
@@ -956,7 +956,7 @@ package body Libraries.PDS is
          return;
       end if;
       --  Only a library emulating the original can be short of room while
-      --  holding sectors it has already freed, so only there can a compress
+      --  holding clusters it has already freed, so only there can a compress
       --  be the answer; under the free list there is nothing to compact.
       Diagnostics.Fail
         (Out_Of_Space'Identity,
@@ -1207,7 +1207,7 @@ package body Libraries.PDS is
 
       --  The old copy's space goes first, because that is what the real
       --  thing does: the new copy is written elsewhere in the allocation
-      --  and the old sectors are left behind.
+      --  and the old clusters are left behind.
       Freed := Clusters_For (L, L.Entries (At_Index).Attr.Octet_Length);
       Attr.Octet_Length := Content'Length;
 

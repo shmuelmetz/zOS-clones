@@ -132,7 +132,7 @@ package Libraries.PDS is
    --
    --  Shmuel, 28 December 2026: "compress is a sign that you designed the
    --  wrong data structure". He is right, and the default has changed: this
-   --  library's own structure keeps the freed sectors in a free list and
+   --  library's own structure keeps the freed clusters in a free list and
    --  hands them to the next member that needs them, so nothing has to be
    --  compacted and no user has to be told to run a utility to get back
    --  space that was never anybody else's.
@@ -209,7 +209,7 @@ package Libraries.PDS is
    function Directory_Octets (L : Handle) return Natural;
 
    --  Sectors a member of this many octets would take: whole clusters, as on
-   --  the volume, expressed in the sectors they come to.
+   --  the volume, expressed in the clusters they come to.
    function Clusters_For (L : Handle; Octets : Natural) return Natural;
 
    --  Add a member. The name must be a member name (member_names.ads) and
@@ -253,8 +253,9 @@ package Libraries.PDS is
    No_Such_Generation : exception;
 
    --  Reclaim the waste, as IEBCOPY's COPY to itself does. Answers the
-   --  sectors reclaimed. On a library that reclaims at once there is never
-   --  anything to do, and this answers 0 rather than complaining.
+   --  CLUSTERS reclaimed -- the unit a library is counted in. On a library
+   --  that reclaims at once there is never anything to do, and this answers 0
+   --  rather than complaining.
    function Compress (L : in out Handle) return Natural;
 
    --  Raised by Add_Member. Text: the name, and that the library has it.

@@ -313,7 +313,7 @@ follows. Line operations are the editors' workspace's (4.2).
 
 **The structure** (Shmuel, 28 December 2026: "compress is a sign that you
 designed the wrong data structure"). It is, and this one does not need one.
-A freed sector goes back to the library's free list and is handed to the next
+A freed cluster goes back to the library's free list and is handed to the next
 member that needs it, so nothing is ever compacted and no user is told to run
 a utility to recover space that was never anybody else's. That is the default
 and the only structure here.
@@ -469,7 +469,7 @@ is what makes it safe: no member can collide with a generation file. Opening
 a library passes over those files rather than refusing them.
 
 A generation is a copy, so it occupies the library it is kept in and is
-counted in the used sectors. A library that counted only current copies would
+counted in the used clusters. A library that counted only current copies would
 promise room that is not there.
 
 #### The directory
@@ -494,8 +494,8 @@ So the geometry is read from the volume the library sits on
 (`pds/src/volume_geometry.ads`, one body per operating system: the file
 system's cluster from GetDiskFreeSpaceW or statvfs, and the device's own
 sector from the alignment query or sysfs), a member is charged whole
-clusters, and the counts are given in sectors because that is the unit of
-transfer. What a library states is its allocation -- how much room it is to
+clusters, and the counts are given in clusters, the unit the file system
+allocates in. What a library states is its allocation -- how much room it is to
 have -- which is a simulated quota and no device's property. Space is
 simulated only where the volume answered and the library states an
 allocation; otherwise the counts answer 0, meaning "not modelled" rather than
