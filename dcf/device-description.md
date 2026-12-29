@@ -1,0 +1,201 @@
+# Device descriptions
+
+What a logical output device is in this implementation, what a description of
+one says, where descriptions live, and what happens when one is wrong.
+
+Drafted by Claude (Opus 5) for the zOS-clones project, 28 December 2026, at
+Shmuel's "now do the design you left out": [script-command.md](script-command.md)
+had said a device description "should be a file the user may write" and left it
+there, which is the thing rule 12 forbids -- a known shape with the work
+behind it.
+
+Grounded in the *SCRIPT/VS Language Reference* SH35-0070-07 (DCF Release 4.0),
+"DEVICE: Specify a Logical Output Device" and the three tables that follow it,
+read 28 December 2026.
+
+## 1. What the original has, and what it tells us
+
+The original's `DEVICE` option names a **logical** device, not a physical one:
+a name such as `TERM`, `1403`, `3820A`, `4250B4` or `PG1A90`, which stands for
+a set of formatting decisions. Its tables give, per logical device, exactly
+these columns: the intended output device, **lines per inch**, **page size**
+(width and length), **margins** (bind, top, bottom) and **line length**; the
+page-device table adds the fonts, with the warning that "Mixing different
+fonts in a document may cause problems". The devices come in families -- `3820A`,
+`3820A90`, `3820A180`, `3820A270`, `3820L`, `3820A4`, `3820B4`, `3820B5` --
+which differ in rotation and paper size and agree in everything else.
+
+Three conclusions, and they are the design:
+
+1. A device is **data, not code**. Everything the tables hold is measurements
+   and names. A new device is a new row, so in this implementation a new
+   device is a new file, and the ones we ship are files of the same kind --
+   no built-in table in the program, nothing a user cannot read or copy.
+2. The families mean a description must be able to **say what it is like**.
+   Eight descriptions that repeat one geometry and differ in rotation is the
+   kind of duplication that goes wrong in the eighth copy.
+3. "Logical" is the load-bearing word. A description does not drive a printer;
+   it tells the formatter how wide the text may be, how tall the page is, and
+   what the renderer may assume. What actually prints is the renderer's
+   business, and a renderer may refuse a device it cannot serve.
+
+## 2. The file
+
+A description is a text file, one `name = value` per line, `#` beginning a
+comment, in the project's own tagged-value style rather than anything new to
+learn. Its name is the device's name; its suffix is `.dev`.
+
+    # 1403 -- the line printer, as the original's table has it
+    class       = line
+    like        = base-line
+    lines-inch  = 6
+    page-width  = 13.2i
+    page-length = 11i
+    line-length = 132c
+    bind        = 0i
+    top         = .5i
+    bottom      = .5i
+    reorder     = no
+    code-page   = 037
+
+**Every measurement carries its unit**, and there are no bare numbers except
+counts: `i` inch, `cm`, `mm`, `p` point, `c` character cell, `l` line. A bare
+number is refused, naming the field -- because the original's own tables mix
+`132` (characters), `6` (lines per inch) and `11i` (inches) in adjacent
+columns, and a reader who has to know which is which has been set a trap.
+
+### 2.1 The fields
+
+| Field | Of class | What it says |
+|---|---|---|
+| `class` | all | `line`, `page` or `none` -- `none` for a renderer that paginates for itself, such as DocBook or Markdown |
+| `like` | all | the description this one starts from, section 2.2 |
+| `lines-inch` | line, page | vertical pitch |
+| `page-width`, `page-length` | line, page | the sheet |
+| `line-length` | line | the text width, in characters where the device is a character device |
+| `bind`, `top`, `bottom`, `left`, `right` | line, page | margins; `bind` is the original's own name for the gutter |
+| `columns` | page | how many text columns the page is set in |
+| `rotation` | page | `0`, `90`, `180`, `270`, as the original's `A90` and `A270` families carry |
+| `fonts` | page | the fonts available, in the order the document's font numbers take |
+| `reorder` | all | whether the device may be given text out of order (the original's `.DR` and reversion), which decides whether a renderer may stream |
+| `code-page` | all | the page the output is written in, where the renderer writes octets |
+| `resolution` | page | dots per inch, where a renderer needs it |
+| `intended` | all | prose: the physical device this stands for. Documentation, never read by the program |
+
+A field that the class does not take is refused, naming the field and the
+class -- `columns` on a `line` device is a mistake worth hearing about, not
+something to ignore.
+
+### 2.2 `like`, and why not inheritance of the usual sort
+
+`like = <name>` means: start from that description, then apply the lines
+below. One level of mechanism, and the properties that matter are:
+
+  * the base is resolved by the same search as any description (section 3), so
+    a shop may override a shipped base by putting its own earlier in the
+    chain;
+  * a cycle is refused, naming every description in it, because that is a
+    typing mistake that otherwise hangs;
+  * the depth is bounded (eight, as the imbed nesting is) and the bound is
+    reported rather than silent;
+  * **what a description inherited is reportable**: `pscript --show-device
+    3820A90` prints every field with the file it came from, which is the only
+    way a user can answer "why is this page 8.5 inches wide" without reading
+    four files.
+
+There is no multiple `like`, no overriding of one field by two bases, and no
+ordering subtlety to learn. The original's families are a chain, so a chain is
+what the design has.
+
+## 3. Where descriptions live
+
+They are members of the `Devices` chain -- one of the library roles of
+[script-command.md](script-command.md) section 2 -- so:
+
+    pscript GUIDE dialect=dcf4 device=1403
+    pscript GUIDE dialect=dcf4 device=1403 libraries.devices=mysite:shipped
+
+The shipped descriptions are a library like any other. A site's own
+descriptions go in front of it, which is how a shop corrects the `1403` it
+actually has without editing anything of ours, and the first part holding a
+name wins as in every other chain, with shadowing reported.
+
+`device=` may also name a **file** outright, by the quoting rule of section
+2.2 of the command specification: a user trying out a description does not
+have to put it in a library first.
+
+## 4. What is refused, and what is defaulted
+
+**Nothing is defaulted.** A description states every field its class requires,
+and a missing one is refused, naming the field, the class and the file. This
+follows the code page service, which has "no default page, no substitution"
+(codepage/README.md): a document formatted for a device whose page length was
+quietly assumed is worse than one that would not format, because the mistake
+is discovered after printing.
+
+| Wrong | What happens |
+|---|---|
+| a required field missing | refused: the field, the class, the file, and if it came through `like`, the chain searched |
+| a bare number where a measurement is wanted | refused: the field and the units it may take |
+| a field the class does not take | refused: the field and the class |
+| an unknown field | refused: the field and the file. An unknown field is a typing mistake or a description from a later version of this program; ignoring it would make both silent |
+| a `like` cycle, or one deeper than the bound | refused: every description in the cycle, or the chain and the bound |
+| a renderer that cannot serve the device | refused by the renderer, naming the renderer, the device and the field it could not honour -- a PDF renderer has no use for `line-length` in characters, and a text renderer cannot place fonts |
+
+A refusal happens **before any output is written**, which is the rule that a
+failed command changes nothing (framework.md section 8, rule 0e) applied here:
+the description is read and checked when the run starts, not when the first
+page is laid out.
+
+## 5. What the program does with one
+
+    type Device is tagged private;                    --  Devices.Device
+    function Described (Name : String; In_Chain : …) return Device;
+    function Class_Of (D : Device) return Device_Class;
+    function Measure (D : Device; Field : Field_Name) return Measurement;
+    function Fonts (D : Device) return Font_List;
+    function May_Reorder (D : Device) return Boolean;
+    function Source_Of (D : Device; Field : Field_Name) return Source_Name;
+
+`Source_Of` is in the interface and not only in a diagnostic, because
+`--show-device` and the refusals both need it, and a field's provenance is the
+one thing a user asks about a description they did not write.
+
+The formatter asks a `Device` for geometry; it never asks what the device is
+called. A `Renderer` takes the `Device` and may refuse it (section 4). That is
+the whole coupling: one direction, and no renderer-specific field in the
+description -- when a renderer needs something only it can use, that is a
+field of the **document's** own setting or a `@`-option (command
+specification, section 4), not a device field that other renderers must
+ignore.
+
+## 6. What we ship
+
+Enough to be honest, not a catalogue of 1980s printers:
+
+| Name | Class | For |
+|---|---|---|
+| `base-line`, `base-page` | line, page | the bases the rest are `like` |
+| `text` | line | the default: the output format section 5 of document-processor.md says to write first |
+| `terminal` | line | a terminal of the width the environment reports, and 66 lines |
+| `1403`, `3800` | line | the original's own line devices, by its tables' measurements |
+| `a4`, `letter` | page | plain page devices for the PDF renderer |
+| `none` | none | for renderers that paginate for themselves |
+
+The original's named devices are added as the tables are transcribed, each
+with its `intended` line saying what it stands for. A device nobody can test
+is still worth shipping as data -- it is a row in a table, and a user with that
+printer can correct it without a build.
+
+## 7. Still to be settled
+
+1. Whether `columns` belongs here at all, or is the document's (`.CD` sets
+   columns in the document). It is in the table because the page-device
+   families differ in it, but a document that sets columns and a device that
+   declares them can disagree, and which wins is a ruling not yet made.
+2. The font list's form, which waits on how fonts are named at all -- a
+   question for the PDF renderer, not for this file.
+3. Whether `terminal` may read the width from the environment at run time,
+   which would make one field of one description not data. It probably may,
+   but then `--show-device` must say "from the environment" and not a number
+   that will be different tomorrow.

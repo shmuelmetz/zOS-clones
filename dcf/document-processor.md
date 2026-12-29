@@ -150,6 +150,9 @@ it is paid even when the output is text. It is paid anyway: retro-fitting it
 would mean rewriting the model, every macro's expansion and every renderer,
 which is the mess the repository's rules exist to avoid.
 
+A logical output device is described by a file, not a table in the program:
+[device-description.md](device-description.md).
+
 **The command that runs all this** -- its parameters, where a setting may come
 from, the environment variables, and the data structures and classes a run is
 made of -- is [script-command.md](script-command.md).

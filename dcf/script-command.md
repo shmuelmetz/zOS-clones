@@ -107,7 +107,13 @@ run, and the command line overrides it. One mechanism, with an original behind
 it, rather than an invention.
 
 **A role is a type, not a name.** `Library_Role` is `(Text, Macros, Segments,
-Fonts, Dictionaries, Profile, Output)`, and the run holds a chain per role.
+Fonts, Dictionaries, Devices, Profile, Output)`, and the run holds a chain per
+role. All of them exist from the start, including the ones nothing uses yet:
+the alternative is to add a role later, which means finding every place that
+assumed there were five and teaching it there are six -- the bardak rule 12
+exists to prevent. A role whose chain is empty costs an empty chain, and a
+reference to it refuses with the role's name, which is a better error than
+"library not found".
 This project's `Concatenations` is what a chain is, so the original's limits
 -- eight libraries in CMS, one in TSO "although multiple libraries may be
 concatenated by preallocating a DDname of SCRPTLIB" -- are not reproduced: any
@@ -262,14 +268,33 @@ document that reads it gets either a lie or an error. So:
 |---|---|---|
 | `passes=1` (default) | format and write in one pass, as the original with neither option | 1 |
 | `passes=N` | N passes, output after the last | N |
-| `passes=settle` | repeat until a pass changes no forward reference's value, then one more, which writes; stop at `passes-limit=` | the limit, and the fact that it is the limit is documented |
+| `passes=settle` | repeat until a pass changes no forward reference's value, then one more, which writes; stop at `passes-limit=` | `0` while settling, then the real count on the writing pass |
 
 `settle` stays, because the original's own advice -- try `TWOPASS`, and if the
 references are still wrong try more -- is a user doing by hand what a program
-can do. But it is not the default, it answers `&$PSNO` with the limit, and a
-document that will not settle stops at the limit **and the message names the
-reference that oscillated**. `passes-limit=` defaults to 4, the original's own
-maximum, and is a setting because the original's is settable too.
+can do. It is not the default, and a document that will not settle stops at
+the limit **and the message names the reference that oscillated**.
+`passes-limit=` defaults to 4, the original's own maximum, and is a setting
+because the original's is settable too.
+
+**And `&$PSNO` answers `0` while settling.** The earlier draft said it would
+answer the limit; that was wrong, and in the way that matters: a document
+which sizes something by `&$PSNO`, or writes "page n of &$PSNO passes", would
+be told a number that is not the number of passes but a bound nobody intends
+to reach. `0` is not a count, so a document that tests `&$PSNO` for a count
+gets an answer that cannot be mistaken for one, and a document may test for
+`0` to mean "running until it settles". On the writing pass -- which is known
+to be the last when it starts -- `&$PSNO` and `&$PASS` both carry the real
+number, so a document that prints the count in a trailer prints a true one.
+The rule is stated in the dialect's own documentation, because it is visible
+to documents and so it is part of the language this implementation offers,
+not an internal matter.
+
+`passes=settle` is therefore refused with `names=cms` or `names=tso`: those
+conventions exist to process documents written for those shops, and such a
+document may read `&$PSNO` expecting the original's semantics. Under
+`names=native` the document was written for this program and the rule above
+is documented for it.
 
 **The error policy and the pass count are one decision.** The original couples
 them -- without `CONTINUE` the second pass does not begin unless the first was
@@ -328,14 +353,14 @@ adds an option without a change to this command.
 
 | Ours | The original's | Default | Note |
 |---|---|---|---|
-| `libraries.text=`, `.macros=`, `.segments=`, `.fonts=`, `.dictionaries=` | `SEARCH`, `LIB`, `SEGLIB`, `FONTLIB`, `TLIB` | the document's own library for `text`, else none | one chain per role, section 2 |
+| `libraries.text=`, `.macros=`, `.segments=`, `.fonts=`, `.dictionaries=`, `.devices=` | `SEARCH`, `LIB`, `SEGLIB`, `FONTLIB`, `TLIB`, -- | the document's own library for `text`, else none | one chain per role, section 2 |
 | `profile=`, `noprofile` | `PROFILE`, `NOPROF` | the dialect's standard profile | |
 | `names=` | -- | `native` | which derivation rule, section 2.1 |
 | `input-is-handle` | `SORCDD`, `NOSORCDD` | off | the operand names something the environment bound, not a path |
 | `dialect=` | -- | **required** | never guessed |
 | `passes=`, `passes-limit=` | `FPASSES`, `TWOPASS` | 1, 4 | section 3 |
 | `continue=` | `CONTINUE`, `NOCONT` | `no` | severity is the message's, section 3 |
-| `device=` | `DEVICE` | `text` | a logical device, as the original's is |
+| `device=` | `DEVICE` | `text` | a logical device, as the original's is: [device-description.md](device-description.md) |
 | `format=` | `PSOUT`, `CTF` in their way | `text` | which renderer |
 | `out=`, `messages=` | `FILE`, `PRINT`, `TERM`, `MESSAGE` | standard output, standard error | separate |
 | `answers=`, `contents=`, `written=` | the `DSMTERMI`, `DSMUTTOC` and `DSMUTWTF` file-ids | the terminal; none; none | the named streams of section 2.3, settable from either end |
@@ -389,7 +414,69 @@ editor formatting two documents in two windows, and a test suite running cases
 in sequence are the same requirement, and it is cheaper to meet now than to
 retrofit.
 
-## 7. Classes
+## 7. Messages, and what a message carries
+
+The original's `MESSAGE` option is the model, and its default says what a
+message is: "a short message that includes the message text and the line
+number and text of the input last read when the error was detected". Its three
+parameters each name something a user sometimes needs and usually does not --
+`ID` adds the message identifier, `TRACE` lists "the sequence of imbedded
+files, from the file that includes the next line after the error input line,
+backward to the primary input file", and `DELAY` accumulates messages in the
+`DSMUTMSG` file and appends them to the output instead of interleaving them.
+
+Ours makes two of those three unconditional, because they cost nothing here
+and withholding them is how a user ends up unable to find an error:
+
+| Always | What |
+|---|---|
+| the identifier | every message has one, and it is printed. The original's `ID` is a parameter because a 3270 line is 80 columns wide; ours has no such excuse |
+| where | the source, the line, and the column where a column means anything |
+| the imbed chain | the stack from the failing line back to the primary input, printed **when the failing source is not the primary input** -- which is the original's `TRACE`, given when it tells the user something |
+| what was open | the tag or macro open at that line, and the control word or tag that failed, in the form the user wrote rather than only what it expanded to |
+
+| By setting | What |
+|---|---|
+| `messages=` | where they go, section 2.3 |
+| `messages-when=interleaved\|appended` | the original's `DELAY`: appended is for a terminal that is also showing the document |
+| `trace=` | the run's own doings, which is a different thing from a message about the document |
+
+**Severity is the message's, not the option's.** The original: with `CONTINUE`,
+processing goes on "unless a severe or terminal error is encountered". So each
+message carries a severity, and the command's `continue=` decides only what
+happens at the severities where there is a choice:
+
+| Severity | Means | `continue=no` | `continue=yes` |
+|---|---|---|---|
+| `warning` | the document is odd but the output is what it asked for | goes on | goes on |
+| `error` | the output is not what the document asked for | stops | goes on |
+| `severe` | the formatter cannot do what was asked | stops | stops |
+| `terminal` | the run cannot continue at all | stops | stops |
+
+**The message channel is established before any other setting is
+interpreted.** The original says so in its own way -- "The MESSAGE option
+should always be specified before any other command option" -- and the reason
+is plain: a complaint about option two has nowhere to go if option five says
+where messages live. So the command reads `messages=` and
+`messages-when=` out of every channel first, settles them, and only then
+interprets the rest; a bad `messages=` is reported on the default sink, which
+is the one case where a diagnostic must not trust the settings.
+
+## 8. Exit status
+
+| Exit | Meaning |
+|---|---|
+| 0 | formatted; nothing above a warning |
+| 1 | formatted, with errors; the output was written and the messages say what was wrong |
+| 2 | not formatted: the document, a library, a device description or an option was wrong |
+| 3 | not formatted: the program could not do what it was asked -- out of space, a source that vanished, an internal check |
+
+The status is never the whole report: it says which of four things happened
+and the messages say what. A caller that is not a shell -- an editor, the test
+suite -- gets the `Outcome`, which carries the counts by severity, the passes
+run and whether output was written, and never has to parse a number.
+
+## 9. Classes
 
 | Abstract | Subclasses | Why abstract |
 |---|---|---|
@@ -412,14 +499,17 @@ state, created per run.
 `Library_Role` is an enumeration and the chains are an array over it, so that
 adding a role is one line and no new mechanism (section 2).
 
-## 8. Still open
+## 10. Still open
 
-1. What `&$PSNO` should answer under `passes=settle`. The design says the
-   limit; a document that sizes a table by it would be misled, and the
-   alternative is to refuse `&$PSNO` under `settle` outright.
-2. Whether the `Segments`, `Fonts` and `Dictionaries` roles are worth having
-   before anything uses them. They are in the table because the original's
-   name spaces are the design, but the chains for them may be empty for a long
-   time.
-3. Whether a device description is a file the user may write. It should be,
-   and it needs a specification of its own.
+Each of these is a ruling that needs something not yet designed, not a
+question being deferred.
+
+1. Whether a document's `.CD` columns or a page device's `columns` wins when
+   they disagree -- [device-description.md](device-description.md) section 7,
+   where it belongs, since it is about the device.
+2. How the deferred side effects of section 3 interact with `.WF` to a source
+   the document later reads back. Nothing in the original forbids it, and the
+   answer wants the workspace comparison of framework.md section 4.2 first.
+3. Whether `trace=io` should report deferred side effects at the point they
+   were met, the point they were performed, or both. Both costs two lines a
+   side effect and is probably right; it waits on seeing one run.
