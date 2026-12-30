@@ -1,0 +1,17 @@
+--  devices.gpr -- the device description reader and the command that reports
+--  what it refuses (dcf/device-description.md).
+project Devices is
+   for Source_Dirs use ("src");
+   for Main use ("devcheck.adb");
+   for Object_Dir use "../build/dcf/obj";
+   for Exec_Dir use "../build/dcf";
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        ("-g", "-O2", "-gnat2022", "-gnatwa", "-gnatVa", "-gnata");
+   end Compiler;
+
+   package Builder is
+      for Default_Switches ("Ada") use ("-j0");
+   end Builder;
+end Devices;

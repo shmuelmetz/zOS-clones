@@ -48,7 +48,9 @@ command.
 ## The targets
 
 `make codepage`, `make recordio`, `make pds` build the three shared services
-in the order the specifications call for; `make all` is the three. `make test`
+in the order the specifications call for, and `make dcf` builds the device
+description reader and the `devcheck` command the DCF tests drive
+(`dcf/devices.gpr`, output in `build/dcf`); `make all` is the four. `make test`
 runs every suite through `tests/run-tests.rex`; a suite whose program is not
 built says so and is skipped, never silently passed.
 

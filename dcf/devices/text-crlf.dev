@@ -1,0 +1,14 @@
+# text-crlf -- the text device for a destination whose files end a line with
+# CR LF: Windows, and anything reading the file there.
+#
+# Shmuel asked on 29 December 2026 whether text should be lf or crlf "on this
+# platform". Both, and that is the point of a description: text is lf because
+# the platform order is Linux, macOS, Windows, BSD and the first of them ends
+# a line with X'0A'. A file written for Windows is this description, one line
+# different from its base, named at the command rather than decided by the
+# build. Nothing in the program knows which platform it is running on, so a
+# document formatted here for a Linux reader comes out with line feeds.
+class       = line
+like        = text
+nl          = crlf
+intended    = a plain text file read on Windows, lines ending CR LF

@@ -9,134 +9,186 @@
 
    Two of these cases are mistakes that were actually made and corrected on
    29 December 2026: a 1403 given a newline character, and a 1403 that
-   inherited a bs from its base.
+   inherited a bs from its base. A third is what the first correction got
+   wrong in its turn -- a line feed beside a carriage control byte, which is
+   an ordinary ANSI print file and was briefly refused.
+
+   Needs build/dcf/devcheck (make dcf); skipped with a message, never
+   silently, where it is not built.
 
    Written with LLM assistance from Claude (Opus 5) for Seymour J. Metz
    (Shmuel), 29 December 2026. License: MIT, with the repository. */
 
-sep = .file~separator
-shipped = '..'sep'..'sep'dcf'sep'devices'
-scratch = 'tmp-devices'
-call SysMkDir scratch
-dirs = .array~of(scratch)
+repo = path('..', '..')
+exe = path(repo, 'build', 'dcf', 'devcheck.exe')
+if \ .File~new(exe)~exists then do
+    exe = path(repo, 'build', 'dcf', 'devcheck')
+    if \ .File~new(exe)~exists then do
+        say 'skip: build/dcf/devcheck is not built; run make dcf'
+        return 0
+    end
+end
 
-/* The nine we ship. base-line is a base: partial on purpose, so it is asked
-   only what a base is asked. */
-call check 'the shipped 1403 passes',          deviceCheck('1403', .array~of(shipped))~items, 0
-call check 'the shipped text passes',          deviceCheck('text', .array~of(shipped))~items, 0
-call check 'the shipped terminal passes',      deviceCheck('terminal', .array~of(shipped))~items, 0
-call check 'the shipped letter passes',        deviceCheck('letter', .array~of(shipped))~items, 0
-call check 'the shipped a4-landscape passes',  deviceCheck('a4-landscape', .array~of(shipped))~items, 0
-call check 'base-line is not a device',        (deviceCheck('base-line', .array~of(shipped))~items > 0), 1
-call check 'base-line passes as a base',       deviceCheck('base-line', .array~of(shipped), 1)~items, 0
+sep = .File~separator
+shipped = path(repo, 'dcf', 'devices')
+
+/* What we ship, as it stands. The whole directory in one run, so that a
+   description added without a check is caught too. */
+all = run(exe, '"'shipped'"')
+call check 'every shipped description passes', refused(all), 0
+call check 'the shipped 1403 passes',     okLine(all, '1403'), 1
+call check 'the shipped text passes',     okLine(all, 'text'), 1
+call check 'the shipped terminal passes', okLine(all, 'terminal'), 1
+call check 'base-line passes as a base',  pos('a base:', all) > 0, 1
 
 /* What a field inherited remembers: the 1403 takes left from its base, and
    says so, which is what --show-device is for. */
-res = deviceResolve('1403', .array~of(shipped))
-call check 'an inherited field names its file', res['origin']['left'], 'base-line.dev'
-call check 'a stated field names its own file', res['origin']['line-length'], '1403.dev'
-call check 'the chain is the device then its base', res['chain']~toString('l', ' '), '1403 base-line'
+show = run(exe, '--show "'shipped'" 1403')
+call check 'an inherited field names its file', hasLine(show, 'left', 'base-line.dev'), 1
+call check 'a stated field names its own file', hasLine(show, 'line-length', '1403.dev'), 1
+call check 'the chain is the device then its base', pos('1403 -> base-line', show) > 0, 1
 
 /* A complete line device, to vary one field at a time. */
-good = 'class = line;lines-inch = 6;page-width = 8.5i;page-length = 11i;' || -
-       'line-length = 80c;bind = 0i;top = 0i;bottom = 0i;left = 0i;right = 0i;' || -
-       'direction = ltr;reorder = no;code-page = 8859-1;nl = lf;' || -
-       'carriage-control = none;bs = destructive'
+work = value('TEMP',,'ENVIRONMENT')
+if work == '' then work = '.'
+work = work || sep || 'zos-clones-devices-test'
+call cleanUp work
+call SysMkDir work
 
-call writeDev scratch, 'good', good
-call check 'a complete line device passes', deviceCheck('good', dirs)~items, 0
+good = 'class = line;lines-inch = 6;page-width = 8.5i;page-length = 11i;' ,
+    || 'line-length = 80c;bind = 0i;top = 0i;bottom = 0i;left = 0i;' ,
+    || 'right = 0i;direction = ltr;reorder = no;code-page = 8859-1;' ,
+    || 'nl = lf;carriage-control = none;bs = destructive'
+
+call writeDev work, 'good', good
+call check 'a complete line device passes', refused(run(exe, '"'work'" good')), 0
 
 /* Overprinting is done one way. A control byte and a backspace together is
    the description saying it twice and differently, and is refused; either
    alone is a device. A line feed beside a control byte is not a conflict at
-   all: an ANSI print file on a byte-stream system is exactly that. */
-call writeDev scratch, 'both', changed(good, 'carriage-control = none', 'carriage-control = ansi')
-call check 'bs beside a carriage control is refused', refusedFor('both', dirs, 'two ways to overprint'), 1
+   all: an ANSI print file on a byte-stream system is exactly that (Shmuel,
+   29 December 2026: "an output stream to a printer is still going to a
+   file"). */
+call writeDev work, 'both', changed(good, 'carriage-control = none', 'carriage-control = ansi')
+call check 'bs beside a carriage control is refused', saysAbout(exe, work, 'both', 'two ways to overprint'), 1
 
-call writeDev scratch, 'asa', changed(changed(good, 'carriage-control = none', 'carriage-control = ansi'), ';bs = destructive', '')
-call check 'a line feed with a control byte passes', deviceCheck('asa', dirs)~items, 0
+call writeDev work, 'asa', changed(changed(good, 'carriage-control = none', 'carriage-control = ansi'), ';bs = destructive', '')
+call check 'a line feed with a control byte passes', refused(run(exe, '"'work'" asa')), 0
 
-call writeDev scratch, 'recs', changed(changed(good, 'carriage-control = none', 'carriage-control = machine'), ';bs = destructive', ';nl = record')
-call check 'records with a control byte pass', refusedFor('recs', dirs, 'two ways'), 0
+recs = changed(good, 'carriage-control = none', 'carriage-control = machine')
+recs = changed(recs, ';bs = destructive', '')
+call writeDev work, 'recs', changed(recs, 'nl = lf', 'nl = record')
+call check 'records with a control byte pass', refused(run(exe, '"'work'" recs')), 0
 
-call writeDev scratch, 'neither', changed(good, ';bs = destructive', '')
-call check 'a line device that says neither is refused', refusedFor('neither', dirs, 'bs is required'), 1
+call writeDev work, 'neither', changed(good, ';bs = destructive', '')
+call check 'a line device that says neither is refused', saysAbout(exe, work, 'neither', 'bs is required'), 1
 
-call writeDev scratch, 'ebcdic', changed(good, 'nl = lf', 'nl = nl')
-call check 'nl = nl with an ASCII page is refused', refusedFor('ebcdic', dirs, 'EBCDIC'), 1
+call writeDev work, 'ebcdic', changed(good, 'nl = lf', 'nl = nl')
+call check 'nl = nl with an ASCII page is refused', saysAbout(exe, work, 'ebcdic', 'not EBCDIC'), 1
 
-call writeDev scratch, 'ebcok', changed(changed(good, 'nl = lf', 'nl = nl'), 'code-page = 8859-1', 'code-page = 037')
-call check 'nl = nl with 037 passes', deviceCheck('ebcok', dirs)~items, 0
+call writeDev work, 'ebcok', changed(changed(good, 'nl = lf', 'nl = nl'), 'code-page = 8859-1', 'code-page = 037')
+call check 'nl = nl with 037 passes', refused(run(exe, '"'work'" ebcok')), 0
 
-call writeDev scratch, 'bare', changed(good, 'page-width = 8.5i', 'page-width = 8.5')
-call check 'a measurement without a unit is refused', refusedFor('bare', dirs, 'carries no unit'), 1
+call writeDev work, 'bare', changed(good, 'page-width = 8.5i', 'page-width = 8.5')
+call check 'a measurement without a unit is refused', saysAbout(exe, work, 'bare', 'carries no unit'), 1
 
-call writeDev scratch, 'cells', 'class = page;lines-inch = 6;page-width = 80c;' || -
-  'page-length = 11i;bind = 0i;top = 1i;bottom = 1i;left = 1i;right = 1i;' || -
-  'columns = 1;rotation = 0;direction = ltr;fonts = Courier;reorder = yes'
-call check 'cells on a page device are refused', refusedFor('cells', dirs, 'character cells'), 1
+call writeDev work, 'cells', 'class = page;lines-inch = 6;page-width = 80c;' ,
+    || 'page-length = 11i;bind = 0i;top = 1i;bottom = 1i;left = 1i;right = 1i;' ,
+    || 'columns = 1;rotation = 0;direction = ltr;fonts = Courier;reorder = yes'
+call check 'cells on a page device are refused', saysAbout(exe, work, 'cells', 'character cells'), 1
 
-call writeDev scratch, 'unknown', good';colour = blue'
-call check 'an unknown field is refused', refusedFor('unknown', dirs, 'not a field of any device'), 1
+call writeDev work, 'unknown', good';colour = blue'
+call check 'an unknown field is refused', saysAbout(exe, work, 'unknown', 'not a field of any device'), 1
 
-call writeDev scratch, 'colsonline', good';columns = 2'
-call check 'a page field on a line device is refused', refusedFor('colsonline', dirs, 'not a field of a line device'), 1
+call writeDev work, 'colsonline', good';columns = 2'
+call check 'a page field on a line device is refused', saysAbout(exe, work, 'colsonline', 'not a field of a line device'), 1
 
-call writeDev scratch, 'short', 'class = line;direction = ltr;reorder = no'
-call check 'a missing required field is refused', refusedFor('short', dirs, 'is required of a line device'), 1
+call writeDev work, 'short', 'class = line;direction = ltr;reorder = no'
+call check 'a missing required field is refused', saysAbout(exe, work, 'short', 'is required of a line device'), 1
 
-call writeDev scratch, 'loopa', 'class = line;like = loopb'
-call writeDev scratch, 'loopb', 'class = line;like = loopa'
-call check 'a like cycle is refused', refusedFor('loopa', dirs, 'is a cycle'), 1
+call writeDev work, 'loopa', 'class = line;like = loopb'
+call writeDev work, 'loopb', 'class = line;like = loopa'
+call check 'a like cycle is refused', saysAbout(exe, work, 'loopa', 'is a cycle'), 1
 
-call writeDev scratch, 'orphan', 'class = line;like = nosuchbase'
-call check 'a like naming nothing is refused', refusedFor('orphan', dirs, 'no directory searched'), 1
+call writeDev work, 'orphan', 'class = line;like = nosuchbase'
+call check 'a like naming nothing is refused', saysAbout(exe, work, 'orphan', 'no directory searched'), 1
 
-call check 'a device that is not there is refused', refusedFor('absent', dirs, 'no description named'), 1
+call check 'a device that is not there is refused', saysAbout(exe, work, 'absent', 'no description named'), 1
 
-/* The condition deviceLoad raises, since a formatter asks for the device and
-   must not be handed a half-read one. */
-raised = 0
-signal on user DEVICE name caughtDevice
-call deviceLoad 'short', dirs
-signal afterLoad
-caughtDevice:
-raised = 1
-afterLoad:
-call check 'loading a refused device raises', raised, 1
-
-call SysFileTree scratch || sep || '*', 'junk.', 'FO'
-do i = 1 to junk.0
-  call SysFileDelete junk.i
-end
-call SysRmDir scratch
+call cleanUp work
 exit 0
 
-/* A description written a line to a line, from words separated by blanks in
-   the caller's string: each 'name = value' is one line. */
-::routine writeDev
-  use strict arg dir, name, text
-  path = dir || .file~separator || name || '.dev'
-  call SysFileDelete path
-  s = .stream~new(path)
-  s~open('write replace')
-  do part over text~makeArray(';')
-    if strip(part) \== '' then s~lineOut(strip(part))
-  end
-  s~close
-  return
+/* 1 where checking that one description says the text, 0 where it does not. */
+saysAbout: procedure
+    use strict arg exe, dir, name, text
+    out = run(exe, '"'dir'"' name)
+    if pos(text, out) > 0 then return 1
+    return 0
 
-/* 1 where one of the refusals holds the text, 0 where none does. */
-::routine refusedFor
-  use strict arg name, dirs, text
-  do line over deviceCheck(name, dirs)
-    if pos(text, line) > 0 then return 1
-  end
-  return 0
+/* How many of a run's descriptions were refused. */
+refused: procedure
+    use strict arg out
+    do line over out~makeArray('0A'x)
+        if pos('description(s),', line) > 0 then do
+            parse var line . 'description(s),' count 'refused'
+            return count~strip + 0
+        end
+    end
+    return -1
 
-::routine changed
-  use strict arg text, from, to
-  return text~changeStr(from, to)
+okLine: procedure
+    use strict arg out, name
+    do line over out~makeArray('0A'x)
+        if line~strip == 'ok' name then return 1
+    end
+    return 0
+
+/* 1 where --show prints the field with the file it came from. */
+hasLine: procedure
+    use strict arg out, field, file
+    do line over out~makeArray('0A'x)
+        if line~strip~abbrev(field' ') | line~strip == field then
+            if pos('(from' file')', line) > 0 then return 1
+    end
+    return 0
+
+/* A description written a line to a line, from parts separated by ';'. */
+writeDev: procedure
+    use strict arg dir, name, text
+    stream = .Stream~new(dir || .File~separator || name || '.dev')
+    stream~open('write replace')
+    do part over text~makeArray(';')
+        if part~strip \== '' then stream~lineOut(part~strip)
+    end
+    stream~close
+    return
+
+changed: procedure
+    use strict arg text, from, to
+    return text~changeStr(from, to)
+
+run: procedure
+    use strict arg exe, args
+    out = .array~new
+    err = .array~new
+    address system '"'exe'"' args with output using (out) error using (err)
+    text = ''
+    do line over out
+        text = text || line || '0A'x
+    end
+    do line over err
+        text = text || line || '0A'x
+    end
+    return text
+
+cleanUp: procedure
+    use strict arg dir
+    if \ .File~new(dir)~exists then return
+    call SysFileTree dir || .File~separator || '*', 'junk.', 'FO'
+    do i = 1 to junk.0
+        call SysFileDelete junk.i
+    end
+    call SysRmDir dir
+    return
 
 ::requires '../testlib.cls'
-::requires '../../dcf/src/devices.cls'

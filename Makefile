@@ -53,9 +53,9 @@ WITH_GNAT   = PATH="$(ALIRE_PATH):$$PATH"
 
 PROJECTS = framework codepage recordio diagnostics pds dcf ispf wylbur
 
-.PHONY: all test tools clean codepage recordio diagnostics pds $(addprefix test-,$(PROJECTS))
+.PHONY: all test tools clean codepage recordio diagnostics pds dcf $(addprefix test-,$(PROJECTS))
 
-all: codepage recordio diagnostics pds
+all: codepage recordio diagnostics pds dcf
 
 # The shared code page service and its first caller (framework.md section 2
 # and 4.1). Needs GNAT; the test suite reports it as skipped without it.
@@ -72,6 +72,12 @@ recordio:
 # is tested on its own (tests/diagnostics).
 diagnostics:
 	$(WITH_GNAT) $(GPRBUILD) -P diagnostics/diagnostics.gpr
+
+# The device description reader and the devcheck command the DCF tests drive
+# (dcf/device-description.md). The formatter reads a description through this
+# package, which is why it is Ada and not the ooRexx the first version was.
+dcf:
+	$(WITH_GNAT) $(GPRBUILD) -P dcf/devices.gpr
 
 # The simulated partitioned data set: the library, the directory entry and
 # the pdsutil command the tests drive (framework.md section 4.1).

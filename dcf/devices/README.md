@@ -16,6 +16,7 @@ to correct a device a shop actually has.
 | `text.dev` | line | the default for the text renderer: a file read in a pager or an editor |
 | `terminal.dev` | line | a terminal, 80 columns and 66 lines |
 | `1403.dev` | line | the original's line printer, by the measurements the specification's own example gives |
+| `text-crlf.dev` | line | the text device for a destination whose lines end CR LF |
 
 The line devices could be written once `nl` and `bs` were defined
 (device-description.md section 2.1): a line device's description is not
@@ -93,8 +94,9 @@ fonts and will be whatever that question settles.
 
 ## Checking them
 
-    rexx <repo>/dcf/src/devcheck.rex <repo>/dcf/devices
-    rexx <repo>/dcf/src/devcheck.rex --show <repo>/dcf/devices 1403
+    make dcf
+    build/dcf/devcheck <repo>/dcf/devices
+    build/dcf/devcheck --show <repo>/dcf/devices 1403
 
 The first checks every description here against
 [device-description.md](../device-description.md) section 4 and names
@@ -108,4 +110,14 @@ so it states neither `bs` nor `carriage-control`, and a description used as a
 base is asked only what its dependents need of it; named as your device, it
 is refused for the fields it does not state. That distinction is this
 program's, not the specification's, and it is written where the check is made
-(dcf/src/devices.cls, `deviceCheck`).
+(dcf/src/devices.ads, `Read`'s `As_Base`).
+
+## Which line ending, on which platform
+
+`text` is `nl = lf` and `text-crlf` is `nl = crlf`, and neither is a default:
+the platform order is Linux, macOS, Windows, BSD, so the plain name carries
+the first of them. The program never asks what it is running on. A document
+formatted on Windows for a Linux reader is `device=text` and comes out with
+line feeds, and one formatted on Linux for a Windows reader is
+`device=text-crlf` -- the destination decides, which is the whole point of
+the device being named at the command.
