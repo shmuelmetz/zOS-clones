@@ -12,11 +12,24 @@ to correct a device a shop actually has.
 | `letter-landscape.dev` | page | US letter, landscape |
 | `a4.dev` | page | ISO A4, portrait |
 | `a4-landscape.dev` | page | ISO A4, landscape |
+| `base-line.dev` | line | the base the line descriptions start from; not meant to be named directly |
+| `text.dev` | line | the default for the text renderer: a file read in a pager or an editor |
+| `terminal.dev` | line | a terminal, 80 columns and 66 lines |
+| `1403.dev` | line | the original's line printer, by the measurements the specification's own example gives |
 
-The line devices section 6 of the specification names -- `base-line`, `text`,
-`terminal`, `1403` -- are not here yet. The `1403` wants the original's table
-transcribed, and the other three wait on the text renderer being built rather
-than specified.
+The line devices could be written once `nl` and `bs` were defined
+(device-description.md section 2.1): a line device's description is not
+complete without them, since they say how a line ends and whether a backspace
+overstrikes or erases. The `1403` is the one device here that legitimately
+takes `nl = nl`, the EBCDIC X'15' newline, because its code page is 037; and
+it is the one that takes `bs = nondestructive`, which is how the original
+underscores on paper.
+
+`terminal.dev` says 80 columns. Section 6 of the specification describes that
+device as "a terminal of the width the environment reports", which a
+description file cannot do: a file holds what it says. The width the
+environment reports is a command-level override over this description, and
+nothing here invents a mechanism for it.
 
 **A landscape page is a rotation, not a swapped sheet.** `rotation = 90` is
 how the specification describes landscape (section 2.1), so the sheet keeps
@@ -25,7 +38,21 @@ swapped `page-width` and `page-length` instead would describe a different
 sheet, and a printer loaded with letter paper would be asked for one 11 inches
 wide.
 
-## Two things these files raise, and neither is settled
+## Three things these files raise, none of them settled
+
+**The code page service has no UTF-8, and `text.dev` and `terminal.dev` name
+it.** The service is nine 8-bit tables -- 037, 1047, 1255, 437, 850, 862,
+8859-1, 8859-8, 8859-15 -- each a mapping of 256 octets
+([codepage/README.md](../../codepage/README.md)). UTF-8 is not a table of
+that shape, and no 8-bit page can hold a document with Hebrew and Latin in
+it, which is the document this project exists to format. So the service has
+a gap to fill rather than these descriptions having a wrong value in them:
+the device says what the output must be written in, and the service is what
+has to grow. Two things worth saying when it does. Its rules are untouched --
+no default page, nothing substituted -- and for UTF-8 the "character the page
+cannot hold" case cannot arise at all, since UTF-8 encodes every code point,
+so the refusal of renderer-text.md section 1 simply never fires for this
+page.
 
 **`code-page` is not stated here.** The field's own definition is "the page
 the output is written in, **where the renderer writes octets**", and a PDF

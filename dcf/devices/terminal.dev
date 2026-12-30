@@ -1,0 +1,12 @@
+# terminal -- a terminal screen. The width here is the plain 80 columns; a
+# terminal of another width is a command-level override, since a description
+# file holds what it says and cannot ask the environment.
+class       = line
+like        = base-line
+line-length = 80c
+page-length = 66l
+code-page   = utf-8
+nl          = lf
+bs          = destructive
+reorder     = no
+intended    = a terminal 80 columns wide, 66 lines to a page

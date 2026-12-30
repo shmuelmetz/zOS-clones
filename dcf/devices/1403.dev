@@ -1,0 +1,18 @@
+# 1403 -- the original's line printer, by its own table's measurements
+# (device-description.md section 2 gives this description as its example).
+# Its backspace overstrikes, which is how the original underscores on paper,
+# and its newline is the EBCDIC X'15', which its code page makes legitimate.
+class       = line
+like        = base-line
+lines-inch  = 6
+page-width  = 13.2i
+page-length = 11i
+line-length = 132c
+bind        = 0i
+top         = .5i
+bottom      = .5i
+reorder     = no
+code-page   = 037
+nl          = nl
+bs          = nondestructive
+intended    = the IBM 1403 line printer

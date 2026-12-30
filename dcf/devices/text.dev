@@ -1,0 +1,11 @@
+# text -- the default device for the text renderer: a file to be read on a
+# screen or in a pager, not paper.
+class       = line
+like        = base-line
+line-length = 80c
+page-length = 11i
+code-page   = utf-8
+nl          = lf
+bs          = destructive
+reorder     = no
+intended    = a plain text file, read with a pager or an editor

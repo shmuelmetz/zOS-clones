@@ -205,6 +205,10 @@ description is a `rotation`, not a sheet with its measurements swapped: the
 sheet is the sheet, and section 2.1 says rotation is how the text is placed
 on it.
 
+`base-line`, `text`, `terminal` and `1403` are in
+[devices/](devices/README.md) too, written once `nl` and `bs` existed, since
+a line device's description is not complete without them.
+
 The original's **line** devices are added as the tables are transcribed, each
 with its `intended` line saying what it stands for. A device nobody can test
 is still worth shipping as data -- it is a row in a table, and a user with that

@@ -1,0 +1,19 @@
+# base-line -- the base every line description starts from.
+# Not meant to be named directly: it states the fields a line device must
+# have, with the plainest values. device-description.md section 2.2 (like).
+class       = line
+lines-inch  = 6
+page-width  = 8.5i
+page-length = 11i
+line-length = 80c
+bind        = 0i
+top         = 0i
+bottom      = 0i
+left        = 0i
+right       = 0i
+direction   = ltr
+reorder     = no
+code-page   = 8859-1
+nl          = lf
+bs          = destructive
+intended    = the base for line devices: 80 columns, 66 lines, no margins
