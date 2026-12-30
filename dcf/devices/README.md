@@ -83,3 +83,22 @@ description, but the specification does not say how a font is named, whether
 a size belongs in the list, or how the document's font numbers map onto it.
 Shaping is open too (design.md section 5). The names here are the PDF base
 fonts and will be whatever that question settles.
+
+## Checking them
+
+    rexx <repo>/dcf/src/devcheck.rex <repo>/dcf/devices
+    rexx <repo>/dcf/src/devcheck.rex --show <repo>/dcf/devices 1403
+
+The first checks every description here against
+[device-description.md](../device-description.md) section 4 and names
+everything it refuses; the second prints one description's fields with the
+file each came from. `make test-dcf` runs the same checks over these files
+and over descriptions written wrong on purpose
+([tests/dcf/t-devices.rex](../../tests/dcf/t-devices.rex)).
+
+`base-line` is reported as a base rather than as a device. It states no `nl`,
+so it states neither `bs` nor `carriage-control`, and a description used as a
+base is asked only what its dependents need of it; named as your device, it
+is refused for the fields it does not state. That distinction is this
+program's, not the specification's, and it is written where the check is made
+(dcf/src/devices.cls, `deviceCheck`).

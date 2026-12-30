@@ -14,6 +14,11 @@ formats for, with the descriptions themselves in
 specifies the text output, which is the first of the four formats and the one
 the others are compared against.
 
+[src/](src/devices.cls) holds the code there is: `devices.cls` reads a device
+description and holds it to section 4 of the specification, and `devcheck.rex`
+is the command that reports what it finds. Everything else here is still
+specification.
+
 [design.md](design.md) is how this implementation meets them: the workspace
 that holds a run, how text and direction are held, and what the parts are.
 The dependency runs one way, so a specification never cites it
