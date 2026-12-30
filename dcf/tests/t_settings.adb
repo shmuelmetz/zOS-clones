@@ -157,10 +157,19 @@ begin
       Failed_To_Raise ("a cycle of options files is refused");
    exception
       when E : Settings_Error =>
-         Check_Said ("a cycle of options files is refused",
-                     Diagnostics.Text_Of (E), "reads itself");
-         Check_Said ("and the refusal names every file in it",
-                     Diagnostics.Text_Of (E), "b.opt");
+         --  Read twice, deliberately. Until 30 December 2026 Text_Of
+         --  cleared what it returned, and this second read came back with
+         --  the exception message cut at 200 characters, so "b.opt" -- past
+         --  the cut -- was missing and this assertion failed. It is the
+         --  demonstration that reading no longer clears.
+         declare
+            Said : constant String := Diagnostics.Text_Of (E);
+         begin
+            Check_Said ("a cycle of options files is refused", Said,
+                        "reads itself");
+            Check_Said ("and the refusal names every file in it", Said,
+                        "b.opt");
+         end;
    end;
 
    --  What is refused, each naming the option and the channel it came from.
@@ -172,10 +181,14 @@ begin
       Failed_To_Raise ("an unknown option is refused");
    exception
       when E : Settings_Error =>
-         Check_Said ("an unknown option is refused",
-                     Diagnostics.Text_Of (E), "is not an option of this");
-         Check_Said ("and says which channel it came from",
-                     Diagnostics.Text_Of (E), "from the command line");
+         declare
+            Said : constant String := Diagnostics.Text_Of (E);
+         begin
+            Check_Said ("an unknown option is refused", Said,
+                        "is not an option of this");
+            Check_Said ("and says which channel it came from", Said,
+                        "from the command line");
+         end;
    end;
 
    declare
@@ -186,12 +199,16 @@ begin
       Failed_To_Raise ("a value the option does not take is refused");
    exception
       when E : Settings_Error =>
-         Check_Said ("a value the option does not take is refused",
-                     Diagnostics.Text_Of (E), "is not a value format takes");
-         Check_Said ("and lists what it does take",
-                     Diagnostics.Text_Of (E), "text pdf docbook markdown");
-         Check_Said ("and names the channel, which here is a file",
-                     Diagnostics.Text_Of (E), "an options file");
+         declare
+            Said : constant String := Diagnostics.Text_Of (E);
+         begin
+            Check_Said ("a value the option does not take is refused", Said,
+                        "is not a value format takes");
+            Check_Said ("and lists what it does take", Said,
+                        "text pdf docbook markdown");
+            Check_Said ("and names the channel, which here is a file", Said,
+                        "an options file");
+         end;
    end;
 
    declare

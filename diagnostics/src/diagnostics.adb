@@ -116,24 +116,20 @@ package body Diagnostics is
       --  The occurrence a handler caught is the one Fail raised: its message
       --  is, in full, the message Fail put there.
       if Message'Length > 0 and then Message = To_String (Kept_Message) then
-         --  Reading does not clear. It did until 30 December 2026, on the
-         --  argument that a handler which has the whole text no longer needs
-         --  this package to hold it, and that a later call must not be given
-         --  text belonging to an occurrence already dealt with. The second
-         --  half of that is true and is what the comparison above enforces;
-         --  the clearing added nothing to it and cost correctness, because
-         --  two reads of ONE occurrence then answered differently -- the
-         --  first the whole text, the second the truncated exception
-         --  message. A handler that prints the diagnostic and then looks in
-         --  it for what to do next is an ordinary handler, and it was being
-         --  handed a text cut at 200 characters.
+         --  Reading does not clear (changed 30 December 2026). It did,
+         --  on the argument that a handler holding the whole text leaves
+         --  none behind it and that a later call must not be given text
+         --  belonging to an occurrence already dealt with. The second half
+         --  is true, and the comparison above is what enforces it: the
+         --  clearing added nothing to that guard, and cost correctness,
+         --  because two reads of ONE occurrence then answered differently --
+         --  the first the whole text, the second the exception message cut
+         --  at Message_Limit. A handler that prints a diagnostic and then
+         --  looks in it for what to do next is an ordinary handler.
          --
-         --  Found by the first test that called this service rather than
-         --  running a command (framework.md section 8, rule 13): it checked
-         --  a refusal for two phrases, and the second was past the cut.
-         --
-         --  What is held is still at most one diagnostic: Fail replaces it,
-         --  and Clear empties it for a caller that wants it gone.
+         --  What is held is still at most one diagnostic, since Fail
+         --  replaces it, and Clear empties it for a caller that wants it
+         --  gone sooner.
          return To_String (Kept_Whole_Text);
       end if;
 

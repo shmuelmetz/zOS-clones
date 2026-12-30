@@ -208,10 +208,14 @@ begin
       end;
    exception
       when E : Devices.Device_Error =>
-         Check_Said ("asking for a field not stated is refused",
-                     Diagnostics.Text_Of (E), "does not state it");
-         Check_Said ("and the refusal names the chain read",
-                     Diagnostics.Text_Of (E), "1403 -> base-line");
+         declare
+            Said : constant String := Diagnostics.Text_Of (E);
+         begin
+            Check_Said ("asking for a field not stated is refused", Said,
+                        "does not state it");
+            Check_Said ("and the refusal names the chain read", Said,
+                        "1403 -> base-line");
+         end;
    end;
 
    --  One field wrong at a time.

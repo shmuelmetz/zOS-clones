@@ -80,10 +80,13 @@ do suite over suites
         do line over err
             out~append(line)
         end
+        mine = 0
         do line over out
             parse var line tag rest
             select
-                when tag == 'ok' then total = total + 1
+                when tag == 'ok' then do
+                    total = total + 1; mine = mine + 1
+                end
                 when tag == 'FAIL' then do
                     total = total + 1; failed = failed + 1
                     say 'FAIL' filespec('Name', ada.i)':' rest
@@ -95,6 +98,7 @@ do suite over suites
             failed = failed + 1
             say 'FAIL' filespec('Name', ada.i)': the test program ended with rc' rc_i
         end
+        if verbose then say '  ' right(mine, 4) 'assertions in' filespec('Name', ada.i)
     end
 
     call SysFileTree suite || sep || 't-*.rex', 'f.', 'FO'
@@ -114,10 +118,13 @@ do suite over suites
         do line over err
             out~append(line)
         end
+        mine = 0
         do line over out
             parse var line tag rest
             select
-                when tag == 'ok' then total = total + 1
+                when tag == 'ok' then do
+                    total = total + 1; mine = mine + 1
+                end
                 when tag == 'FAIL' then do
                     total = total + 1; failed = failed + 1
                     say 'FAIL' filespec('Name', f.i)':' rest
@@ -129,6 +136,10 @@ do suite over suites
             failed = failed + 1
             say 'FAIL' filespec('Name', f.i)': the test program ended with rc' rc_i
         end
+        /* Per program, so that a difference between two platforms can be
+           put down to the suite it is in: the whole-repository total tells
+           a reader that something differs and not what. */
+        if verbose then say '  ' right(mine, 4) 'assertions in' filespec('Name', f.i)
     end
 end
 

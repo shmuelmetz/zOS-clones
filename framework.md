@@ -1491,6 +1491,35 @@ platform are separate, in section 5.1.
         back -- a hundred lines of command, a build entry and an argument
         language, around three calls to `Report`. It is deleted with this
         rule, and the test makes the sequence itself.
+      * **A shell rewrote an option's value, and the program recorded a
+        path nobody had written.** On 30 December 2026, checking that a
+        library chain is the option repeated:
+
+        ```
+        $ pscript --show-settings libraries.text=/opt/a libraries.text=/opt/b
+        libraries.text=C:/Program Files/Git/opt/a C:/Program Files/Git/opt/b,
+            from the command line
+        ```
+
+        Nothing is wrong there except the test: the shell was Git Bash, which
+        converts an argument that looks like a POSIX path into a Windows one
+        before the program sees it, so the chain the program stored was not
+        the chain the test named, and `Part` returned exactly what it had been
+        given. A test is left asserting what the shell did, and a test whose
+        subject is a two-part chain has to be written around a shell's idea of
+        what a path is. The special characters are worse than the paths. A
+        chain part, an options file or a document name may hold a space, a
+        semicolon, an ampersand, a dollar sign, a quotation mark, a backslash
+        before a quotation mark, a leading dash or a glob character; every one
+        of those means something to a shell, something different in each
+        shell, and a test that goes through one is testing the quoting as much
+        as the code. The device-description rule that there is no separator
+        character in a chain was decided for the same reason, one layer down:
+        a colon is a drive letter on Windows, a semicolon a shell
+        metacharacter on POSIX, a comma legal in a file name everywhere. A
+        test that calls `Set` with the string `/opt/a` passes `/opt/a`, and a
+        test that writes a file named `a;b & c$d.opt` and opens it is testing
+        the file name, which is the point.
       * **The harness's own language got in the way twice more.** A test
         routine named `lines` was shadowed by ooRexx's built-in `LINES` and
         ended the program with Error 40.4; and parsing a count out of a
@@ -1501,6 +1530,51 @@ platform are separate, in section 5.1.
     What the rule costs is a test program per language in the build, which is
     why `dcf/tests.gpr` is its own project and `tests/ada/checks.ads` is
     shared. What it buys is that a failing test means the code is wrong.
+
+14. **Changing a specification or an interface is allowed, and it brings
+    with it the duty of resolving every dependency; the cost of resolving
+    them is part of the cost of the change, and is counted when the change is
+    proposed rather than discovered after it is made** (Shmuel, 30 December
+    2026: "changing specs is fine but imposes a responsibility to resolve all
+    dependencies", and "in evaluating proposed interface changes, the cost of
+    resolving dependencies is part of the cost of the proposed change").
+
+    Two different things are being said, and both bind. The first is that
+    nothing here is frozen: a specification found wrong is changed, and a
+    shared interface found wrong is changed, and "it is already written" is
+    not an argument. The second is that whoever changes it owns everything
+    that depended on it -- every caller, every test, every document that
+    states the old behaviour, and every other project in this repository that
+    builds against it. A change left half-resolved is worse than the defect
+    it was meant to fix, because the defect was at least described
+    truthfully.
+
+    So the cost is counted before the change is proposed, and it is counted
+    as part of the change, not as an afterthought to it. An improvement whose
+    dependencies cost more than the defect does is not an improvement, and
+    "this is better" is not by itself a reason to make it. Where the cost is
+    large and the defect small, the answer may be to record the defect in the
+    specification and leave the interface alone. That judgement cannot be
+    made at all unless the dependencies have been looked up first, which is
+    the practical part of this rule: look them up, list them, and put the
+    list where the change is proposed.
+
+    A worked example, from the day the rule was given. The diagnostics
+    service held the whole text of a diagnostic, and `Text_Of` cleared it on
+    being read, so that two reads of one occurrence answered differently --
+    the whole text, and then the exception message cut at 200 characters.
+    That is a real defect, and the change is one line. The dependencies were
+    these: about thirty handlers across `dcf`, `pds` and `diagnostics` that
+    call `Text_Of`; `attrset`, which reads the kept text through
+    `Whole_Text_Of_Last_Diagnostic` instead; the contract in
+    `diagnostics.ads`, which stated the clearing and gave its reason; the
+    note in `devices.ads` telling a handler to print `Text_Of (E)`; the
+    entry in `docs/INVENTORY.md`, which described the service to a reader who
+    has not opened it; four projects whose builds had to be run; and the
+    three test programs whose own comments explained the old behaviour. The
+    cost was in the documents rather than in the code -- every handler reads
+    once and was unaffected -- and that is exactly the part that is missed
+    when a change is judged by its diff.
 
 ### 8.1 Coordination among volunteers
 

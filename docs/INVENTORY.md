@@ -329,6 +329,16 @@ and fills the exception message with as much of it as fits; a handler calls
 `Diagnostics.Text_Of` and prints all of it. A caller that knows nothing of the
 package still gets the beginning from `Exception_Message`.
 
+Reading does not consume: one occurrence may be read as often as a handler
+needs to, since a handler that prints a diagnostic and then looks in it for
+what to do next is an ordinary handler. `Text_Of` cleared what it returned
+until 30 December 2026, and a second read of one occurrence then answered with
+the truncated exception message instead of the whole text. What keeps one
+occurrence's text from reaching another is the comparison inside `Text_Of`,
+which asks whether the occurrence's message is, in full, the message the last
+`Fail` put there; at most one diagnostic is held in any case, because `Fail`
+replaces it.
+
 The 200 are octets, not letters. Member names may hold any Unicode letter or
 digit, so a diagnostic can be Hebrew, Greek, Cyrillic or Han, and a cut at
 octet 200 can fall inside a letter. `Fail` cuts between characters instead:

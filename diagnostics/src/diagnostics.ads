@@ -55,20 +55,20 @@ package Diagnostics is
    --  The whole text given to the last Fail, which is the text the exception
    --  message holds only the first Message_Limit characters of. "" where no
    --  Fail has happened since the last Clear. A handler prints this in place
-   --  of Ada.Exceptions.Exception_Message.
+   --  of Ada.Exceptions.Exception_Message, and may read it more than once.
    function Whole_Text_Of_Last_Diagnostic return String;
 
    --  Forget the text this package is holding for the last Fail. What is
    --  held is at most one diagnostic in any case, since Fail replaces it;
-   --  Clear is for a caller that wants it gone sooner.
+   --  Clear is for a caller that wants it gone sooner than that.
    --
-   --  Text_Of does NOT clear (changed 30 December 2026). It did, so that a
-   --  handler which had the text left none behind it -- but then two reads
-   --  of one occurrence answered differently, the first with the whole text
-   --  and the second with the exception message cut at Message_Limit, and a
-   --  handler that prints a diagnostic and then looks in it for what to do
-   --  next is an ordinary handler. What keeps one occurrence's text from
-   --  reaching another is the comparison in Text_Of, which is unchanged.
+   --  Reading does not clear, and neither Text_Of nor
+   --  Whole_Text_Of_Last_Diagnostic calls Clear, so one occurrence may be
+   --  read as often as a handler needs to (changed 30 December 2026: Text_Of
+   --  cleared until then, and a second read of one occurrence answered with
+   --  the exception message cut at Message_Limit instead of the whole text).
+   --  What keeps one occurrence's text from reaching another is the
+   --  comparison in Text_Of, which is unchanged.
    procedure Clear;
 
    --  The text to print for the occurrence a handler has caught: the whole

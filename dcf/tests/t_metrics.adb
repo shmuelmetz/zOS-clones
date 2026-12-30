@@ -112,10 +112,16 @@ begin
       end;
    exception
       when E : Metrics_Error =>
-         Check_Said ("a font with no metrics is refused",
-                     Diagnostics.Text_Of (E), "has no metrics in the fonts");
-         Check_Said ("and the refusal names the chain searched",
-                     Diagnostics.Text_Of (E), "dcf/fonts");
+         --  Two reads of one occurrence, which answered differently until
+         --  30 December 2026: see diagnostics.ads on Clear.
+         declare
+            Said : constant String := Diagnostics.Text_Of (E);
+         begin
+            Check_Said ("a font with no metrics is refused", Said,
+                        "has no metrics in the fonts");
+            Check_Said ("and the refusal names the chain searched", Said,
+                        "dcf/fonts");
+         end;
    end;
 
    Check ("a font says which file its metrics came from",
