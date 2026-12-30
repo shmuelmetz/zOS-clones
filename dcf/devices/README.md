@@ -25,8 +25,11 @@ overstrikes or erases.
 The `1403` is `nl = record`. A printer takes a record to a line, so the
 record structure delimits and no line-ending character appears in the data;
 X'15' written into a 1403's record is not a newline but a character to print.
-`nl = nl` is for an EBCDIC **stream**, a z/OS Unix file among others, and no
-device shipped here is one.
+`nl = nl` is for a **stream** that ends its lines with X'15': an EBCDIC file,
+a z/OS Unix file among them, and the data stream of some SNA and 3270 devices
+(Shmuel, 29 December 2026). Nothing shipped here is one, which is why the
+value has no description of its own yet; a 3270 written against this would be
+the first.
 
 Everything else a 1403 does to the paper is the control byte's: spacing,
 ejecting a page, and overprinting a line to underscore it. So it states

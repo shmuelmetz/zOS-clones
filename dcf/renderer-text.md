@@ -143,8 +143,9 @@ A text rendering is the text.
 section 2.1) says either what character ends a line in a stream -- `cr`,
 `crlf`, `lf`, `nel` or `nl` -- or `record`, where each composed line is one
 record and nothing is written to end it. There is no default, as there is no
-default for any field. `nel` is U+0085; `nl` is the EBCDIC
-X'15' newline, and it means nothing in a code page that is not EBCDIC, so a
+default for any field. `nel` is U+0085; `nl` is the X'15'
+newline of an EBCDIC stream and of the data stream some SNA and 3270 devices
+take, and it means nothing in a code page that is not EBCDIC, so a
 description that asks for it with an ASCII-family page is refused, naming the
 field, the value and the code page. A document moved between the four
 platforms is formatted for the device it is going to, which is what makes the
