@@ -20,10 +20,15 @@ to correct a device a shop actually has.
 The line devices could be written once `nl` and `bs` were defined
 (device-description.md section 2.1): a line device's description is not
 complete without them, since they say how a line ends and whether a backspace
-overstrikes or erases. The `1403` is the one device here that legitimately
-takes `nl = nl`, the EBCDIC X'15' newline, because its code page is 037; and
-it is the one that takes `bs = nondestructive`, which is how the original
-underscores on paper.
+overstrikes or erases.
+
+The `1403` is `nl = record`. A printer takes a record to a line, so the
+record structure delimits and no line-ending character appears in the data;
+X'15' written into a 1403's record is not a newline but a character to
+print. `nl = nl` is for an EBCDIC **stream**, a z/OS Unix file among others,
+and no device shipped here is one. The `1403` is also the one device here
+that takes `bs = nondestructive`, which is how the original underscores on
+paper.
 
 `terminal.dev` says 80 columns. Section 6 of the specification describes that
 device as "a terminal of the width the environment reports", which a

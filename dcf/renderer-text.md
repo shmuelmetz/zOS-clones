@@ -95,8 +95,10 @@ A line device has a page length, and the formatter has already placed the
 headings, the footings and the footnotes. What the renderer adds is where one
 page ends.
 
-**A page ends with a form feed, U+000C** (Shmuel, 29 December 2026: "use
-FF"). It is written after the last line of a page and before the first line
+**A page ends with a form feed, U+000C**, where the output is a stream
+(Shmuel, 29 December 2026: "use FF"). On a device whose output is records
+the page end is not a character in the data either, and what ends a page
+there is section 7.1's one open question. It is written after the last line of a page and before the first line
 of the next, so a file of n pages holds n-1 form feeds: the last page ends at
 the end of the file, and a trailing form feed would eject a blank sheet on
 printers that honour it.
@@ -137,8 +139,10 @@ A text rendering is the text.
 ## 7. Line endings, overstrike, and what is still open
 
 **A line ends as the device says.** The `nl` field (device-description.md
-section 2.1) takes `cr`, `crlf`, `lf`, `nel` or `nl`, and there is no default,
-as there is no default for any field. `nel` is U+0085; `nl` is the EBCDIC
+section 2.1) says either what character ends a line in a stream -- `cr`,
+`crlf`, `lf`, `nel` or `nl` -- or `record`, where each composed line is one
+record and nothing is written to end it. There is no default, as there is no
+default for any field. `nel` is U+0085; `nl` is the EBCDIC
 X'15' newline, and it means nothing in a code page that is not EBCDIC, so a
 description that asks for it with an ASCII-family page is refused, naming the
 field, the value and the code page. A document moved between the four
@@ -166,9 +170,12 @@ does not depend on the device or on the output format.
 
 ## 7.1 Still open
 
-1. Nothing of the text renderer's own. The questions this section opened --
-   how a page ends, overstrike, line endings -- are answered above, and
-   revision codes were not its question to ask.
+1. **How a page ends where the output is records.** In a stream it is a form
+   feed. A record device has no character for it: on the original's printers
+   it is carriage control, which is a property of the record and not of the
+   text. Nothing here states what it is, because nothing here has read the
+   carriage-control tables yet, and inventing one would be worse than the
+   gap.
 2. What remains is shared with the other renderers and is listed where it
    belongs: whether a page device must state `code-page` at all
    ([devices/README.md](devices/README.md)), and the font naming and shaping
