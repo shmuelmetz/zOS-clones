@@ -243,6 +243,33 @@ begin
       Check ("and a line numbered zero cannot be told from none, which is"
              & " why no caller may print one for the other",
              Sources.Image (0), "none");
+
+      --  The one type holds both numbering schemes (framework.md section
+      --  4.1): WYLBUR's fractional numbers up to its own largest, and an
+      --  ISPF field of eight whole digits.
+      Check ("WYLBUR's largest number is held",
+             Sources.Image (99_999_999), "99999.999");
+      Check ("and so is the largest an eight-digit ISPF field can hold",
+             Sources.Image (Sources.Line_Number'Last), "99999999.000");
+   end;
+
+   declare
+      --  A member numbered above 99_999: legal in an eight-digit field, and
+      --  until 30 December 2026 it ended the run with CONSTRAINT_ERROR at
+      --  the multiplication by 1000 in sources-line_stores.adb.
+      Path : constant String := Compose (Work, "big.txt");
+   begin
+      Write_File ("big.txt",
+                  Trailing ("A LINE FAR DOWN", "00100000") & ASCII.LF);
+      declare
+         S : constant Sources.Sequenced.Handle :=
+           Sources.Sequenced.Open (Path, 73, 80);
+      begin
+         Check ("a member numbered above 99,999 is read, not refused",
+                Sources.Image
+                  (Sources.Sequence_Number_Of (Sources.Source'Class (S), 1)),
+                "100000.000");
+      end;
    end;
 
    begin

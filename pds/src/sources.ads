@@ -48,9 +48,21 @@ package Sources is
    type Source is limited interface;
    type Source_Access is access all Source'Class;
 
-   --  Line numbers in thousandths: 1.000 is 1_000, 99999.999 is 99_999_999,
-   --  which is WYLBUR's largest (@SERVICE's fullword form).
-   type Line_Number is range 0 .. 99_999_999;
+   --  Line numbers in thousandths: 1.000 is 1_000, and 99999.999 is
+   --  99_999_999, which is WYLBUR's largest (@SERVICE's fullword form).
+   --
+   --  The range holds an ISPF sequence field as well, which is where it
+   --  ends: eight digits of WHOLE lines, so 99_999_999 lines, so
+   --  99_999_999_000 thousandths. Until 30 December 2026 the range stopped
+   --  at WYLBUR's largest, and a member numbered above 99_999 -- legal in a
+   --  field pds/REQUIREMENTS.md lists as supported, and ordinary in a
+   --  generated member -- ended the run with CONSTRAINT_ERROR in
+   --  sources-line_stores.adb at the multiplication by 1000, rather than
+   --  being read or refused with a diagnostic. framework.md section 4.1
+   --  settles which way to fix it: "Line numbers are kept in thousandths
+   --  throughout ... One type for both means a renumber, a range and a
+   --  comparison are written once", so the one type holds both ranges.
+   type Line_Number is range 0 .. 99_999_999_000;
    No_Number : constant Line_Number := 0;
 
    --  "iiii.fff", as WYLBUR shows a line number, and "none" for No_Number:
