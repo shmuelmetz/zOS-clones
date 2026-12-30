@@ -72,6 +72,36 @@ call check 'a record too short for the field has no number', ,
     numberOf(lines, 3), '........'
 call check 'and keeps its text', textOf(lines, 3)~strip, 'THIRD, UNNUMBERED'
 
+/* A field whose last two columns are the line's modification level, which a
+   statistics-bearing standard field has (SC19-3621-70): --seq=73:78:80 is
+   six digits of number and two of level, and the command lists both. The
+   package is held to this in pds/tests/t_numbering.adb; what is checked here
+   is the OPTION -- that the command takes a third column at all, and shows
+   what it read. 00 is a level and must not print as none. */
+lvl = left('FIRST LINE', 72) || '00040002' || '0D0A'x ,
+    || left('SECOND LINE', 72) || '00050000' || '0D0A'x ,
+    || left('THIRD LINE', 72) || '000600  ' || '0D0A'x
+call writeFile work || sep || 'LVL.TXT', lvl
+lines = run(exe, '--lines' quoted(work || sep || 'LVL.TXT') '--seq=73:78:80')
+call check 'the number is the six digits the field gives it', ,
+    numberOf(lines, 1), '400.000'
+call check 'and the level is listed beside it', ,
+    lineOf(lines, 1)~word(2), '02'
+call check 'a level of zero prints as a level', ,
+    lineOf(lines, 2)~word(2), '00'
+call check 'and a blank level field as none', ,
+    lineOf(lines, 3)~word(2), 'none'
+call check 'the text comes after both', ,
+    lineOf(lines, 1)~word(3) || ' ' || lineOf(lines, 1)~word(4), 'FIRST LINE'
+
+/* The same file with the field named as eight digits of number: the level's
+   columns are part of the number then, which is what a member with no
+   statistics has, and the listing does not change from what it always was. */
+lines = run(exe, '--lines' quoted(work || sep || 'LVL.TXT') '--seq=73:80')
+call check 'eight digits of number is still eight digits of number', ,
+    numberOf(lines, 1), '40002.000'
+call check 'and no level is listed', lineOf(lines, 1)~word(2), 'FIRST'
+
 /* The same file read as unsequenced keeps the number in the text: which
    columns hold a number is the caller's to say, since nothing in the octets
    can tell. */
