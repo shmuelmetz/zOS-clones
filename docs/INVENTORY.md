@@ -105,6 +105,28 @@ No entries yet. Two manuals describe different programs -- NIH Extended
 WYLBUR and SuperWylbur -- so an entry names which one it is from, and where
 they differ it says both.
 
+## Execution services: the host command
+
+**Difference from the original.** TSO's command processor ran TSO commands; the
+command option here runs a command of the system the program is on -- a shell
+command on Linux, macOS, BSD and ArcaOS, cmd or PowerShell on Windows -- and
+captures its output into the Session Manager log. The TSO and TSOCMD commands
+keep their names for compatibility; what the neutral name for the same service
+is has not been decided.
+
+Specified in `exec/REQUIREMENTS.md`, 30 December 2026. **No code yet**: four
+questions `ispf/ispf.md` lists as settled with the service are not settled, and
+three of them want a ruling -- the environment's name, where standard error
+goes, and what a command that reads from the terminal gets. The return code is
+answerable from what the thing is (the process's own status; a signal reported
+as a signal, not as a shell's 128 + N, which Windows has no signals for
+anyway), and what is open is only where the second datum goes in a dialog
+variable, `&LASTCC` holding one integer.
+
+Not job submission: a job sent to Hercules or spawned as a process is
+framework.md section 4.3's first requirement, is off the critical path, and
+nothing here serves it.
+
 ## Lines: the shared line sequence
 
 **Difference from the original.** There is no such thing to differ from: a

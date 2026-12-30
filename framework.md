@@ -1072,6 +1072,17 @@ Two requirements, both from Shmuel, 27 December 2026.
    listed here because Wylbur needs the same service and the capture mechanism
    (ooRexx `ADDRESS ... WITH`) is already the framework's answer for both.
 
+   **Specified, 30 December 2026: [exec/REQUIREMENTS.md](exec/REQUIREMENTS.md)**
+   -- what the service must do, what it is not, and the four questions
+   `ispf/ispf.md` lists as settled with it and which are not settled: how the
+   host environment is named, what the return code is, where standard error
+   goes, and what a command that reads from the terminal gets. Each carries at
+   least two candidates with their costs and no ranking (rule 0g). The return
+   code has an answer from what the thing is -- the process's own status, with
+   a signal reported as a signal and not as 128 + N -- and what is open there
+   is only where the second datum goes in a dialog variable. The other three
+   want a ruling before any code is written.
+
 ## 5. Decided since the outline
 
 ### 5.1 Platforms
