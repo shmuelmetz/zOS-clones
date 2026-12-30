@@ -13,7 +13,8 @@ project Tests is
    for Source_Dirs use ("tests", "src", "src/" & TARGET_OS,
                         "../diagnostics/src", "../tests/ada");
    for Main use ("t_metrics.adb", "t_messages.adb", "t_devices.adb",
-                 "t_settings.adb", "t_symbols.adb");
+                 "t_settings.adb", "t_symbols.adb",
+                 "t_definitions.adb");
    for Object_Dir use "../build/dcf/tests/obj";
    for Exec_Dir use "../build/dcf/tests";
 

@@ -24,6 +24,17 @@
 --      "carried over, which is what makes it global"), and the pass a value
 --      was set on is kept, since a document may branch on &$PASS.
 --
+--  WHAT IS NOT DECIDED, found 30 December 2026 in the messages manual (DCF /
+--  Document Library Facility Messages SH35-0048-09) after this package was
+--  built: the original refuses a value over 256 characters -- 585 E, "SYMBOL
+--  VALUE LONGER THAN 256 CHARACTERS", "An attempt was made to set a symbol to
+--  a value exceeding 256 characters in length." This package has no such
+--  limit. It is not added quietly, for two reasons: the limit is a departure
+--  either way (keeping it refuses documents this implementation could
+--  otherwise format; dropping it accepts documents the original refuses), and
+--  in characters it is not the limit it was, since the original's 256 are
+--  octets of EBCDIC. Shmuel's ruling, recorded here until there is one.
+--
 --  WHAT IS NOT HERE, and where it is:
 --
 --    * The date and time symbols (&SYSYEAR and the rest) are INVOCATION state

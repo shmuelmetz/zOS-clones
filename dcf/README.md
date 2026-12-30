@@ -12,7 +12,9 @@ runs it -- its parameters and its environment variables -- and
 formats for, with the descriptions themselves in
 [devices/](devices/README.md). [renderer-text.md](renderer-text.md)
 specifies the text output, which is the first of the four formats and the one
-the others are compared against.
+the others are compared against. [macros.md](macros.md) specifies the macro
+mechanism -- the first part of the program's step 1 -- from the *SCRIPT/VS
+Text Programmer's Guide* chapter that defines it.
 
 [src/](src/devices.ads) holds the code there is (`make dcf`):
 
@@ -38,6 +40,17 @@ the others are compared against.
     formatter that will make one does not exist yet. It replaced `msgcheck`,
     a command that existed only to make that sequence for a test to read back
     (framework.md section 8, rule 13).
+  * `dcf_symbols.ads` and its body are the Symbols component: what a document
+    sets with `.SE`, the characters the processor supplies in the `$`
+    namespace a document cannot take, and `&$U'05D0'`. Values are characters,
+    so a length counts characters (design.md sections 1.2.2 and 2.4). A
+    character by its Unicode name is specified and refuses with the reason:
+    that lookup is ICU4C's (framework.md section 3.1) and nothing binds it
+    yet.
+  * `dcf_definitions.ads` and its body are the Definitions component: a macro
+    is a named sequence of input lines, held as written, numbered by the
+    subscript that decides the order they run in, under a name of at most ten
+    characters matched case-blind ([macros.md](macros.md)).
   * `pscript.adb` is the command. It reads the channels in their order and
     settles every setting -- the message channel first, because a complaint
     about option two has nowhere to go if option five says where messages
