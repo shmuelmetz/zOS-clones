@@ -75,7 +75,12 @@ package Dcf_Symbols is
    --  section 4) and not this component's.
    subtype Pass_Number is Positive;
 
-   --  The longest a symbol name may be: ten nonblank characters.
+   --  The longest a symbol name may be: ten nonblank characters. Kept for the
+   --  reason Dcf_Definitions.Name_Limit is kept, which is the macro call's
+   --  ambiguity and not the manual's say-so: a symbol and a macro share the
+   --  namespace the original keeps them both in, and a name that is legal for
+   --  one must be legal for the other (framework.md section 8, rule 16;
+   --  design.md section 2.5).
    Name_Limit : constant := 10;
 
    --  Start a table with the system symbols in place and nothing else set.

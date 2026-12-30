@@ -912,21 +912,6 @@ text would change what it said, and the lookup can normalize a copy.
 | `Translations` | a `.TI` or `.TR` table maps characters to characters, so it is not a 256-entry array and cannot be one |
 | `Model` | a unit holds runs, and carries the paragraph's base direction as an attribute of the paragraph |
 
-**A limit that exists because of the original's record or screen is not
-inherited** (decided 30 December 2026, on the second instance of it). Two have
-come up and both were settled the same way: the original's message identifier
-is a parameter because a 3270 line is 80 columns (script-command.md section 6,
-"ours has no such excuse"), and a symbol value is refused past 256 characters
-because "The maximum number of characters in an input line is 256 after all
-symbols have been resolved" (SH35-0070-07) -- the record, not the language. A
-line arrives here through the record I/O service, whose length comes from the
-source, and a message goes to a stream, so neither number has anything behind
-it in this implementation; enforcing one would refuse a document for the shape
-of hardware nobody is using. This is not a licence to drop limits generally: a
-limit a document can SEE -- the ten characters of a symbol or macro name, the
-`&*` tokens, the subscript -- is part of the language a document is written in
-and is kept.
-
 Everything that sits at a point -- an external marker, a hyphenation point, a
 mandatory break -- keeps its position through every operation that moves the text around
 it. Splitting a run at a line break splits them with it, each staying between
@@ -965,6 +950,33 @@ line-breaking algorithm, not by blanks alone, so that a script without blanks
 between words can break at all; hyphenation is per span, by the span's
 language, and a span whose language is not known is not hyphenated rather than
 hyphenated wrongly.
+
+### 2.5 The capacity limits, one at a time
+
+**A limit is not retained by default, and retaining one is justified case by
+case** (framework.md section 8, rule 16, Shmuel, 30 December 2026). What
+decides it is what depends on the number, not whether the manual states it and
+not whether a document can see it. This section is the case for each of DCF's,
+and a limit this implementation enforces with no case made for it is named
+here as that, not left to look settled.
+
+| Limit | Kept? | What depends on the number |
+|---|---|---|
+| **Symbol value: 256 characters** | **No** | The input line. "The maximum number of characters in an input line is 256 after all symbols have been resolved" (SH35-0070-07), and the value limit is that limit; message 585 E is how the original says so. A line arrives here through the record I/O service, whose length comes from the source, so there is no 256 to enforce -- and the original's 256 are octets of EBCDIC, not characters |
+| **Message identifier as a parameter** | **No** | A 3270 line is 80 columns wide (script-command.md section 6: "ours has no such excuse"). A message goes to a stream here, and nothing else depends on the width |
+| **Symbol and macro name: 10 characters** | **Yes** | The meaning of input that exists. The original resolves `.cecenter this line` as `.ce center this line` -- but only "If you omit the first blank and the control word name and first parameter together form a valid macro name, the macro is processed rather than the control word" (SH35-0070-07). Admitting an eleventh character enlarges the set of strings that are valid macro names, so a line a document already has could be read as a macro call where the original read a control word and its parameter. That is a change in meaning, not in capacity, which is what earns the limit its keep |
+| **`.IM` and `.AP` tokens: `&1` through `&14`** | **Yes** | The same thing, from the other direction. "All global symbols are considered text character strings if undefined as symbols" (SH35-0069-3), so `&15` in a document today formats as the characters `&15`. Defining a fifteenth token would silently replace that text with a value. A document that passes sixteen tokens and prints the sixteenth as text is unlikely, and "unlikely" is not "cannot", so the number stays and the reason is written down |
+| **Recursion: 99 opens of one macro** | **Yes, as a setting** | Nothing in a document depends on 99; what depends on there being a bound is the program's own termination. The original stops there (583 S) and so does this, as a setting rather than a constant, because the Reference points a document that needs more at rebuilding the original (macros.md section 5) |
+| **Nesting: 255** | **Yes, as a setting** | As above, and with the discrepancy macros.md section 7 records: the Reference counts macros open at once, message 584 counts nested calls |
+| **Macro line subscript** | **No limit here** | Neither manual gives one, so this implementation does not invent one: a subscript is `Positive` |
+| **Symbol value, octets** | **No limit** | Nothing depends on a value's storage here, where the original's was a fixed field |
+
+Two of these are kept for one reason, and it is worth stating plainly because
+it is the reason a reimplementation has to look for: **relaxing the number
+would change what existing input means.** Shmuel's own example is the shape of
+it -- "relaxing the 8 character limit for set symbols in IEUASM would break
+SysGen" -- and it is why "the manual says 10" is not an argument and "a
+document can see it" is not either.
 
 ## 3. The run
 

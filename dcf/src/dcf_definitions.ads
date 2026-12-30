@@ -51,8 +51,14 @@ package Dcf_Definitions is
 
    type Table is tagged limited private;
 
-   --  The longest a macro name may be: ten nonblank characters, the same
-   --  limit a symbol name has.
+   --  The longest a macro name may be: ten nonblank characters. KEPT WITH A
+   --  REASON, as framework.md section 8 rule 16 requires of any capacity
+   --  limit -- and the reason is not that the manual states it. The original
+   --  reads `.cecenter this line` as `.ce center this line` unless the
+   --  characters "form a valid macro name", in which case the macro runs
+   --  instead (SH35-0070-07). An eleventh character would enlarge the set of
+   --  valid names, so a line a document already has could change meaning.
+   --  design.md section 2.5 holds the case.
    Name_Limit : constant := 10;
 
    --  A macro line's subscript. Positive because the guide gives no upper

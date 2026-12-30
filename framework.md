@@ -1719,6 +1719,47 @@ platform are separate, in section 5.1.
     sanctioned channel, and the test of one is that it is written in neither
     project's vocabulary but in the shared package's own.
 
+16. **A capacity limit is not retained by default. Retaining one is
+    justified case by case** (Shmuel, 30 December 2026: "rule: when
+    reimplementing, do not assume that capacity limits must be retained.
+    Justify retaining them on a case by case basis").
+
+    A capacity limit is a number the original refuses past: the length of a
+    name, of a value, of a line, of a table, the depth of a nest, the count of
+    anything. Reimplementing is not porting the original's arithmetic, so
+    neither answer is the default. Each limit is looked at on its own, and the
+    question is not "is it in the manual" but **what depends on the number.**
+
+    **Retain one where something real breaks without it**, and say what. The
+    standing example is Shmuel's: "relaxing the 8 character limit for set
+    symbols in IEUASM would break SysGen" -- the generated code depends on the
+    width, so a wider symbol is not a kindness to the user, it is a broken
+    system generation. A limit like that is part of what a correct program
+    does, however arbitrary the number looks.
+
+    **Drop one that only describes the machine it ran on**: a record length,
+    a screen width, a table that was a fixed array because storage was
+    allocated once. Nothing depends on those but the original's own storage,
+    and this implementation does not have it. DCF has two, both settled this
+    way (dcf/design.md section 2.4): the message identifier that is a
+    parameter because a 3270 line is 80 columns, and the symbol value refused
+    past 256 characters because an input line was 256 characters.
+
+    **The test is dependency, not visibility.** A limit a document can see is
+    not thereby kept: a document that names a ten-character macro goes on
+    working whether or not eleven are allowed. What matters is whether
+    relaxing the number changes the meaning of input that exists -- which it
+    can, and that is the case to look for: DCF's macro name limit earns its
+    keep because the original resolves `.cecenter this line` as `.ce center
+    this line` unless the first characters "form a valid macro name"
+    (SH35-0070-07), so a longer name admitted here would re-read a line that
+    the original read the other way.
+
+    **Where nothing is found either way, say so and keep the number**, naming
+    it as unjustified rather than as a rule. A number nobody can account for
+    is a thing to come back to with the first real document, not a decision to
+    dress up.
+
 ### 8.1 Coordination among volunteers
 
 The clean room makes coordination part of the work: two people on one part,

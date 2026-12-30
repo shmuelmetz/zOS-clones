@@ -73,7 +73,17 @@ name ABC is the same as the macro name abc."
 
 Three things follow, and all three are kept:
 
-- ten characters, the same limit a symbol name has;
+- ten characters -- **kept, and the reason is not that the manual says so**
+  (framework.md section 8, rule 16: a capacity limit is justified case by
+  case). What depends on the number is the meaning of input that exists. The
+  original resolves `.cecenter this line` as `.ce center this line`, with the
+  blank inserted, *except* that "If you omit the first blank and the control
+  word name and first parameter together form a valid macro name, the macro is
+  processed rather than the control word, if macro substitution is on."
+  Admitting an eleventh character enlarges the set of strings that are valid
+  macro names, so a line a document already has could be read as a macro call
+  where the original read a control word and its parameter. The limit is kept
+  for that, not for tidiness, and design.md section 2.5 holds the case;
 - **the names are uppercase.** The Reference says so while describing the
   library: "Because macro names are only in uppercase, names are folded to
   uppercase before the library is accessed." Folding is therefore not this
@@ -192,6 +202,14 @@ text.** "All global symbols are considered text character strings if undefined
 as symbols. All local symbols are considered null if not defined", and the
 original's own note narrows the second: "Undefined local symbols are replaced
 with null values only when the current input source is a macro."
+
+**Fourteen is a limit with a reason, and it is the same reason.** `.IM` and
+`.AP` set `&1` through `&14` and no more. Relaxing that looks harmless and is
+not: "All global symbols are considered text character strings if undefined as
+symbols", so `&15` in a document today formats as the characters `&15`, and a
+fifteenth token would silently put a value where that text is. The number
+stays, and design.md section 2.5 records why rather than leaving it to look
+like inherited arithmetic.
 
 **A null token is written `%`.** "When you want to assign a null value to a
 macro symbol without also assigning null values to all subsequent tokens on
