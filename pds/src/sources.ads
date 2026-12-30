@@ -53,7 +53,9 @@ package Sources is
    type Line_Number is range 0 .. 99_999_999;
    No_Number : constant Line_Number := 0;
 
-   --  "iiii.fff", as WYLBUR shows a line number.
+   --  "iiii.fff", as WYLBUR shows a line number, and "none" for No_Number:
+   --  no number is not the number zero, and a caller must not print one for
+   --  the other (see Sequence_Number_Of below).
    function Image (N : Line_Number) return String;
 
    --  "iiii.fff" or "iiii" -> thousandths. Raises Not_A_Number, naming the

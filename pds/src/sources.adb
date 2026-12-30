@@ -12,6 +12,16 @@ package body Sources is
       Part  : constant Line_Number := N mod 1000;
       Frac  : String (1 .. 3);
    begin
+      --  No number is not the number zero. Rendering No_Number as "0.000"
+      --  claims a line number the line has not got, which is what
+      --  sources.ads forbids a caller to do; pdsutil had to guard against
+      --  this itself, printing dots instead, and a second caller would have
+      --  had to repeat the guard. The facility answers for it now (30
+      --  December 2026).
+      if N = No_Number then
+         return "none";
+      end if;
+
       --  Thousandths are three digits, zeroes and all: 1.000, not 1.0.
       Frac := Ada.Strings.Fixed.Tail
                 (Ada.Strings.Fixed.Trim

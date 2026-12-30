@@ -44,6 +44,13 @@ package body Sources.Line_Stores is
       First : Integer := Text'First;
       I     : Integer := Text'First;
    begin
+      --  Start from empty. Without this, a source parsed twice held every
+      --  line twice -- Open parses, and a caller that then called Parse got
+      --  six lines from a file of three, with no complaint from anything.
+      --  Found on 30 December 2026 by the first test that called the package
+      --  instead of running pdsutil (framework.md section 8, rule 13).
+      S.Used     := 0;
+      S.Numbered := False;
       while I <= Text'Last loop
          if Text (I) = Character'Val (10) then          --  LF
             Add (S, Text (First .. I - 1));
@@ -74,6 +81,12 @@ package body Sources.Line_Stores is
    is
       Records : Store;
    begin
+      --  Start from empty, as Split does and for the same reason: this fills
+      --  S through the loop below rather than through Split, so clearing the
+      --  local store is not clearing S.
+      S.Used     := 0;
+      S.Numbered := False;
+
       Split (Records, Text);
 
       for I in 1 .. Count (Records) loop

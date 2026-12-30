@@ -1,0 +1,258 @@
+--  t_numbering.adb -- ISPF and WYLBUR numbering: where a number sits, what is
+--  text and what is a number, and what is refused rather than guessed. It
+--  calls Numbering and Sources.Sequenced rather than driving pdsutil
+--  (framework.md section 8, rule 13).
+--
+--  The rule these assertions are about is that a number in the record image
+--  is not part of the text. A caller that asks for a line gets the line; the
+--  number is asked for separately, or it would be formatted as data.
+--
+--  Written by Claude (Opus 5) for the zOS-clones project, 30 December 2026.
+
+with Ada.Command_Line;  use Ada.Command_Line;
+with Ada.Directories;   use Ada.Directories;
+with Ada.Streams.Stream_IO;
+with Checks;            use Checks;
+with Diagnostics;
+with Members;
+with Numbering;
+with Sources;
+with Sources.Sequenced;
+
+use type Sources.Line_Number;
+
+procedure T_Numbering is
+
+   use all type Members.Numbering_Kind;
+   use all type Members.Record_Format;
+
+   Work : constant String :=
+     Compose (Compose (Compose (Compose (Current_Directory, "build"), "pds"),
+                       "tests"),
+              "numbering");
+
+   procedure Write_File (Name : String; Text : String) is
+      use Ada.Streams.Stream_IO;
+      File : File_Type;
+   begin
+      Create (File, Out_File, Compose (Work, Name));
+      String'Write (Stream (File), Text);
+      Close (File);
+   end Write_File;
+
+   --  A fixed-length record with the number in the last eight columns, as
+   --  ISPF standard numbering puts it in a fixed-length member.
+   function Trailing (Text : String; Number : String) return String is
+      Line : String (1 .. 80) := [others => ' '];
+   begin
+      Line (1 .. Text'Length) := Text;
+      Line (73 .. 80) := Number;
+      return Line;
+   end Trailing;
+
+   --  Raised from a call, not from a declaration: an exception raised while
+   --  elaborating a block's declarations propagates to the ENCLOSING block,
+   --  past the handler written on the block itself.
+   procedure Try_Standard_Field (Format : Members.Record_Format;
+                                 Length : Natural) is
+      F : constant Numbering.Field := Numbering.Standard_Field (Format, Length);
+      pragma Unreferenced (F);
+   begin
+      raise Program_Error with "the standard field was answered";
+   end Try_Standard_Field;
+
+   procedure Try_Numbering (Text : String) is
+      K : constant Members.Numbering_Kind := Numbering.Value (Text);
+      pragma Unreferenced (K);
+   begin
+      raise Program_Error with "a numbering was answered";
+   end Try_Numbering;
+
+   procedure Try_Number (Text : String) is
+      N : constant Sources.Line_Number := Sources.Value (Text);
+      pragma Unreferenced (N);
+   begin
+      raise Program_Error with "a number was answered";
+   end Try_Number;
+
+begin
+   if Exists (Work) then
+      Delete_Tree (Work);
+   end if;
+   Create_Path (Work);
+
+   ------------------------------------------------------------------
+   --  Where the field is. For the standard field the answer depends on
+   --  the record format, which is why guessing it would put the number
+   --  over the data.
+   ------------------------------------------------------------------
+   declare
+      F : constant Numbering.Field := Numbering.Standard_Field (Fixed, 80);
+   begin
+      Check ("the standard field of a fixed-length record is the last eight",
+             F.First, 73);
+      Check ("ending at the record length", F.Last, 80);
+   end;
+
+   declare
+      F : constant Numbering.Field :=
+        Numbering.Standard_Field (Variable, 255);
+   begin
+      Check ("the standard field of a variable-length record is the first",
+             F.First, 1);
+      Check ("and is eight columns wide", F.Last, 8);
+   end;
+
+   declare
+      F : constant Numbering.Field := Numbering.Cobol_Field;
+   begin
+      Check ("the COBOL field is columns 1 to 6", F.First, 1);
+      Check ("the COBOL field ends at column 6", F.Last, 6);
+   end;
+
+   --  ISPF_Both carries two fields, and the standard one is what Field_Of
+   --  answers: a caller wanting the COBOL field asks for it by name.
+   declare
+      F : constant Numbering.Field := Numbering.Field_Of (ISPF_Both, Fixed, 80);
+   begin
+      Check ("a member may carry both ISPF fields, and the standard one is"
+             & " the default", F.First, 73);
+   end;
+
+   Check ("a kind that puts its number in the record says so",
+          Numbering.In_The_Record (ISPF_Standard), True);
+   Check ("WYLBUR numbering does not, since its numbers are beside the text",
+          Numbering.In_The_Record (Wylbur), False);
+   Check ("and an unnumbered member has no field at all",
+          Numbering.In_The_Record (Unnumbered), False);
+
+   --  The record format is needed for the standard field, so a member whose
+   --  format is not known is refused rather than numbered over its data.
+   begin
+      Try_Standard_Field (Unspecified, 0);
+      Failed_To_Raise ("the standard field with no record format is refused");
+   exception
+      when E : Numbering.Unknown_Placement =>
+         Check_Said ("the standard field with no record format is refused",
+                     Diagnostics.Text_Of (E), "record format");
+   end;
+
+   ------------------------------------------------------------------
+   --  The names the entry file and the commands use.
+   ------------------------------------------------------------------
+   Check ("none is how an unnumbered member is written",
+          Numbering.Image (Unnumbered), "none");
+   Check ("std is the standard field", Numbering.Image (ISPF_Standard), "std");
+   Check ("cob is the COBOL field", Numbering.Image (ISPF_Cobol), "cob");
+   Check ("stdcob is both", Numbering.Image (ISPF_Both), "stdcob");
+   Check ("wylbur is WYLBUR's own", Numbering.Image (Wylbur), "wylbur");
+   Check ("and the names read back",
+          Numbering.Value ("stdcob")'Image,
+          Members.Numbering_Kind'Image (ISPF_Both));
+
+   begin
+      Try_Numbering ("sequential");
+      Failed_To_Raise ("a numbering nobody defined is refused");
+   exception
+      when E : Numbering.Unknown_Numbering =>
+         Check_Said ("a numbering nobody defined is refused",
+                     Diagnostics.Text_Of (E), "sequential");
+   end;
+
+   ------------------------------------------------------------------
+   --  Reading a numbered member: the number is read, and it is out of
+   --  the text.
+   ------------------------------------------------------------------
+   declare
+      Path : constant String := Compose (Work, "fixed.txt");
+   begin
+      Write_File ("fixed.txt",
+                  Trailing ("THE FIRST LINE", "00000100") & ASCII.LF
+                  & Trailing ("THE SECOND LINE", "00000200") & ASCII.LF);
+      declare
+         S : Sources.Sequenced.Handle := Sources.Sequenced.Open (Path, 73, 80);
+      begin
+         Sources.Sequenced.Parse (S);
+         Check ("a numbered member is read as numbered",
+                Sources.Has_Sequence_Numbers (Sources.Source'Class (S)), True);
+         Check ("its lines are counted",
+                Sources.Line_Count (Sources.Source'Class (S)), 2);
+
+         --  Parsing again gives the same lines, not twice as many: Open
+         --  parses, so a caller that calls Parse as well must not double
+         --  the source.
+         Sources.Sequenced.Parse (S);
+         Check ("and parsing it again does not double them",
+                Sources.Line_Count (Sources.Source'Class (S)), 2);
+         Check ("its numbers are read",
+                Sources.Image
+                  (Sources.Sequence_Number_Of (Sources.Source'Class (S), 1)),
+                "100.000");
+         Check ("the second as well",
+                Sources.Image
+                  (Sources.Sequence_Number_Of (Sources.Source'Class (S), 2)),
+                "200.000");
+
+         --  The number is not part of the line: a caller that formatted
+         --  Line_Text would otherwise print 00100000 as data.
+         Check ("and the number is out of the text",
+                Sources.Line_Text (Sources.Source'Class (S), 1)
+                  (1 .. 14), "THE FIRST LINE");
+         Check ("the text stops where the field begins",
+                Sources.Line_Text (Sources.Source'Class (S), 1)'Length, 72);
+      end;
+   end;
+
+   declare
+      --  A variable-length member numbers its first eight columns, so the
+      --  text is what follows them.
+      Path : constant String := Compose (Work, "variable.txt");
+   begin
+      Write_File ("variable.txt",
+                  "00000100THE FIRST LINE" & ASCII.LF
+                  & "00000200THE SECOND LINE" & ASCII.LF);
+      declare
+         S : Sources.Sequenced.Handle := Sources.Sequenced.Open (Path, 1, 8);
+      begin
+         Sources.Sequenced.Parse (S);
+         Check ("a variable-length member's numbers are read",
+                Sources.Image
+                  (Sources.Sequence_Number_Of (Sources.Source'Class (S), 1)),
+                "100.000");
+         Check ("and the leading field is out of the text",
+                Sources.Line_Text (Sources.Source'Class (S), 1),
+                "THE FIRST LINE");
+      end;
+   end;
+
+   ------------------------------------------------------------------
+   --  A number is thousandths, so that lines can be inserted between
+   --  two that are next to each other.
+   ------------------------------------------------------------------
+   begin
+      Check ("a number with no fraction is whole thousandths",
+             Natural (Sources.Value ("100")), 100_000);
+      Check ("and a fraction is thousandths of a line",
+             Natural (Sources.Value ("100.500")), 100_500);
+      Check ("which is how a line goes between two others",
+             Sources.Value ("100.500") > Sources.Value ("100")
+               and then Sources.Value ("100.500") < Sources.Value ("101"),
+             True);
+      Check ("no number at all is not the number zero",
+             Sources.Image (Sources.No_Number), "none");
+      Check ("and a line numbered zero cannot be told from none, which is"
+             & " why no caller may print one for the other",
+             Sources.Image (0), "none");
+   end;
+
+   begin
+      Try_Number ("not a number");
+      Failed_To_Raise ("text that is not a number is refused");
+   exception
+      when E : Sources.Not_A_Number =>
+         Check_Said ("text that is not a number is refused",
+                     Diagnostics.Text_Of (E), "not a number");
+   end;
+
+   Set_Exit_Status (if Any_Failed then 1 else 0);
+end T_Numbering;
