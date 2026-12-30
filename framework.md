@@ -1083,9 +1083,9 @@ Two requirements, both from Shmuel, 27 December 2026.
      host did. Capture is a caller handing over a destination, which is what
      ISPF's log and Rexx's `ADDRESS ... WITH` each do.
    * **What a command that reads from the terminal gets is not this service's
-     question** (same day: "This is DCF, not ISPF"). Where a program of ours
-     reads from a terminal it is DCF, run from a shell with a document on its
-     standard input, and the question belongs to DCF's own documents.
+     question** (same day: "This is DCF, not ISPF"), and it is struck out
+     here rather than restated: a program that reads from a terminal answers
+     for itself, in its own document.
    * **The return code** is the process's own exit status, with a signal
      reported as a signal and not as 128 + N; what is open is only where the
      second datum goes in a dialog variable, `&LASTCC` holding one integer.

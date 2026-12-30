@@ -49,8 +49,6 @@ ready, as `framework.md` section 4.1 asks.
 5. **Be reached from Rexx as `ADDRESS ... WITH`**, which is the capture
    mechanism the project has already chosen, so a macro reads the lines
    without OUTTRAP.
-6. **Keep nothing of the terminal.** ISPF's own screen belongs to ISPF; a host
-   command does not get to write on it (see question 4).
 
 ## What it is not
 
@@ -151,16 +149,11 @@ What follows for the two callers:
 
 > This is DCF, not ISPF
 
-(Shmuel, 30 December 2026.) The question was asked here about ISPF's option 6
-owning the screen, and it does not belong to this service at all. With
-question 3 answered it cannot: a command reads the stdin it is given, and what
-that is attached to is the invoker's.
-
-Where a program of ours reads from a terminal, the program is **DCF** -- run
-from a shell, in a pipeline, with a document arriving on its standard input --
-and what it does with a terminal, or with the absence of one, belongs to
-`dcf/document-processor.md` and DCF's terminal files (`dcf/design.md` section
-1.5, `DSMUTTF*`), not to the service that runs a host command for an editor.
+(Shmuel, 30 December 2026.) The question does not belong to this service, and
+with question 3 answered it cannot: a command reads the stdin it is given, and
+what that is attached to is the invoker's. It is struck out here, and nothing
+of it is restated: a program that reads from a terminal answers for itself, in
+its own document, in its own terms.
 Nothing is recorded here beyond the pointer.
 
 ## Tests

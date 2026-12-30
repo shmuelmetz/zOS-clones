@@ -653,18 +653,23 @@ None are open.
    of the design"): the two do not share a workspace, they share a line
    sequence, and the comparison framework.md section 4.2 asked for is
    [design.md](design.md) section 1.7.
-4. **What DCF gets when it is run with no terminal, and what it does with the
-   standard input, output and error it is given.** This arrived here from
-   somewhere else: it was asked in `exec/REQUIREMENTS.md` as a question about
-   ISPF's host-command service, and Shmuel sent it back (30 December 2026,
-   "This is DCF, not ISPF"). It belongs here because DCF is the program of
-   ours that is run from a shell -- in a pipeline, with a document arriving on
-   its standard input and formatted output leaving on its standard output --
-   and because the streams a command gets are its invoker's (same day: "up to
-   the invoker; the command uses the stdin, stdout and stderr that the shell
-   gives it"). So the question is not what some service hands DCF; it is what
-   DCF makes of what it is handed: whether a document may arrive on standard
-   input at all, what happens to a run whose output is a pipe rather than a
-   file, where a diagnostic goes when standard error is the same pipe as the
-   formatted output, and what the terminal files of [design.md](design.md)
-   section 1.5 (`DSMUTTF*`) are attached to when there is no terminal.
+4. **What DCF makes of the standard input, output and error it is given, and
+   what its terminal files are when there is no terminal** (Shmuel, 30
+   December 2026: "up to the invoker; the command uses the stdin, stdout and
+   stderr that the shell gives it"). DCF is run from a command line and may be
+   run in a pipeline, so the streams are settled above it and the question is
+   what it does with them:
+
+   * whether a document may arrive on standard input at all, or whether the
+     document is always named -- which bears on `Chains` and on what a
+     relative `.IM` resolves against when there is no file to resolve from
+     ([design.md](design.md) section 1.2.1);
+   * what a run does whose output is a pipe rather than a file;
+   * where a diagnostic goes when standard error is the same destination as
+     the formatted output. `Sink` is "where messages go, settled before any
+     other setting is interpreted" (section 1.2.1, script-command.md section
+     6), so this is a question about `Sink`'s default and not a new mechanism;
+   * what `DSMTERMI` and `DSMTERMO`, the terminal files SH35-0070-07 lists
+     among the internally defined file-ids a `.DD` may redefine
+     ([design.md](design.md) section 1.2.2), are attached to on a run with no
+     terminal.
