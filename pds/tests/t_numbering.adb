@@ -20,6 +20,7 @@ with Sources;
 with Sources.Sequenced;
 
 use type Sources.Line_Number;
+use type Sources.Modification_Level;
 
 procedure T_Numbering is
 
@@ -297,7 +298,7 @@ begin
              Sources.Image (Sources.No_Number), "none");
       Check ("and a line numbered zero cannot be told from none, which is"
              & " why no caller may print one for the other",
-             Sources.Image (0), "none");
+             Sources.Image (Sources.Line_Number'(0)), "none");
 
       --  A listing shows the absence in the column the numbers sit in, and
       --  the facility renders that: pdsutil had the dots written into it,
@@ -305,16 +306,16 @@ begin
       Check ("a listing shows no number as dots in the same column",
              Sources.Column_Image (Sources.No_Number), "........");
       Check ("and a number as the number",
-             Sources.Column_Image (100_000), "100.000");
+             Sources.Column_Image (Sources.Line_Number'(100_000)), "100.000");
       Check ("the dots are the width of iiii.fff",
              Sources.Column_Image (Sources.No_Number)'Length,
-             Sources.Column_Image (1_000)'Length + 3);
+             Sources.Column_Image (Sources.Line_Number'(1_000))'Length + 3);
 
       --  The one type holds both numbering schemes (framework.md section
       --  4.1): WYLBUR's fractional numbers up to its own largest, and an
       --  ISPF field of eight whole digits.
       Check ("WYLBUR's largest number is held",
-             Sources.Image (99_999_999), "99999.999");
+             Sources.Image (Sources.Line_Number'(99_999_999)), "99999.999");
       Check ("and so is the largest an eight-digit ISPF field can hold",
              Sources.Image (Sources.Line_Number'Last), "99999999.000");
    end;
@@ -345,6 +346,136 @@ begin
       when E : Sources.Not_A_Number =>
          Check_Said ("text that is not a number is refused",
                      Diagnostics.Text_Of (E), "not a number");
+   end;
+
+   ------------------------------------------------------------------
+   --  The line's modification level: the two columns beside the
+   --  number in a statistics-bearing standard field. It is the LINE's
+   --  datum, read and kept, because a renumber that wrote digits over
+   --  those columns would destroy what ISPF recorded.
+   ------------------------------------------------------------------
+   declare
+      Path  : constant String := Compose (Work, "levels.txt");
+      Where : constant Numbering.Field :=
+        Numbering.Number_Field (Fixed, 80, With_Statistics => True);
+      Level : constant Numbering.Field :=
+        Numbering.Level_Field (Fixed, 80, With_Statistics => True);
+   begin
+      Write_File ("levels.txt",
+                  Trailing ("FIRST LINE", "00040002") & ASCII.LF &
+                  Trailing ("SECOND LINE", "00050000") & ASCII.LF &
+                  Trailing ("THIRD LINE", "000600  ") & ASCII.LF);
+      declare
+         S : constant Sources.Sequenced.Handle :=
+           Sources.Sequenced.Open (Path,
+                                   Sources.Sequenced.Column (Where.First),
+                                   Sources.Sequenced.Column (Where.Last),
+                                   Level_Last => Level.Last);
+         Which : Sources.Source'Class renames Sources.Source'Class (S);
+      begin
+         Check ("the number is the six digits",
+                Sources.Image (Sources.Sequence_Number_Of (Which, 1)),
+                "400.000");
+         Check ("and the level is the two beside it",
+                Sources.Image (Sources.Modification_Level_Of (Which, 1)),
+                "02");
+
+         --  00 IS a level. It must not read as none, which is why No_Level
+         --  is 100 and not zero.
+         Check ("a level of zero is a level",
+                Sources.Image (Sources.Modification_Level_Of (Which, 2)),
+                "00");
+         Check ("told apart from none",
+                Sources.Modification_Level_Of (Which, 2) = Sources.No_Level,
+                False);
+
+         --  Blanks where the level goes: none was recorded.
+         Check ("a blank level field is no level",
+                Sources.Image (Sources.Modification_Level_Of (Which, 3)),
+                "none");
+
+         --  The whole field comes out of the text, level included: what the
+         --  line says is what the line says.
+         Check ("the level is not in the line's text",
+                Sources.Line_Text (Which, 1)'Length, 72);
+         Check ("which is the whole field out of the record",
+                Sources.Line_Text (Which, 1) (1 .. 10), "FIRST LINE");
+      end;
+   end;
+
+   declare
+      --  A variable-length record carries the field at the FRONT, so the
+      --  level's two columns sit between the number and the text. Until the
+      --  field was read whole, on 30 December 2026, they stayed in the text
+      --  and were read as data.
+      Path : constant String := Compose (Work, "front.txt");
+   begin
+      Write_File ("front.txt", "00040002THE TEXT ITSELF" & ASCII.LF);
+      declare
+         S : constant Sources.Sequenced.Handle :=
+           Sources.Sequenced.Open (Path, 1, 6, Level_Last => 8);
+         Which : Sources.Source'Class renames Sources.Source'Class (S);
+      begin
+         Check ("a field at the front gives its number",
+                Sources.Image (Sources.Sequence_Number_Of (Which, 1)),
+                "400.000");
+         Check ("and its level",
+                Sources.Image (Sources.Modification_Level_Of (Which, 1)),
+                "02");
+         Check ("and the level's columns are not left in the text",
+                Sources.Line_Text (Which, 1), "THE TEXT ITSELF");
+      end;
+   end;
+
+   declare
+      --  A level field that is neither digits nor blank is refused, as a
+      --  number field is: reading a wrong column range as data would be
+      --  worse than declining.
+      Path : constant String := Compose (Work, "badlevel.txt");
+
+      procedure Try_Levels is
+         S : constant Sources.Sequenced.Handle :=
+           Sources.Sequenced.Open (Path, 73, 78, Level_Last => 80);
+      begin
+         raise Program_Error with Sources.Kind (Sources.Source'Class (S));
+      end Try_Levels;
+   begin
+      Write_File ("badlevel.txt",
+                  Trailing ("A LINE", "000400XY") & ASCII.LF);
+      Try_Levels;
+      Failed_To_Raise ("a level field that is not digits is refused");
+   exception
+      when E : Sources.Malformed =>
+         declare
+            Said : constant String := Diagnostics.Text_Of (E);
+         begin
+            Check_Said ("the refusal quotes the field", Said, "XY");
+            Check_Said ("and names its columns", Said, "79");
+            Check_Said ("and says what it is not",
+                        Said, "modification level");
+         end;
+   end;
+
+   --  A source whose numbering has no level field answers none for every
+   --  line: WYLBUR keeps no level beside its numbers, and a standard field
+   --  in a member with no statistics is eight digits of number.
+   declare
+      Path : constant String := Compose (Work, "nolevel.txt");
+   begin
+      Write_File ("nolevel.txt",
+                  Trailing ("A LINE", "00000400") & ASCII.LF);
+      declare
+         S : constant Sources.Sequenced.Handle :=
+           Sources.Sequenced.Open (Path, 73, 80);
+         Which : Sources.Source'Class renames Sources.Source'Class (S);
+      begin
+         Check ("a field of digits alone gives the whole number",
+                Sources.Image (Sources.Sequence_Number_Of (Which, 1)),
+                "400.000");
+         Check ("and no level at all",
+                Sources.Image (Sources.Modification_Level_Of (Which, 1)),
+                "none");
+      end;
    end;
 
    Set_Exit_Status (if Any_Failed then 1 else 0);

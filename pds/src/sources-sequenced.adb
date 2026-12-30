@@ -11,31 +11,36 @@ package body Sources.Sequenced is
       end if;
    end Check_Columns;
 
-   function Open (Path : String; First : Column; Last : Column)
-      return Handle
+   function Open (Path       : String;
+                  First      : Column;
+                  Last       : Column;
+                  Level_Last : Natural := 0) return Handle
    is
    begin
       Check_Columns (First, Last);
       return S : Handle do
-         S.From := First;
-         S.To   := Last;
+         S.From     := First;
+         S.To       := Last;
+         S.Level_To := Level_Last;
          Streamed.Read_File (S, Path);
       end return;
    end Open;
 
    function Open_Member
-     (Name  : String;
-      Octets : String;
-      Attr  : Members.Member_Attributes;
-      From  : String;
-      First : Column;
-      Last  : Column) return Handle
+     (Name       : String;
+      Octets     : String;
+      Attr       : Members.Member_Attributes;
+      From       : String;
+      First      : Column;
+      Last       : Column;
+      Level_Last : Natural := 0) return Handle
    is
    begin
       Check_Columns (First, Last);
       return S : Handle do
-         S.From := First;
-         S.To   := Last;
+         S.From     := First;
+         S.To       := Last;
+         S.Level_To := Level_Last;
          Streamed.Read_Member (S, Name, Octets, Attr, From);
       end return;
    end Open_Member;
@@ -59,7 +64,7 @@ package body Sources.Sequenced is
    begin
       Streamed.Split_Numbered
         (S, Streamed.Octets (S), S.From, S.To,
-         Streamed.Path (Streamed.Base (S)));
+         Streamed.Path (Streamed.Base (S)), S.Level_To);
    end Parse;
 
 end Sources.Sequenced;

@@ -49,18 +49,27 @@ package Sources.Sequenced is
    --  number. Raises Sources.Streamed.Not_A_Stream when the path is not an
    --  ordinary file, Constraint_Error when Last is before First, and
    --  Sources.Malformed when a sequence field is neither digits nor blank.
-   function Open (Path : String; First : Column; Last : Column)
-      return Handle;
+   --  Level_Last ends the field where its last two columns hold the line's
+   --  modification level, as a standard field in a member WITH statistics
+   --  does: the number is First .. Last, the level the two columns after it,
+   --  and the whole field comes out of the text. 0, the default, is a field
+   --  of digits alone -- a member with no statistics, a COBOL field, or a
+   --  caller that named columns itself.
+   function Open (Path       : String;
+                  First      : Column;
+                  Last       : Column;
+                  Level_Last : Natural := 0) return Handle;
 
    --  The same over a member's octets: a member whose records carry a
    --  sequence field. From names the library, for the diagnostics.
    function Open_Member
-     (Name  : String;
-      Octets : String;
-      Attr  : Members.Member_Attributes;
-      From  : String;
-      First : Column;
-      Last  : Column) return Handle;
+     (Name       : String;
+      Octets     : String;
+      Attr       : Members.Member_Attributes;
+      From       : String;
+      First      : Column;
+      Last       : Column;
+      Level_Last : Natural := 0) return Handle;
 
    overriding function Kind (S : Handle) return String;
    overriding function Cannot_Represent (S : Handle) return String;
@@ -77,6 +86,9 @@ private
    type Handle is limited new Streamed.Base with record
       From : Column := 1;
       To   : Column := 1;
+      --  Where the field ends when its last two columns hold the line's
+      --  modification level; 0 where the field is the number alone.
+      Level_To : Natural := 0;
    end record;
 
 end Sources.Sequenced;

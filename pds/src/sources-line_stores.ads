@@ -18,7 +18,8 @@ package Sources.Line_Stores is
 
    --  Add a line, with its number or No_Number.
    procedure Add (S : in out Store; Text : String;
-                  Number : Line_Number := No_Number);
+                  Number : Line_Number := No_Number;
+                  Level  : Modification_Level := No_Level);
 
    --  Split text on line ends, each line unnumbered.
    procedure Split (S : in out Store; Text : String);
@@ -32,18 +33,26 @@ package Sources.Line_Stores is
    --  an error. A field that is neither digits nor blank raises
    --  Sources.Malformed, naming the line and From, because reading a wrong
    --  column range silently as data would be worse.
+   --  Level_Last names the end of the FIELD where the two columns beside
+   --  the number hold the line's modification level, as a standard field in
+   --  a member with statistics does (numbering.ads): the number is read from
+   --  First .. Last, the level from Last + 1 .. Level_Last, and the whole
+   --  field -- level included -- comes out of the text. 0 means the field is
+   --  the number alone, which is every other case.
    procedure Split_Numbered
-     (S     : in out Store;
-      Text  : String;
-      First : Positive;
-      Last  : Positive;
-      From  : String);
+     (S          : in out Store;
+      Text       : String;
+      First      : Positive;
+      Last       : Positive;
+      From       : String;
+      Level_Last : Natural := 0);
 
    function Count (S : Store) return Natural;
 
    --  Raises No_Such_Line, naming the count and the index, past the end.
    function Text (S : Store; Index : Positive) return String;
    function Number (S : Store; Index : Positive) return Line_Number;
+   function Level (S : Store; Index : Positive) return Modification_Level;
 
    --  True once any line was added with a number of its own.
    function Any_Numbered (S : Store) return Boolean;
@@ -55,6 +64,9 @@ private
    type Line_Record is record
       Text   : Line_Access;
       Number : Line_Number := No_Number;
+      --  The line's own, from the two columns beside the number; No_Level
+      --  where the field has no room for one.
+      Level  : Modification_Level := No_Level;
    end record;
 
    type Line_Array is array (Positive range <>) of Line_Record;

@@ -62,6 +62,12 @@ package body Sources.Member is
    overriding function Sequence_Number_Of (S : Handle; Index : Positive)
       return Line_Number is (Line_Stores.Number (S.Lines, Index));
 
+   --  A member read as a member keeps no numbers of its own, so it keeps no
+   --  levels either: a level belongs to a sequence field, and this kind is
+   --  where the octets came from rather than a numbering of them.
+   overriding function Modification_Level_Of (S : Handle; Index : Positive)
+      return Modification_Level is (Line_Stores.Level (S.Lines, Index));
+
    function Part_Number (S : Handle) return Positive is (S.Part);
 
    function Held_By (S : Handle) return Libraries.Library_Access is (S.Held);

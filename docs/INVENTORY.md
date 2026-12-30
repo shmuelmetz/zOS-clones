@@ -253,6 +253,8 @@ a diagnostic names the library the user named. The original does not promise thi
 -- an IEBCOPY that abends partway leaves what it had copied -- so this is a
 difference, and it is in the user's favour.
 
+A line's own modification level, the two columns beside the number in a statistics-bearing standard field, is read and kept rather than dropped: `Sources.Modification_Level_Of`, with `No_Level` for a line that records none, since 00 is a level and cannot stand for the absence of one. `pdsutil --lines <stream> --seq=73:78:80` lists it beside the number.
+
 Met by `tests/pds/t-commands.rex`, which runs the command. What the packages do is met by the Ada suites in `pds/tests` -- the library and its entry file, numbering, space, generations, the kinds of source, concatenation and what a format can keep -- each calling the package it tests rather than reading `pdsutil`'s report (framework.md section 8, rule 13). The ooRexx suites that remain are the command's own interface: the options it takes, the fields its reports name, the refusals it prints, and two whose subject IS a process boundary -- the WYLBUR decoder held against the tools repository's ooRexx encoder (`t-kinds.rex`), and a stream read from a pipe (`t-streams.rex`).
 
 ### What each archive format can keep of a member

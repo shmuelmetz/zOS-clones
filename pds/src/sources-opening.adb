@@ -47,12 +47,31 @@ package body Sources.Opening is
                   then Numbering.Cobol_Field
                   else Numbering.Number_Field
                          (Attr.Format, Attr.Length, Attr.Has_Stats));
+               --  Where the field ends, as the line stores want it: 0
+               --  where there is no level. A COBOL field has none, and
+               --  Level_Field answers an EMPTY field -- First past Last --
+               --  for a member with no statistics, which is the same thing
+               --  said in the numbering package's own terms.
+               Level_End : constant Natural :=
+                 (if Which = ISPF_Cobol then 0
+                  else
+                    (declare
+                       L : constant Numbering.Field :=
+                         Numbering.Level_Field
+                           (Attr.Format, Attr.Length, Attr.Has_Stats);
+                     begin
+                       (if L.Last >= L.First then L.Last else 0)));
             begin
                return new Sources.Sequenced.Handle'
                  (Sources.Sequenced.Open_Member
                     (Held_Name, Held.Content (Held_Name), Attr, Held.Kind,
                      Sources.Sequenced.Column (Where.First),
-                     Sources.Sequenced.Column (Where.Last)));
+                     Sources.Sequenced.Column (Where.Last),
+                     --  Where the field ends, which is past the number when
+                     --  the member carries statistics: those two columns are
+                     --  the line's modification level, and they are read and
+                     --  kept rather than dropped or read as data.
+                     Level_Last => Level_End));
             end;
       end case;
    end Open_Held;

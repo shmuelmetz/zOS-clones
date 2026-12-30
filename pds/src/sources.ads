@@ -91,6 +91,21 @@ package Sources is
    --  not got, and the next such caller would have had to repeat them.
    function Column_Image (N : Line_Number) return String;
 
+   --  A LINE's modification level: the two digits ISPF writes beside the
+   --  number in a statistics-bearing standard field, which "reflects the
+   --  modification level of the member when the line was created or last
+   --  changed" (z/OS ISPF Edit and Edit Macros, SC19-3621-70). It is the
+   --  line's own datum and not the member's -- the member's level is in its
+   --  statistics, and the two are different numbers.
+   --
+   --  00 IS a level, so it cannot stand for the absence of one: 100 is not a
+   --  level and means none was recorded, as No_Number means no number.
+   type Modification_Level is range 0 .. 100;
+   No_Level : constant Modification_Level := 100;
+
+   --  "01", as ISPF writes it, and "none" where none was recorded.
+   function Image (L : Modification_Level) return String;
+
    --  "iiii.fff" or "iiii" -> thousandths. Raises Not_A_Number, naming the
    --  text, for anything else.
    function Value (S : String) return Line_Number;
@@ -141,6 +156,17 @@ package Sources is
    --  stores none answers No_Number, and no caller may read that as zero or
    --  fill it in from the position: that would be inventing a datum.
    function Has_Sequence_Numbers (S : Source) return Boolean is abstract;
+
+   --  The line's modification level, No_Level where none was recorded --
+   --  which is every line of a source whose numbering has no level field:
+   --  WYLBUR keeps its numbers beside the text and no level with them, and a
+   --  standard field in a member with no statistics is eight digits of
+   --  number with no room for one. A level is READ AND KEPT rather than
+   --  dropped, because a renumber that wrote digits over those two columns
+   --  would destroy what ISPF recorded, and nothing here discards a datum
+   --  somebody else stored (framework.md section 4.1).
+   function Modification_Level_Of (S : Source; Index : Positive)
+      return Modification_Level is abstract;
    function Sequence_Number_Of (S : Source; Index : Positive) return Line_Number
      is abstract;
 

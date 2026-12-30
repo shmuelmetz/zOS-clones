@@ -4,7 +4,7 @@
 --    pdsutil --list <library>
 --    pdsutil --show <library> <member>     (a member of a concatenation)
 --    pdsutil --show <stream>               (a stream: its own datum)
---    pdsutil --lines <stream> [--seq[=f:l] | --wylbur]
+--    pdsutil --lines <stream> [--seq[=f:l[:field-end]] | --wylbur]
 --    pdsutil --lines <library> <member> [--seq[=f:l] | --wylbur]
 --    pdsutil --set  <library> <member> <field>=<value> ...
 --    pdsutil --concat <library> <library> ...
@@ -229,7 +229,12 @@ procedure Pdsutil is
 
    --  Every line, with its number where the source carries one. A number
    --  is shown as WYLBUR shows it, iiii.fff, whatever the kind.
-   procedure List_Lines (Datum : Sources.Source'Class) is
+   --  Levels shows each line's modification level beside its number, for a
+   --  caller that named a field with one (--seq=73:78:80). It is off
+   --  otherwise, so that naming a field of digits alone lists what it always
+   --  listed.
+   procedure List_Lines (Datum  : Sources.Source'Class;
+                         Levels : Boolean := False) is
    begin
       for I in 1 .. Datum.Line_Count loop
          if not Datum.Has_Sequence_Numbers then
@@ -239,7 +244,12 @@ procedure Pdsutil is
             --  column: the facility renders that, so this command no longer
             --  decides it and the next caller of it cannot decide otherwise.
             Put_Line (Sources.Column_Image (Datum.Sequence_Number_Of (I)) &
-                      " " & Datum.Line_Text (I));
+                      " " &
+                      (if Levels
+                       then Sources.Image (Datum.Modification_Level_Of (I)) &
+                            " "
+                       else "") &
+                      Datum.Line_Text (I));
          end if;
       end loop;
    end List_Lines;
@@ -339,7 +349,14 @@ procedure Pdsutil is
       Put_Line (Standard_Error,
                 "  pdsutil --concat <library> <library> ...");
       Put_Line (Standard_Error,
-                "  pdsutil --lines <stream> [--seq[=first:last] | --wylbur]");
+                "  pdsutil --lines <stream>" &
+                " [--seq=first:last[:field-end] | --wylbur]");
+      Put_Line (Standard_Error,
+                "    a third column ends a field whose last two columns are" &
+                " the line's modification level, as a standard field in a" &
+                " member with statistics has: --seq=73:78:80 is six digits" &
+                " of number and two of level, and the level is listed" &
+                " beside the number");
       Put_Line (Standard_Error,
                 "  pdsutil --lines <library> <member> [--seq | --wylbur]");
       Put_Line (Standard_Error,
@@ -718,6 +735,14 @@ begin
                     Ada.Strings.Fixed.Index (Second, ":");
                   Equal : constant Natural :=
                     Ada.Strings.Fixed.Index (Second, "=");
+                  --  A third part names the end of the FIELD where its last
+                  --  two columns are the line's modification level, as a
+                  --  statistics-bearing standard field has: --seq=73:78:80
+                  --  is six digits of number and two of level.
+                  Second_Colon : constant Natural :=
+                    (if Colon = 0 then 0
+                     else Ada.Strings.Fixed.Index
+                            (Second (Colon + 1 .. Second'Last), ":"));
                begin
                   if Equal = 0 or else Colon = 0 then
                      --  No default columns: a sequence number that is not
@@ -730,13 +755,25 @@ begin
                                " guessed");
                      Ada.Command_Line.Set_Exit_Status (2);
                   else
-                     List_Lines
-                       (Sources.Sequenced.Open
-                          (Path,
-                           Sources.Sequenced.Column'Value
-                             (Second (Equal + 1 .. Colon - 1)),
-                           Sources.Sequenced.Column'Value
-                             (Second (Colon + 1 .. Second'Last))));
+                     declare
+                        Number_Last : constant String :=
+                          (if Second_Colon = 0
+                           then Second (Colon + 1 .. Second'Last)
+                           else Second (Colon + 1 .. Second_Colon - 1));
+                        Field_Last  : constant Natural :=
+                          (if Second_Colon = 0 then 0
+                           else Natural'Value
+                                  (Second (Second_Colon + 1 .. Second'Last)));
+                     begin
+                        List_Lines
+                          (Sources.Sequenced.Open
+                             (Path,
+                              Sources.Sequenced.Column'Value
+                                (Second (Equal + 1 .. Colon - 1)),
+                              Sources.Sequenced.Column'Value (Number_Last),
+                              Level_Last => Field_Last),
+                           Levels => Field_Last /= 0);
+                     end;
                   end if;
                end;
             elsif Is_Stream (Path) then

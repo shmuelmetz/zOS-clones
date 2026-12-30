@@ -30,11 +30,14 @@ package body Sources.Line_Stores is
    end Make_Room;
 
    procedure Add (S : in out Store; Text : String;
-                  Number : Line_Number := No_Number) is
+                  Number : Line_Number := No_Number;
+                  Level  : Modification_Level := No_Level) is
    begin
       Make_Room (S);
       S.Used := S.Used + 1;
-      S.Lines (S.Used) := (Text => new String'(Text), Number => Number);
+      S.Lines (S.Used) := (Text   => new String'(Text),
+                           Number => Number,
+                           Level  => Level);
       if Number /= No_Number then
          S.Numbered := True;
       end if;
@@ -73,13 +76,20 @@ package body Sources.Line_Stores is
    end Split;
 
    procedure Split_Numbered
-     (S     : in out Store;
-      Text  : String;
-      First : Positive;
-      Last  : Positive;
-      From  : String)
+     (S          : in out Store;
+      Text       : String;
+      First      : Positive;
+      Last       : Positive;
+      From       : String;
+      Level_Last : Natural := 0)
    is
       Records : Store;
+
+      --  The whole field: the number, and the level's two columns where
+      --  there are any. Both come out of the text, since both are the
+      --  field's and neither is what the line says.
+      Field_Last : constant Positive :=
+        (if Level_Last > Last then Level_Last else Last);
    begin
       --  Start from empty, as Split does and for the same reason: this fills
       --  S through the loop below rather than through Split, so clearing the
@@ -94,13 +104,21 @@ package body Sources.Line_Stores is
             Whole : constant String := Line_Stores.Text (Records, I);
             --  A record too short for the field carries no number: the last
             --  record of a file is often short, and that is not an error.
-            Has   : constant Boolean := Whole'Length >= Last;
+            Has   : constant Boolean := Whole'Length >= Field_Last;
             Digits_Field : constant String :=
               (if Has
                then Whole (Whole'First + First - 1 .. Whole'First + Last - 1)
                else "");
+            --  The level's own columns, read as ISPF wrote them. A field
+            --  of blanks there is a line with no level recorded, not level
+            --  zero: 00 is a level.
+            Level_Field : constant String :=
+              (if Has and then Level_Last > Last
+               then Whole (Whole'First + Last .. Whole'First + Level_Last - 1)
+               else "");
             Blank : Boolean := True;
             Num   : Line_Number := No_Number;
+            Lvl   : Modification_Level := No_Level;
          begin
             if not Has then
                Add (S, Whole, No_Number);
@@ -119,6 +137,33 @@ package body Sources.Line_Stores is
                      end if;
                   end if;
                end loop;
+
+               --  The level beside it, where the field has one.
+               if Level_Field /= "" then
+                  declare
+                     Trimmed : String (1 .. Level_Field'Length);
+                     Len     : Natural := 0;
+                  begin
+                     for C of Level_Field loop
+                        if C /= ' ' then
+                           if not Ada.Characters.Handling.Is_Digit (C) then
+                              Diagnostics.Fail
+                                (Malformed'Identity,
+                                 "line" & Positive'Image (I) & " of " & From &
+                                 " has " & Quoted (Level_Field) &
+                                 " in columns" & Positive'Image (Last + 1) &
+                                 " to" & Positive'Image (Level_Last) &
+                                 ", which is not a modification level");
+                           end if;
+                           Len := Len + 1;
+                           Trimmed (Len) := C;
+                        end if;
+                     end loop;
+                     if Len /= 0 then
+                        Lvl := Modification_Level'Value (Trimmed (1 .. Len));
+                     end if;
+                  end;
+               end if;
 
                if not Blank then
                   --  A sequence number is whole, so it is thousandths with
@@ -141,10 +186,17 @@ package body Sources.Line_Stores is
                --  the field is at -- the standard field is the last eight
                --  columns of a fixed-length record and the first eight of a
                --  variable-length one (numbering.ads).
+               --  The level's columns go with it: they are the field's and
+               --  not the line's text. Until 30 December 2026 the field was
+               --  the number alone, so on a variable-length record -- where
+               --  the field is at the front -- the two level columns stayed
+               --  in the text and were read as data.
                if First = 1 then
-                  Add (S, Whole (Whole'First + Last .. Whole'Last), Num);
+                  Add (S, Whole (Whole'First + Field_Last .. Whole'Last),
+                       Num, Lvl);
                else
-                  Add (S, Whole (Whole'First .. Whole'First + First - 2), Num);
+                  Add (S, Whole (Whole'First .. Whole'First + First - 2),
+                       Num, Lvl);
                end if;
             end if;
          end;
@@ -174,6 +226,12 @@ package body Sources.Line_Stores is
       Check (S, Index);
       return S.Lines (Index).Number;
    end Number;
+
+   function Level (S : Store; Index : Positive) return Modification_Level is
+   begin
+      Check (S, Index);
+      return S.Lines (Index).Level;
+   end Level;
 
    function Any_Numbered (S : Store) return Boolean is (S.Numbered);
 

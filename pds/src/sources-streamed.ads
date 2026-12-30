@@ -32,6 +32,8 @@ package Sources.Streamed is
    overriding function Content (S : Base) return String;
    overriding function Line_Count (S : Base) return Natural;
    overriding function Line_Text (S : Base; Index : Positive) return String;
+   overriding function Modification_Level_Of (S : Base; Index : Positive)
+      return Modification_Level;
    overriding function Sequence_Number_Of (S : Base; Index : Positive)
       return Line_Number;
 
@@ -72,12 +74,16 @@ package Sources.Streamed is
    --  The same, taking a number out of columns First to Last of each record
    --  and out of its text: a sequenced stream's work, shared with an
    --  ISPF-numbered member (sources-line_stores.ads).
+   --  Level_Last ends the field where its last two columns hold the line's
+   --  modification level; 0 where the field is the number alone
+   --  (sources-line_stores.ads).
    procedure Split_Numbered
-     (S     : in out Base'Class;
-      Text  : String;
-      First : Positive;
-      Last  : Positive;
-      From  : String);
+     (S          : in out Base'Class;
+      Text       : String;
+      First      : Positive;
+      Last       : Positive;
+      From       : String;
+      Level_Last : Natural := 0);
 
    --  Raised when the path is not an ordinary file.
    Not_A_Stream : exception;

@@ -134,6 +134,9 @@ package body Sources.Streamed is
    overriding function Sequence_Number_Of (S : Base; Index : Positive)
       return Line_Number is (Line_Stores.Number (S.Store, Index));
 
+   overriding function Modification_Level_Of (S : Base; Index : Positive)
+      return Modification_Level is (Line_Stores.Level (S.Store, Index));
+
    function Path (S : Base) return String is (S.File_Path.all);
 
    function Octets (S : Base'Class) return String is (S.Data.all);
@@ -150,13 +153,15 @@ package body Sources.Streamed is
    end Split_Lines;
 
    procedure Split_Numbered
-     (S     : in out Base'Class;
-      Text  : String;
-      First : Positive;
-      Last  : Positive;
-      From  : String) is
+     (S          : in out Base'Class;
+      Text       : String;
+      First      : Positive;
+      Last       : Positive;
+      From       : String;
+      Level_Last : Natural := 0) is
    begin
-      Line_Stores.Split_Numbered (S.Store, Text, First, Last, From);
+      Line_Stores.Split_Numbered
+        (S.Store, Text, First, Last, From, Level_Last);
    end Split_Numbered;
 
 end Sources.Streamed;

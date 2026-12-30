@@ -35,6 +35,19 @@ package body Sources is
    function Column_Image (N : Line_Number) return String is
      (if N = No_Number then "........" else Image (N));
 
+   function Image (L : Modification_Level) return String is
+      Digits_Of : constant String := Modification_Level'Image (L);
+   begin
+      if L = No_Level then
+         return "none";
+      end if;
+      --  Two digits, as ISPF writes them: 01, not 1.
+      if L < 10 then
+         return "0" & Digits_Of (Digits_Of'Last);
+      end if;
+      return Digits_Of (Digits_Of'First + 1 .. Digits_Of'Last);
+   end Image;
+
    function Value (S : String) return Line_Number is
       Dot   : constant Natural := Ada.Strings.Fixed.Index (S, ".");
       Text  : constant String :=
