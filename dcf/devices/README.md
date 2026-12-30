@@ -59,7 +59,7 @@ swapped `page-width` and `page-length` instead would describe a different
 sheet, and a printer loaded with letter paper would be asked for one 11 inches
 wide.
 
-## Three things these files raise, none of them settled
+## What these files raise, and what is left of it
 
 **The code page service has no UTF-8, and `text.dev` and `terminal.dev` name
 it.** The service is nine 8-bit tables -- 037, 1047, 1255, 437, 850, 862,
@@ -75,22 +75,24 @@ cannot hold" case cannot arise at all, since UTF-8 encodes every code point,
 so the refusal of renderer-text.md section 1 simply never fires for this
 page.
 
-**`code-page` is not stated here.** The field's own definition is "the page
-the output is written in, **where the renderer writes octets**", and a PDF
-renderer does not write text octets in a code page: it writes PDF syntax and
-glyphs encoded by the font. Section 4's rule is that nothing is defaulted and
-a required field missing is refused, so whether a page device must state
-`code-page` has to be decided -- the reading taken here is that the field's
-own qualifier limits it to devices whose renderer writes text in a page, and
-these descriptions omit it. If that reading is wrong, these five files each
-gain a line and the specification should say so plainly.
+**`code-page` is not stated here, and now may not be (settled 29 December
+2026).** The field's own definition is "the page the output is written in,
+where the renderer writes text octets", and a PDF renderer writes PDF syntax
+and glyphs encoded by their font: there is no page its text is written in, so
+a field stating one would be read by nothing. The field is therefore of a
+`line` device and of a `none` device -- a renderer that paginates for itself,
+such as DocBook or Markdown, does write a text file -- and `code-page` on a
+`page` device is refused like any field a class does not take. What a page
+renderer does with the octets of its own syntax and metadata is settled by
+the format it writes, not by a device.
 
-**The font list has no stated syntax.** `fonts = Times-Roman, Helvetica,
-Courier` names the three PDF standard families, which is enough for a basic
-description, but the specification does not say how a font is named, whether
-a size belongs in the list, or how the document's font numbers map onto it.
-Shaping is open too (design.md section 5). The names here are the PDF base
-fonts and will be whatever that question settles.
+**The font list's shape is settled; what a font is named is not.** The value
+is names separated by commas, blanks around a name not significant, in the
+order the document's font numbers take; an empty name in the list, or an
+empty list, is refused. What a name may be -- a family, a file, a size with
+it -- is the PDF renderer's to define and is open with shaping (design.md
+section 5). `fonts = Times-Roman, Helvetica, Courier` names the PDF base
+families and will be whatever that question settles.
 
 ## Checking them
 

@@ -108,6 +108,21 @@ call writeDev work, 'cells', 'class = page;lines-inch = 6;page-width = 80c;' ,
     || 'columns = 1;rotation = 0;direction = ltr;fonts = Courier;reorder = yes'
 call check 'cells on a page device are refused', saysAbout(exe, work, 'cells', 'character cells'), 1
 
+/* code-page is of a line device and of a renderer that paginates for itself,
+   not of a page device: a PDF renderer writes glyphs encoded by their font,
+   so there is no page its text is written in (decided 29 December 2026). */
+call writeDev work, 'pagecp', 'class = page;lines-inch = 6;page-width = 8.5i;' ,
+    || 'page-length = 11i;bind = 0i;top = 1i;bottom = 1i;left = 1i;right = 1i;' ,
+    || 'columns = 1;rotation = 0;direction = ltr;fonts = Courier;reorder = yes;' ,
+    || 'code-page = 8859-1'
+call check 'code-page on a page device is refused', saysAbout(exe, work, 'pagecp', 'not a field of a page device'), 1
+
+call writeDev work, 'emptyfont', 'class = page;lines-inch = 6;page-width = 8.5i;' ,
+    || 'page-length = 11i;bind = 0i;top = 1i;bottom = 1i;left = 1i;right = 1i;' ,
+    || 'columns = 1;rotation = 0;direction = ltr;fonts = Courier, , Helvetica;' ,
+    || 'reorder = yes'
+call check 'an empty name in a list is refused', saysAbout(exe, work, 'emptyfont', 'empty name'), 1
+
 call writeDev work, 'unknown', good';colour = blue'
 call check 'an unknown field is refused', saysAbout(exe, work, 'unknown', 'not a field of any device'), 1
 

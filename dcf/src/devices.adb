@@ -57,6 +57,7 @@ package body Devices is
    C_Line : aliased constant String := "line";
    C_Page : aliased constant String := "page";
    C_LP   : aliased constant String := "line page";
+   C_LN   : aliased constant String := "line none";
 
    S_Enum : aliased constant String := "enum";
    S_Cnt  : aliased constant String := "count";
@@ -91,7 +92,7 @@ package body Devices is
       (F_Dir'Access,    C_All'Access,  S_Enum'Access, V_Dir'Access),
       (F_Fonts'Access,  C_Page'Access, S_List'Access, V_None'Access),
       (F_Reord'Access,  C_All'Access,  S_Enum'Access, V_Reord'Access),
-      (F_CP'Access,     C_All'Access,  S_Name'Access, V_None'Access),
+      (F_CP'Access,     C_LN'Access,   S_Name'Access, V_None'Access),
       (F_NL'Access,     C_Line'Access, S_Enum'Access, V_NL'Access),
       (F_BS'Access,     C_Line'Access, S_Enum'Access, V_BS'Access),
       (F_CC'Access,     C_Line'Access, S_Enum'Access, V_CC'Access),
@@ -414,6 +415,43 @@ package body Devices is
                then
                   Refuse (Where (Field) & ": " & Field & " = " & Value
                           & " is not a count");
+               elsif Fields (I).Shape.all = "list" then
+                  --  A list is names separated by commas, blanks around a
+                  --  name not significant. What a name may be is the
+                  --  renderer's to define (device-description.md 2.1), so
+                  --  only the shape of the list is held to here.
+                  declare
+                     First : Positive := Value'First;
+                     Items : Natural := 0;
+                  begin
+                     if Value = "" then
+                        Refuse (Where (Field) & ": " & Field
+                                & " is empty, and a list names at least one");
+                     else
+                        while First <= Value'Last loop
+                           declare
+                              Last : Natural :=
+                                Index (Value (First .. Value'Last), ",");
+                           begin
+                              if Last = 0 then
+                                 Last := Value'Last + 1;
+                              end if;
+                              if Trim (Value (First .. Last - 1), Both) = ""
+                              then
+                                 Refuse (Where (Field) & ": " & Field & " = "
+                                         & Value & " has an empty name in it");
+                              else
+                                 Items := Items + 1;
+                              end if;
+                              First := Last + 1;
+                           end;
+                        end loop;
+                        if Items = 0 then
+                           Refuse (Where (Field) & ": " & Field & " = " & Value
+                                   & " names nothing");
+                        end if;
+                     end if;
+                  end;
                elsif Fields (I).Shape.all = "measure" then
                   declare
                      Unit : constant String := Measure_Unit (Value);

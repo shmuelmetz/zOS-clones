@@ -188,10 +188,12 @@ does not depend on the device or on the output format.
    convention uses belongs to the convention, not here. What the renderer
    writes is a file in every case, differing in what delimits a line and
    whether each line is headed by a control byte.
-2. What remains is shared with the other renderers and is listed where it
-   belongs: whether a page device must state `code-page` at all
-   ([devices/README.md](devices/README.md)), and the font naming and shaping
-   that the PDF renderer needs (design.md section 5).
+2. What remains is the PDF renderer's and is listed where it belongs: how a
+   font is named, and the shaping that goes with it (design.md section 5).
+   `code-page` was settled on 29 December 2026 and is no longer among them:
+   it is a field of a `line` device and of a `none` device, and refused on a
+   `page` device, which writes glyphs encoded by their font and has no page
+   its text is written in ([devices/README.md](devices/README.md)).
 
 ## 8. Testing
 
