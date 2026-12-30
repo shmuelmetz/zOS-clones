@@ -1,0 +1,22 @@
+--  tests.gpr -- the diagnostics service's test program.
+--
+--  Its own project, so that what is built to test a service and what is built
+--  for a user stay apart (framework.md section 8, rule 13). The service is
+--  compiled into every project that uses it rather than linked against, so
+--  its sources are named here as they are there.
+
+project Tests is
+   for Source_Dirs use ("tests", "src", "../tests/ada");
+   for Object_Dir use "../build/diagnostics/tests/obj";
+   for Exec_Dir use "../build/diagnostics/tests";
+   for Main use ("t_diagnostics.adb");
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        ("-gnat2022", "-gnatwa", "-gnatVa", "-gnata", "-O2");
+   end Compiler;
+
+   package Builder is
+      for Default_Switches ("Ada") use ("-j0");
+   end Builder;
+end Tests;

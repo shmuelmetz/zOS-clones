@@ -353,7 +353,11 @@ message to display it -- a second fault, in place of a diagnostic, while the
 first is being reported.
 
 Met wherever a message runs long: the header refusal that names the volume's
-units is 316 characters, and arrives whole. `dgtext` (`make diagnostics`) is
-the service's own main and reports what a message kept;
-`tests/diagnostics/t-diagnostics.rex` drives it for ASCII, two-octet and
-three-octet text.
+units is 316 characters, and arrives whole.
+`diagnostics/tests/t_diagnostics.adb` (`make diagnostics`) checks it for
+ASCII, two-octet and three-octet text by raising each through `Fail` and
+asking the service what a handler sees. It replaced `dgtext`, a command that
+existed only so that a test could read four numbers back from it, and the
+suite is better for it: the text is now a string in the program that raises it
+rather than an argument built inside the command, because a command line does
+not carry UTF-8 intact (framework.md section 8, rule 13).

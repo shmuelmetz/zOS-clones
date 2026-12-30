@@ -67,11 +67,12 @@ codepage:
 recordio:
 	$(WITH_GNAT) $(GPRBUILD) -P recordio/recio.gpr
 
-# The diagnostics service and its main. Every project compiles the service
-# from diagnostics/src; this target builds dgtext, which is how the service
-# is tested on its own (tests/diagnostics).
+# The diagnostics service's test program. Every project compiles the service
+# from diagnostics/src, so there is nothing of its own to build for a user:
+# this target builds the Ada program that calls it (framework.md section 8,
+# rule 13), which is how the service is tested on its own.
 diagnostics:
-	$(WITH_GNAT) $(GPRBUILD) -P diagnostics/diagnostics.gpr
+	$(WITH_GNAT) $(GPRBUILD) -P diagnostics/tests.gpr
 
 # The device description reader and the devcheck command the DCF tests drive
 # (dcf/device-description.md). The formatter reads a description through this

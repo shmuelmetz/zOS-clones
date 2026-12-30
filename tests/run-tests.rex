@@ -42,15 +42,31 @@ do while args \= ''
     end
 end
 
+/* A project's suite is its directory under tests, and it is also whatever
+   test programs its build holds under build\<project>\tests. A project
+   whose tests are all Ada has no directory under tests at all -- diagnostics
+   is the first -- so the two places are read and the names merged, or the
+   Ada programs of such a project would be silently left out of the run. A
+   suite that is found twice is run once. */
+names = .array~new
 call SysFileTree repo'tests'sep'*', 'dirs.', 'DO'
-if dirs.0 = 0 then do
+do i = 1 to dirs.0
+    names~append(filespec('Name', strip(dirs.i, 'T', sep)))
+end
+call SysFileTree repo'build'sep'*', 'built.', 'DO'
+do i = 1 to built.0
+    /* build\<project>, which is a project's suite when it holds tests. */
+    this = filespec('Name', strip(built.i, 'T', sep))
+    if \.File~new(strip(built.i, 'T', sep) || sep'tests')~exists then iterate
+    if \names~hasItem(this) then names~append(this)
+end
+if names~items = 0 then do
     say 'run-tests: no suite directory under' repo'tests'
     return 2
 end
-do i = 1 to dirs.0
-    name = filespec('Name', strip(dirs.i, 'T', sep))
+do name over names
     if wanted~items > 0, \wanted~hasItem(name) then iterate
-    suites~append(dirs.i)
+    suites~append(repo'tests'sep || name || sep)
 end
 if suites~items = 0 then do
     say 'run-tests: no suite matches' wanted~toString('l', ' ')
