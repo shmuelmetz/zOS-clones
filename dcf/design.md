@@ -912,6 +912,21 @@ text would change what it said, and the lookup can normalize a copy.
 | `Translations` | a `.TI` or `.TR` table maps characters to characters, so it is not a 256-entry array and cannot be one |
 | `Model` | a unit holds runs, and carries the paragraph's base direction as an attribute of the paragraph |
 
+**A limit that exists because of the original's record or screen is not
+inherited** (decided 30 December 2026, on the second instance of it). Two have
+come up and both were settled the same way: the original's message identifier
+is a parameter because a 3270 line is 80 columns (script-command.md section 6,
+"ours has no such excuse"), and a symbol value is refused past 256 characters
+because "The maximum number of characters in an input line is 256 after all
+symbols have been resolved" (SH35-0070-07) -- the record, not the language. A
+line arrives here through the record I/O service, whose length comes from the
+source, and a message goes to a stream, so neither number has anything behind
+it in this implementation; enforcing one would refuse a document for the shape
+of hardware nobody is using. This is not a licence to drop limits generally: a
+limit a document can SEE -- the ten characters of a symbol or macro name, the
+`&*` tokens, the subscript -- is part of the language a document is written in
+and is kept.
+
 Everything that sits at a point -- an external marker, a hyphenation point, a
 mandatory break -- keeps its position through every operation that moves the text around
 it. Splitting a run at a line break splits them with it, each staying between

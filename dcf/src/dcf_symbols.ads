@@ -24,16 +24,23 @@
 --      "carried over, which is what makes it global"), and the pass a value
 --      was set on is kept, since a document may branch on &$PASS.
 --
---  WHAT IS NOT DECIDED, found 30 December 2026 in the messages manual (DCF /
---  Document Library Facility Messages SH35-0048-09) after this package was
---  built: the original refuses a value over 256 characters -- 585 E, "SYMBOL
---  VALUE LONGER THAN 256 CHARACTERS", "An attempt was made to set a symbol to
---  a value exceeding 256 characters in length." This package has no such
---  limit. It is not added quietly, for two reasons: the limit is a departure
---  either way (keeping it refuses documents this implementation could
---  otherwise format; dropping it accepts documents the original refuses), and
---  in characters it is not the limit it was, since the original's 256 are
---  octets of EBCDIC. Shmuel's ruling, recorded here until there is one.
+--  THE 256-CHARACTER LIMIT IS NOT INHERITED (decided 30 December 2026, from
+--  the manuals). The original refuses a value over 256 characters -- 585 E,
+--  "SYMBOL VALUE LONGER THAN 256 CHARACTERS" (SH35-0048-09) -- and the
+--  Language Reference says where that number comes from: "The maximum number
+--  of characters in an input line is 256 after all symbols have been
+--  resolved. Only 256 characters per input line are read in from the input
+--  file. If symbol substitution extends the input line past 256 characters,
+--  any data past the 256-character mark is cut off and handled as the next
+--  input line." The value limit is the INPUT LINE's limit, and the input
+--  line's is the original's record format -- the same class as the 80-column
+--  3270 line that makes the original's message identifier a parameter, which
+--  script-command.md section 6 already declines to inherit ("ours has no such
+--  excuse"). This implementation reads a line through the record I/O service,
+--  whose length comes from the source, so it has no 256 of its own to
+--  enforce; a cap here would be a number with nothing behind it. And in
+--  characters it would not even be the original's number, whose 256 are
+--  octets of EBCDIC.
 --
 --  WHAT IS NOT HERE, and where it is:
 --
