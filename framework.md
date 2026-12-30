@@ -762,7 +762,7 @@ invented before anyone needs it.
 | Record I/O (RECFM, LRECL, line ends) | all three | **Written**, 28 December 2026: `recordio/`, with the PDS as its first caller |
 | Diagnostics: an exception's whole text, past the 200 characters a message holds | all three | **Written**, 28 December 2026: `diagnostics/`, compiled into every project |
 | Execution services (submit, host commands) | ISPF, Wylbur, perhaps DCF | See 4.3 |
-| `Lines` (insert, delete, replace, append) | ISPF and Wylbur, in their shared workspace; DCF, for the lines `.WF` writes | Where line operations belong, not the PDS; see 4.2 |
+| `Lines` (insert, delete, replace, append) | ISPF and Wylbur, in their shared workspace; DCF, for the lines `.WF` writes | **Written**, 30 December 2026: `lines/`, the sequence only -- whether an editing history joins it is dcf/design.md section 1.7's open question, which the editors answer. Where line operations belong, not the PDS; see 4.2 |
 
 **PDS simulation** is more than a directory of files. It carries the directory
 entry itself: ISPF keeps member statistics there (Shmuel, 27 December 2026),

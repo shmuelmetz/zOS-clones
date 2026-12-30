@@ -105,6 +105,41 @@ No entries yet. Two manuals describe different programs -- NIH Extended
 WYLBUR and SuperWylbur -- so an entry names which one it is from, and where
 they differ it says both.
 
+## Lines: the shared line sequence
+
+**Difference from the original.** There is no such thing to differ from: a
+line sequence is a structure, not a facility of z/OS. What it records is where
+the structure sits, which framework.md section 4.2 and `dcf/design.md` section
+1.7 settle: line operations belong to a workspace, not to the simulated PDS,
+and the one part the editors' workspace and DCF's share is an ordered sequence
+of lines with insert, delete, replace and append. So the shared package is
+`Lines` and not `Workspace`.
+
+Two things a caller should know:
+
+1. **A position is physical, and it moves.** Inserting before line 3 makes the
+   old line 3 into line 4, so a caller holding 3 across the insert names a
+   different line. An identity that survives editing is a key, and a key is a
+   numbering, which this package does not have -- `Sources.Line_Number` is the
+   type for one, and sequence numbers are explicitly not part of what the two
+   workspaces share (`dcf/design.md` section 1.7).
+2. **A position that does not exist is refused, naming it and the count**, and
+   a range with one end past the sequence deletes nothing at all rather than
+   deleting the part that exists (framework.md section 8, rule 0e). Appending
+   is its own operation, so nothing needs a clamp; `Insert` does take
+   `Before => Count + 1`, which is the line `Append` puts there.
+
+Only the sequence is built. Whether `Lines` is one package or two -- a
+sequence and an editing history over it -- is `dcf/design.md` section 1.7's
+open question, and the editors answer it: "DCF uses the sequence either way".
+Nothing here forecloses a history, since every operation names a position and
+carries its own text.
+
+`lines/REQUIREMENTS.md` is the specification; `lines/tests/t_lines.adb` calls
+the package (47 assertions). There is no command: a line sequence is not
+something a user runs, and `make lines` builds the suite alone, as it does for
+the diagnostics service.
+
 ## Record I/O: blocking, and what a record is
 
 **Difference from the original.** A record here is what RECFM and LRECL

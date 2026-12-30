@@ -24,6 +24,7 @@ in the inventory, written in the order the specifications call for:
 |---------|------------|----------|
 | [codepage](codepage/README.md) | the code page service: one table loaded by name, no default page, no substitution | `make codepage` |
 | [recordio](recordio/src/record_io.ads) | record I/O: a member's octets as records (RECFM, LRECL), through the code page service | `make recordio` |
+| [lines](lines/REQUIREMENTS.md) | the shared line sequence: insert, delete, replace, append over ordered lines, for the editors' workspace and DCF's | `make lines` |
 | [pds](pds/REQUIREMENTS.md) | the simulated partitioned data set: members, statistics, numbering, generations, space | `make pds` |
 
 `make test` runs every suite (ooRexx only; the Ada parts report as skipped

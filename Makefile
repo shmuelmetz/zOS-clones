@@ -53,9 +53,9 @@ WITH_GNAT   = PATH="$(ALIRE_PATH):$$PATH"
 
 PROJECTS = framework codepage recordio diagnostics pds dcf ispf wylbur
 
-.PHONY: all test tools clean codepage recordio diagnostics pds dcf $(addprefix test-,$(PROJECTS))
+.PHONY: all test tools clean codepage recordio diagnostics lines pds dcf $(addprefix test-,$(PROJECTS))
 
-all: codepage recordio diagnostics pds dcf
+all: codepage recordio diagnostics lines pds dcf
 
 # The shared code page service and its first caller (framework.md section 2
 # and 4.1). Needs GNAT; the test suite reports it as skipped without it.
@@ -75,6 +75,14 @@ recordio:
 # rule 13), which is how the service is tested on its own.
 diagnostics:
 	$(WITH_GNAT) $(GPRBUILD) -P diagnostics/tests.gpr
+
+# The shared line sequence (lines/REQUIREMENTS.md): insert, delete, replace
+# and append over ordered lines, which the editors' workspace is built on and
+# DCF uses for a working file's sequences (framework.md section 4.2). Like the
+# diagnostics service it has no command of its own, so this target builds the
+# Ada program that calls it (framework.md section 8, rule 13).
+lines:
+	$(WITH_GNAT) $(GPRBUILD) -P lines/tests.gpr
 
 # The device description reader and the devcheck command the DCF tests drive
 # (dcf/device-description.md). The formatter reads a description through this

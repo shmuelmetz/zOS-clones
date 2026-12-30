@@ -1,0 +1,21 @@
+--  tests.gpr -- the line sequence's test program.
+--
+--  The package has no command of its own: a line sequence is not something a
+--  user runs, so there is nothing here but the suite that calls it
+--  (framework.md section 8, rule 13).
+
+project Tests is
+   for Source_Dirs use ("tests", "src", "../diagnostics/src", "../tests/ada");
+   for Object_Dir use "../build/lines/tests/obj";
+   for Exec_Dir use "../build/lines/tests";
+   for Main use ("t_lines.adb");
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        ("-gnat2022", "-gnatwa", "-gnatVa", "-gnata", "-O2");
+   end Compiler;
+
+   package Builder is
+      for Default_Switches ("Ada") use ("-j0");
+   end Builder;
+end Tests;
