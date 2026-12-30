@@ -58,6 +58,16 @@ order we happen to build things.
 | Source | *SCRIPT/VS Language Reference* SH35-0070-07 (DCF Release 4.0), "Command Options and TSO DDNAMES", "OPTIONS: Specify an Options File" and "@user-option" |
 | Ours | `different`. **A fourth channel, and it is first**: the documented default, so that no option is unset and the defaults are testable. **The second channel is a variable, not a ddname**: `ZOSCLONES_PSCRIPT_<option>`, the mapping exact -- a caller binds a role before the run and the command line overrides it. **Every setting carries the channel that set it**, where the original's carries nothing: a run that behaves as nobody asked is usually a variable set in a profile two years ago, and the report names it. **A cycle of options files is refused**, naming every file in it; the original says nothing about one. **Three options cannot come from every channel** and are named rather than discovered: `options=` not from the file it names, `profile=` not from the profile, `syscmd` never from a document ([script-command.md](../dcf/script-command.md) section 4) |
 
+### `MESSAGE`: what a message carries, and where it goes
+
+| Field | What it holds |
+|---|---|
+| Facility | The `MESSAGE` option, its three parameters `ID`, `TRACE` and `DELAY`, and the severities that decide whether a run goes on |
+| Behavior | The default is "a short message that includes the message text and the line number and text of the input last read when the error was detected". `ID` adds the message identifier, `TRACE` lists "the sequence of imbedded files, from the file that includes the next line after the error input line, backward to the primary input file", and `DELAY` accumulates messages in `DSMUTMSG` and appends them to the output. With `CONTINUE` processing goes on "unless a severe or terminal error is encountered" |
+| Interface | `Dcf_Messages` (dcf/src/dcf_messages.ads): `Open` establishes the channel, `Report` takes one message with its severity, source, line, column, pass and imbed chain, `May_Continue` answers the severity-and-`continue=` question, and `Exit_Status` gives section 7's status. `Identifier` forms `PSCnnnX`, X being the severity's letter |
+| Source | *SCRIPT/VS Language Reference* SH35-0070-07 (DCF Release 4.0), "MESSAGE: Specify Message Options" and "CONTINUE"; *SCRIPT/VS User's Guide* SH20-9161-0, chapter 2 |
+| Ours | `different`. **`ID` and `TRACE` are not parameters**: every message carries its identifier, and the imbed chain is printed whenever the failing source is not the primary input. The original's reason for making them optional is an 80-column 3270 line, which is not ours. **What was open is added**: the tag or macro open at that line, and the control word as the user wrote it rather than only what it expanded to. **A message is reported once however many passes meet it**, with the passes it occurred on; the original, formatting from the start on each pass, reports it per pass, which tells a user something happened twice when it happened once. **The counts are an interface**: a caller that is not a shell is given the counts by severity and never parses an exit status ([script-command.md](../dcf/script-command.md) sections 6 and 7) |
+
 ## ISPF
 
 The inventory comes from the z/OS 3.2 ISPF manuals, as

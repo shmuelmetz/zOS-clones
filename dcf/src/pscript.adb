@@ -14,6 +14,7 @@
 with Ada.Command_Line;         use Ada.Command_Line;
 with Ada.Environment_Variables;
 with Ada.Text_IO;              use Ada.Text_IO;
+with Dcf_Messages;             use Dcf_Messages;
 with Dcf_Settings;             use Dcf_Settings;
 with Diagnostics;
 
@@ -33,6 +34,7 @@ procedure Pscript is
    end Usage;
 
    These    : Settings;
+   Said     : Log;
    Show     : Boolean := False;
    List     : Boolean := False;
    Operands : Natural := 0;
@@ -47,6 +49,49 @@ begin
    --  channel that can be named from another.
    Take_Bound (These, From_Environment'Unrestricted_Access);
 
+   --  The message channel is established before any other setting is
+   --  interpreted (section 6). The original says so in its own way -- "The
+   --  MESSAGE option should always be specified before any other command
+   --  option" -- and the reason is plain: a complaint about option two has
+   --  nowhere to go if option five says where messages live. So the two
+   --  options that say where messages go are taken out of the command line
+   --  first, and only then is anything else read.
+   for I in 1 .. Argument_Count loop
+      declare
+         Word : constant String := Argument (I);
+      begin
+         if Word'Length > 9
+           and then (Word (Word'First .. Word'First + 8) = "messages="
+                     or else (Word'Length > 14
+                              and then Word (Word'First .. Word'First + 13)
+                                       = "messages-when="))
+         then
+            Set_Word (These, Word);
+         end if;
+      exception
+         when E : Settings_Error =>
+            --  On the default sink: the setting under complaint is the one
+            --  that says where complaints go.
+            Put_Line (Standard_Error, "pscript: " & Diagnostics.Text_Of (E));
+            Set_Exit_Status (2);
+            return;
+      end;
+   end loop;
+
+   begin
+      Open (Said,
+            Kind      => (if Value (These, "messages") = "" then To_Console
+                          else To_File),
+            File_Name => Value (These, "messages"),
+            Reported  => (if Value (These, "messages-when") = "appended"
+                          then Appended else Interleaved));
+   exception
+      when E : Messages_Error =>
+         Put_Line (Standard_Error, "pscript: " & Diagnostics.Text_Of (E));
+         Set_Exit_Status (2);
+         return;
+   end;
+
    --  An options file named in either of the first two channels is read
    --  before the command line, so that the command line is last and wins
    --  (section 4). One named on the command line is read as it is met, in the
@@ -57,8 +102,11 @@ begin
          Take_Options_File (These, Value (These, "options"));
       exception
          when E : Settings_Error =>
-            Put_Line (Standard_Error, "pscript: " & Diagnostics.Text_Of (E));
-            Set_Exit_Status (2);
+            Report (Said, 2, Severe, Diagnostics.Text_Of (E),
+                    Source => Value (These, "options"));
+            Close (Said);
+            Set_Exit_Status (Ada.Command_Line.Exit_Status
+           (Dcf_Messages.Exit_Status (Said, Written => False)));
             return;
       end;
    end if;
@@ -95,8 +143,11 @@ begin
             end if;
          exception
             when E : Settings_Error =>
-               Put_Line (Standard_Error, "pscript: " & Diagnostics.Text_Of (E));
-               Set_Exit_Status (2);
+               Report (Said, 1, Severe, Diagnostics.Text_Of (E),
+                       Source => "the command line");
+               Close (Said);
+               Set_Exit_Status (Ada.Command_Line.Exit_Status
+           (Dcf_Messages.Exit_Status (Said, Written => False)));
                return;
          end;
       end if;
@@ -106,6 +157,7 @@ begin
       for N in 1 .. Known_Count loop
          Put_Line (Known_Name (N) & " = " & Default_Of (Known_Name (N)));
       end loop;
+      Close (Said);
       return;
    end if;
 
@@ -126,6 +178,7 @@ begin
          Put_Line ("kept for the document: " & Kept_Name (These, N) & "="
                    & Value (These, Kept_Name (These, N)));
       end loop;
+      Close (Said);
       return;
    end if;
 
@@ -137,10 +190,14 @@ begin
 
    --  The formatter is not written. Rule 0e: a command that cannot do what
    --  it was asked changes nothing and says so, rather than writing an empty
-   --  file and exiting 0.
-   Put_Line (Standard_Error,
-             "pscript: " & Argument (Document) & " was not formatted: the"
-             & " formatter is not written yet. The settings are read and"
-             & " --show-settings reports them.");
-   Set_Exit_Status (3);
+   --  file and exiting 0. Terminal is the severity for it -- the run cannot
+   --  continue at all -- and 3 is its exit status: the program could not do
+   --  what it was asked, which is exactly the case.
+   Report (Said, 9, Terminal,
+           "the formatter is not written yet, so nothing was formatted. The"
+           & " settings are read and --show-settings reports them.",
+           Source => Argument (Document));
+   Close (Said);
+   Set_Exit_Status (Ada.Command_Line.Exit_Status
+           (Dcf_Messages.Exit_Status (Said, Written => False)));
 end Pscript;

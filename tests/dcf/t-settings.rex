@@ -130,7 +130,9 @@ call check 'a second plain name too', pos('index=yes, from the command line', pl
    plainly rather than given an empty file and a zero exit. */
 asked = run(exe, 'book.script')
 call check 'a document is not silently not formatted',,
-    pos('was not formatted', asked) > 0, 1
+    pos('nothing was formatted', asked) > 0, 1
+call check 'and it is said as a message, with an identifier',,
+    pos('PSC009T', asked) > 0, 1
 
 call cleanUp work
 exit 0
