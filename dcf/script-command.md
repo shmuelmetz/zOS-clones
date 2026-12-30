@@ -203,7 +203,7 @@ The part of `.DD` no earlier draft of this file had at all. SCRIPT/VS "has a
 number of internally defined file-ids that can be redefined by the .DD control
 word": `DSMTERMI` (terminal input), `DSMTERMO` (terminal output), `DSMUTMSG`
 (the message file), `DSMUTTOC` (the table of contents), `DSMUTWTF` (the `.WF`
-file) and `DSMUTCTF`. "For example, if the file-id DSMTERMI is associated with
+file) and `DSMUTCTF` (STAIRS/VS CTF output, which `.SO` writes and this project does not implement). "For example, if the file-id DSMTERMI is associated with
 a data set, then whenever a .RV, .RD, or .TE control word is processed, the
 data is read from the specified data set."
 
