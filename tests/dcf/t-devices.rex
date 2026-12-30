@@ -152,6 +152,28 @@ call check 'a page field on a line device is refused', saysAbout(exe, work, 'col
 call writeDev work, 'short', 'class = line;direction = ltr;reorder = no'
 call check 'a missing required field is refused', saysAbout(exe, work, 'short', 'is required of a line device'), 1
 
+/* What the formatter asks a device for is typed: a size and a unit, a count,
+   a boolean, a list of fonts (design.md section 4.1). A formatter laying out
+   a page should not be parsing "13.2i" again, and the fixed point is why a
+   column of 66 lines ends where the arithmetic says it does. */
+geom = run(exe, '--geometry "'shipped'" 1403')
+call check 'a measurement is a size and a unit', pos('page-width  13.200 INCH', geom) > 0, 1
+call check 'a4 is in millimetres, not converted', pos('MILLIMETRE', run(exe, '--geometry "'shipped'" a4')) > 0, 1
+call check 'a count comes back as a number', pos('lines-inch  6', geom) > 0, 1
+call check 'reorder is a boolean', pos('reorder no', geom) > 0, 1
+call check 'a line device is asked for no fonts', pos('fonts', geom), 0
+call check 'a page device lists its fonts in order',,
+    pos('font Times-Roman', run(exe, '--geometry "'shipped'" letter')) > 0, 1
+
+/* A field the formatter asks for and the description does not state is a
+   mistake to report, never a value to invent, and the report names the
+   chain that was read. */
+asked = run(exe, '--ask "'shipped'" 1403 columns')
+call check 'asking for a field not stated is refused', pos('does not state it', asked) > 0, 1
+call check 'the refusal names the chain read', pos('1403 -> base-line', asked) > 0, 1
+call check 'a cell width comes back in cells',,
+    pos('132.000 CELL', run(exe, '--ask "'shipped'" 1403 line-length')) > 0, 1
+
 /* Loading is what a formatter does, and a refusal reaches it whole. An
    exception message holds 200 characters on this compiler, so the refusals
    go through the diagnostics service: the test holds the last of them, which

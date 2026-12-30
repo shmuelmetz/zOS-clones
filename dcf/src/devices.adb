@@ -610,6 +610,115 @@ package body Devices is
    function Field_Name (Of_Description : Description; N : Positive) return String is
      (Of_Description.Order.Element (N));
 
+   ------------------------------------------------------------------
+   --  What the formatter asks (design.md section 4.1)
+   ------------------------------------------------------------------
+
+   --  A field the formatter asks for and the description did not state is a
+   --  mistake to report, never a value to invent: nothing is defaulted
+   --  (specification, section 4).
+   procedure Want (Of_Description : Description; Field : String) is
+   begin
+      if Value (Of_Description, Field) = "" then
+         Diagnostics.Fail
+           (Device_Error'Identity,
+            "the device was asked for " & Field
+            & " and its description does not state it; the chain read was "
+            & Chain (Of_Description));
+      end if;
+   end Want;
+
+   function Class_Of (Of_Description : Description) return Device_Class is
+      Stated : constant String := Value (Of_Description, "class");
+   begin
+      Want (Of_Description, "class");
+      if Stated = "line" then
+         return Line;
+      elsif Stated = "page" then
+         return Page;
+      elsif Stated = "none" then
+         return Self_Paginating;
+      end if;
+      Diagnostics.Fail
+        (Device_Error'Identity,
+         "the device's class is " & Stated & ", which is not line, page or"
+         & " none; its description is " & Origin (Of_Description, "class"));
+   end Class_Of;
+
+   function Measure
+     (Of_Description : Description; Field : String) return Measurement
+   is
+      Stated : constant String := Value (Of_Description, Field);
+   begin
+      Want (Of_Description, Field);
+      declare
+         Unit   : constant String := Measure_Unit (Stated);
+         Number : constant String :=
+           Stated (Stated'First .. Stated'Last - Unit'Length);
+      begin
+         if Unit = "" then
+            Diagnostics.Fail
+              (Device_Error'Identity,
+               Field & " = " & Stated & " carries no unit; a measurement"
+               & " takes one of: " & Units & ". Its description is "
+               & Origin (Of_Description, Field));
+         end if;
+         return (Size => Amount'Value (if Number (Number'First) = '.'
+                                       then "0" & Number else Number),
+                 Unit => (if Unit = "i" then Inch
+                          elsif Unit = "cm" then Centimetre
+                          elsif Unit = "mm" then Millimetre
+                          elsif Unit = "p" then Point
+                          elsif Unit = "c" then Cell
+                          else Line_Unit));
+      end;
+   end Measure;
+
+   function Count_Of
+     (Of_Description : Description; Field : String) return Natural
+   is
+      Stated : constant String := Value (Of_Description, Field);
+   begin
+      Want (Of_Description, Field);
+      if not Is_Count (Stated) then
+         Diagnostics.Fail
+           (Device_Error'Identity,
+            Field & " = " & Stated & " is not a count; its description is "
+            & Origin (Of_Description, Field));
+      end if;
+      return Natural'Value (Stated);
+   end Count_Of;
+
+   function May_Reorder (Of_Description : Description) return Boolean is
+   begin
+      Want (Of_Description, "reorder");
+      return Value (Of_Description, "reorder") = "yes";
+   end May_Reorder;
+
+   function Fonts (Of_Description : Description) return Font_List is
+      Stated : constant String := Value (Of_Description, "fonts");
+      Names  : String_Vectors.Vector;
+      First  : Positive := Stated'First;
+   begin
+      Want (Of_Description, "fonts");
+      while First <= Stated'Last loop
+         declare
+            Last : Natural := Index (Stated (First .. Stated'Last), ",");
+         begin
+            if Last = 0 then
+               Last := Stated'Last + 1;
+            end if;
+            Names.Append (Trim (Stated (First .. Last - 1), Both));
+            First := Last + 1;
+         end;
+      end loop;
+      return Result : Font_List (1 .. Natural (Names.Length)) do
+         for I in Result'Range loop
+            Result (I) := To_Unbounded_String (Names.Element (I));
+         end loop;
+      end return;
+   end Fonts;
+
    function Chain (Of_Description : Description) return String is
       Text : Unbounded_String;
    begin

@@ -68,10 +68,50 @@ package Devices is
    function Shadowing_Count (Of_Description : Description) return Natural;
    function Shadowing (Of_Description : Description; N : Positive) return String;
 
-   --  The value of a field, "" where the description does not state it, and
-   --  the file that stated it, which is what --show-device prints.
+   --  The value of a field as the file wrote it, "" where the description
+   --  does not state it, and the file that stated it. These are what a
+   --  checker and a report want; what a formatter wants is below.
    function Value  (Of_Description : Description; Field : String) return String;
    function Origin (Of_Description : Description; Field : String) return String;
+
+   ------------------------------------------------------------------
+   --  What the formatter asks a device (design.md section 4.1)
+   --
+   --  Typed, because a formatter laying out a page should not be parsing
+   --  "13.2i" again, and because a field it asks for and the description did
+   --  not state is a mistake to report and never a value to invent. Each of
+   --  these raises Device_Error through the diagnostics service where the
+   --  field is not stated or does not hold what it should.
+   ------------------------------------------------------------------
+
+   type Device_Class is (Line, Page, Self_Paginating);
+
+   --  The units of section 2 of the specification. A cell is a cell of the
+   --  device's own text, counted as grapheme clusters with East Asian width
+   --  W and F taking two; a line is a line at the device's lines-inch.
+   type Unit_Kind is (Inch, Centimetre, Millimetre, Point, Cell, Line_Unit);
+
+   --  Fixed point, not floating: a page is 8.5 inches and 13.2 inches, and
+   --  a formatter that accumulated binary floating error down a column would
+   --  put the last line of some pages in the margin.
+   type Amount is delta 0.001 digits 12;
+
+   type Measurement is record
+      Size : Amount;
+      Unit : Unit_Kind;
+   end record;
+
+   type Font_List is array (Positive range <>) of Unbounded_String;
+
+   function Class_Of    (Of_Description : Description) return Device_Class;
+   function Measure     (Of_Description : Description; Field : String)
+                         return Measurement;
+   function Count_Of    (Of_Description : Description; Field : String)
+                         return Natural;
+   function May_Reorder (Of_Description : Description) return Boolean;
+   function Fonts       (Of_Description : Description) return Font_List;
+   function Source_Of   (Of_Description : Description; Field : String)
+                         return String renames Origin;
 
    function Field_Count (Of_Description : Description) return Natural;
    function Field_Name  (Of_Description : Description; N : Positive) return String;

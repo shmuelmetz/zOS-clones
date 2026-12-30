@@ -37,12 +37,16 @@ procedure Devcheck is
       Put_Line ("usage: devcheck <directory> [name ...]"
                 & "  |  devcheck --show <directory> <name>"
                 & "  |  devcheck --default"
-                & "  |  devcheck --load <directory> <name>");
+                & "  |  devcheck --load <directory> <name>"
+                & "  |  devcheck --geometry <directory> <name>"
+                & "  |  devcheck --ask <directory> <name> <field>");
       Set_Exit_Status (2);
    end Usage;
 
    Show      : Boolean := False;
    Load_It   : Boolean := False;
+   Geometry  : Boolean := False;
+   Ask       : Boolean := False;
    First_Arg : Positive := 1;
 
    --  The chain is the option repeated, one library each, in the order
@@ -78,6 +82,12 @@ begin
          First_Arg := First_Arg + 1;
       elsif Argument (First_Arg) = "--load" then
          Load_It := True;
+         First_Arg := First_Arg + 1;
+      elsif Argument (First_Arg) = "--geometry" then
+         Geometry := True;
+         First_Arg := First_Arg + 1;
+      elsif Argument (First_Arg) = "--ask" then
+         Ask := True;
          First_Arg := First_Arg + 1;
       elsif Argument (First_Arg) = "--path"
         and then First_Arg < Argument_Count
@@ -120,6 +130,74 @@ begin
             end if;
          end;
       end loop;
+
+      --  One field, asked the way the formatter asks it. A field the
+      --  description does not state is reported and never invented.
+      if Ask then
+         if Named /= 2 then
+            Put_Line ("devcheck: --ask wants a description and a field");
+            Set_Exit_Status (2);
+            return;
+         end if;
+         declare
+            D     : Description;
+            Field : constant String := Argument (Name_Start + 1);
+         begin
+            Load (D, Argument (Name_Start), Path);
+            declare
+               M : constant Measurement := Measure (D, Field);
+            begin
+               Put_Line (Field & " " & M.Size'Image & " " & M.Unit'Image);
+            end;
+         exception
+            when E : Devices.Device_Error =>
+               Put_Line (Diagnostics.Text_Of (E));
+               Set_Exit_Status (1);
+         end;
+         return;
+      end if;
+
+      --  What the formatter asks a device for: typed, so that a page is a
+      --  size and a unit rather than "13.2i" to be parsed again
+      --  (design.md section 4.1).
+      if Geometry then
+         if Named /= 1 then
+            Put_Line ("devcheck: --geometry wants the name of one"
+                      & " description");
+            Set_Exit_Status (2);
+            return;
+         end if;
+         declare
+            D : Description;
+         begin
+            Load (D, Argument (Name_Start), Path);
+            Put_Line ("class " & Class_Of (D)'Image);
+            declare
+               W : constant Measurement := Measure (D, "page-width");
+               L : constant Measurement := Measure (D, "page-length");
+            begin
+               Put_Line ("page-width " & W.Size'Image & " " & W.Unit'Image);
+               Put_Line ("page-length " & L.Size'Image & " " & L.Unit'Image);
+            end;
+            Put_Line ("lines-inch " & Count_Of (D, "lines-inch")'Image);
+            Put_Line ("reorder " & (if May_Reorder (D) then "yes" else "no"));
+            if Class_Of (D) = Page then
+               declare
+                  F : constant Font_List := Fonts (D);
+               begin
+                  Put_Line ("fonts" & F'Length'Image);
+                  for Name of F loop
+                     Put_Line ("  font " & To_String (Name));
+                  end loop;
+               end;
+            end if;
+         exception
+            when E : Devices.Device_Error =>
+               Put_Line (Diagnostics.Text_Of (E));
+               Set_Exit_Status (1);
+         end;
+         return;
+      end if;
 
       --  Ask for the device as a formatter does, and print what a handler
       --  would see. The whole text comes from the diagnostics service: an

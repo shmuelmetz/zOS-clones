@@ -1102,6 +1102,24 @@ workspace and nothing varies by kind; they are types with state.
     function May_Reorder (D : Device) return Boolean;
     function Source_Of (D : Device; Field : Field_Name) return Source_Name;
 
+Built on 29 December 2026 as `Devices` (dcf/src/devices.ads), with three
+differences from the sketch above, each for a reason:
+
+  * `Described` is a procedure `Read` with the refusals in the description it
+    returns, and `Load` is the one that raises. A description wrong in six
+    ways is reported once, and a function that raised could report only the
+    first.
+  * `Measurement` is fixed point, `delta 0.001`, not a floating size: a page
+    is 8.5 inches and 13.2 inches, and a formatter accumulating binary
+    floating error down a column would put the last line of some pages in the
+    margin.
+  * `Device` is not tagged and has no subclasses yet. The table of section 4
+    lists `Line_Printer`, `Terminal`, `Page` and `None`, and nothing behaves
+    differently by class so far -- `Class_Of` answers the question every
+    caller has asked. The first renderer decides whether there is behaviour
+    to dispatch on; until then a hierarchy would be four empty bodies
+    (section 5, item 8).
+
 `Source_Of` is in the interface and not only in a diagnostic, because the
 refusals of device-description.md section 4 need it, and because a field's
 provenance is the one thing a user asks about a description they did not
@@ -1214,3 +1232,8 @@ section 4.2 (one tree of tag occurrences, an index per unit).
    the case that tests it.
 7. Whether `.DD` and `.IM` are extended to name a library member
    (section 3.2).
+8. Whether `Device` is a hierarchy at all. Section 4's table has four
+   subclasses of it; the package built on 29 December 2026 has none, because
+   nothing yet behaves differently by class and `Class_Of` answers what every
+   caller asks. It wants the first renderer: a renderer refusing a device it
+   cannot serve is the first behaviour that might dispatch.
