@@ -550,6 +550,12 @@ he asked for, with the reasons, not a decision taken.
 
 ## 8. Sources
 
+**Every manual this project reads, with its local path and a URL, is
+[docs/MANUALS.md](../docs/MANUALS.md)** -- including the Release 4.0 level this
+specification targets, which the table below predates. This section is the
+older story: the four manuals fetched by hand from IBM's print server before
+the catalogue was looked in.
+
 On IBM's public server, `https://public.dhe.ibm.com/printers/products/os390/`,
 checked 27 December 2026. The page itself says the content is publicly
 available and the directory traversable by design.

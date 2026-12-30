@@ -1791,6 +1791,19 @@ exists for.
 
 ### 8.2 Documentation conventions
 
+- **The reference manuals are listed, with where they are and where to get
+  them** (Shmuel, 30 December 2026: "Every project should include the link to
+  reference manuals: locally as full paths and in github as urls").
+  [docs/MANUALS.md](docs/MANUALS.md) is that list: every FORM this project is
+  specified from, the file on the machine it is read on, and a URL anyone else
+  can fetch it from. A manual joins it in the same change as the first
+  citation of it, with the URL checked rather than guessed, and one that
+  cannot be reached online is listed saying so. The point is that a reader of
+  the repository can get the books: a specification grounded in a manual
+  nobody else can find is a specification nobody else can check, and this is
+  clean-room work, where the manual is the only thing a contributor is
+  entitled to work from.
+
 - **A specification states black-box constraints; the design is a separate
   document** (Shmuel, 29 December 2026: "The specs give black box constraints;
   they are not and should not be design"). A specification says what can be

@@ -31,6 +31,8 @@ in the inventory, written in the order the specifications call for:
 where GNAT is absent). Two small experiments came first: `ada-test` (speed of
 Ada and C++) and `c-api-test` (calling ooRexx from C).
 
+[docs/MANUALS.md](docs/MANUALS.md) lists every reference manual the three
+specifications rest on, with its local path and a URL to fetch it from.
 [BUILD.md](BUILD.md) says what has to be installed on each platform, what each
 target builds, and how a platform's own code is chosen -- a source directory
 and a name, decided when the program is built, with nothing conditional above
