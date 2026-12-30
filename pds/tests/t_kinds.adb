@@ -32,6 +32,7 @@ with Numbering;
 with Sources;
 with Sources.Opening;
 with Sources.Sequenced;
+with Sources.Streamed;
 with Sources.Unsequenced;
 
 procedure T_Kinds is
@@ -224,6 +225,39 @@ begin
 
       --  The concatenation-member kind takes a chain, not a library, so it
       --  is tested where chains are built: tests/pds/t_concatenation.
+   end;
+
+   ------------------------------------------------------------------
+   --  What counts as a stream (Shmuel, 28 December 2026: "For text
+   --  file, special case nul, stream, tmp?"). The answer is no
+   --  special case: the null device reads as an empty stream on
+   --  either platform, and nothing about it is named in the code
+   --  above the operating-system layer. The platforms disagree about
+   --  what kind of thing it is -- Windows calls NUL an ordinary file,
+   --  Linux calls /dev/null a special file -- and framework.md 9,
+   --  "Ports", rule 3 forbids the same request answering differently
+   --  on two platforms.
+   --
+   --  The pipe case stays in tests/pds/t-streams.rex: making a pipe
+   --  takes a shell, so crossing to a process is that test's subject.
+   ------------------------------------------------------------------
+   declare
+      Null_Device : constant String :=
+        (if Exists ("/dev/null") then "/dev/null" else "NUL");
+      S : constant Sources.Unsequenced.Handle :=
+        Sources.Unsequenced.Open (Null_Device);
+      Which : Sources.Source'Class renames Sources.Source'Class (S);
+   begin
+      Check ("the null device reads as a stream, not as a refusal",
+             Sources.Kind (Which), "unsequenced stream");
+      Check ("and it is empty", Sources.Line_Count (Which), 0);
+      Check ("with nothing in its content", Sources.Content (Which), "");
+   exception
+      when Sources.Streamed.Not_A_Stream =>
+         --  Reported, never passed over: this is the platform difference
+         --  the rule forbids, and a skip here would hide it.
+         Check ("the null device reads as a stream, not as a refusal",
+                "refused as not a stream", "unsequenced stream");
    end;
 
    Set_Exit_Status (if Any_Failed then 1 else 0);
