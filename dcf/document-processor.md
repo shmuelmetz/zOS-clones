@@ -629,6 +629,24 @@ None are open.
   so it is worth reading for what a formatted page consists of. Reading it is
   not writing it, and no part of the design waits on it.
 
+- *DLM and STAIRS are out of scope* (Shmuel, 30 December 2026). The document
+  library companion (the manuals on disk call it the **Document Library
+  Facility**, DLF) and **STAIRS/VS**, IBM's text-retrieval program, were the
+  two other halves of the original's world, and neither is implemented here.
+  What falls away with them:
+
+  | What | Where it was |
+  |---|---|
+  | `.SO [STAIRS/VS Output]` | SH35-0070-07 page 354; not specified, not implemented |
+  | the `CTF` destination, Condensed Text Format | a `SCRIPT` command option, "valid only for the STAIRS logical device"; not offered ([script-command.md](script-command.md)) |
+  | `DEVICE(STAIRS)` | a logical device; not shipped ([device-description.md](device-description.md) section 6) |
+  | the `DSMUTCTF` file-id | one of the six utility file-ids; the other five stay ([script-command.md](script-command.md) section 2.3) |
+
+  A *messages* manual of the companion product stays a source: SH35-0048-09
+  is *DCF / Document Library Facility Messages*, and the DCF messages in it
+  are cited for their text ([macros.md](macros.md), [design.md](design.md)).
+  Citing a message is not implementing a product.
+
 - **Does an author need a control word that inserts a character, after all?**
   His three options of 29 December 2026 are evaluated in section 3.2, and the
   evaluation recommends against all three: concatenation already builds a word

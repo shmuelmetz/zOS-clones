@@ -116,7 +116,7 @@ files, the renderer's output. Not any state of the run.
 |---|---|
 | `Symbols` | user symbols, from `.SE` and `.DV`, **and their values from earlier passes** |
 | `Definitions` | macros and the tags that are macros (document-processor.md section 4) |
-| `Working_Files` | the files the run owns, by file-id: the table of contents (`DSMUTTOC`), what `.WF` writes (`DSMUTWTF`), the messages (`DSMUTMSG`), the terminal files, and any the document defines with `.DD` |
+| `Working_Files` | the files the run owns, by file-id: the table of contents (`DSMUTTOC`), what `.WF` writes (`DSMUTWTF`), the messages (`DSMUTMSG`), the terminal files -- `DSMTERMI`, which `.RV` and `.TE` read, and `DSMTERMO`, which `.TY` writes ([terminal.md](terminal.md)) -- and any the document defines with `.DD` |
 | `File_Ids` | the bindings of those file-ids to files |
 | `Dictionary` | the addenda `.DU` has added and deleted |
 | `Performed` | the side effects met, and which have been performed, with the source and line of each |
@@ -963,6 +963,8 @@ here as that, not left to look settled.
 | Limit | Kept? | What depends on the number |
 |---|---|---|
 | **Symbol value: 256 characters** | **No** | The input line. "The maximum number of characters in an input line is 256 after all symbols have been resolved" (SH35-0070-07), and the value limit is that limit; message 585 E is how the original says so. A line arrives here through the record I/O service, whose length comes from the source, so there is no 256 to enforce -- and the original's 256 are octets of EBCDIC, not characters |
+| **`.MG` message code: 16 characters** | **No** | Nothing. The code is printed and compared, for the once-only rule of script-command.md section 6, and no table is keyed by its length. The severity rule is untouched: the last character of the code is still the severity letter, whatever the code's length ([terminal.md](terminal.md) section 5) |
+| **`.RD` restricted to the 2741, and to CMS** | **Not a limit to keep or drop** | The device and the environment are both gone. `.RD` behaves as the original behaves when the output is not typed at a terminal, which is the whole of its effect here (terminal.md section 4) |
 | **Message identifier as a parameter** | **No** | A 3270 line is 80 columns wide (script-command.md section 6: "ours has no such excuse"). A message goes to a stream here, and nothing else depends on the width |
 | **Symbol and macro name: 10 characters** | **Yes** | The meaning of input that exists. The original resolves `.cecenter this line` as `.ce center this line` -- but only "If you omit the first blank and the control word name and first parameter together form a valid macro name, the macro is processed rather than the control word" (SH35-0070-07). Admitting an eleventh character enlarges the set of strings that are valid macro names, so a line a document already has could be read as a macro call where the original read a control word and its parameter. That is a change in meaning, not in capacity, which is what earns the limit its keep |
 | **`.IM` and `.AP` tokens: `&1` through `&14`** | **Yes** | The same thing, from the other direction. "All global symbols are considered text character strings if undefined as symbols" (SH35-0069-3), so `&15` in a document today formats as the characters `&15`. Defining a fifteenth token would silently replace that text with a value. A document that passes sixteen tokens and prints the sixteenth as text is unlikely, and "unlikely" is not "cannot", so the number stays and the reason is written down |

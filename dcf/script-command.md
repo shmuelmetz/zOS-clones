@@ -214,6 +214,7 @@ one set of named streams, reachable from either end:
 | Stream | What reads or writes it | From the command |
 |---|---|---|
 | `input` | `.RV`, `.RD`, `.TE` | `answers=` |
+| `prompts` | `.TY` ([terminal.md](terminal.md) section 1) | `prompts=` |
 | `output` | the renderer | `out=` |
 | `messages` | the message log | `messages=` |
 | `contents` | the table of contents | `contents=` |
@@ -393,7 +394,7 @@ adds an option without a change to this command.
 | `device=` | `DEVICE` | the platform's: `text` on Linux, macOS and BSD, `text-crlf` on Windows | a logical device, as the original's is: [device-description.md](device-description.md). This is the one default that follows the platform (Shmuel, 29 December 2026: "make default platform dependent"), because a file written for whoever is at the machine should end its lines the way that machine's files do. It is the choice between descriptions, never a field inside one: nothing in a description is defaulted. Naming a device overrides it, which is how a document is formatted here for a reader somewhere else, and `--show-device` and every diagnostic name the description taken |
 | `format=` | `PSOUT`, `CTF` in their way | `text` | which renderer |
 | `out=`, `messages=` | `FILE`, `PRINT`, `TERM`, `MESSAGE` | standard output, standard error | separate |
-| `answers=`, `contents=`, `written=` | the `DSMTERMI`, `DSMUTTOC` and `DSMUTWTF` file-ids | the terminal; none; none | the named streams of section 2.3, settable from either end |
+| `answers=`, `prompts=`, `contents=`, `written=` | the `DSMTERMI`, `DSMTERMO`, `DSMUTTOC` and `DSMUTWTF` file-ids | the terminal; the terminal, or standard error where there is none; none; none | the named streams of section 2.3, settable from either end |
 | `redirect=` | `DDUT`, `NODDUT` | **no** | whether the document may point a stream at a file of its own choosing, section 2.3 |
 | `pages=` | `PAGE` | all | selective output |
 | `index` | `INDEX` | off | enables `.PI` |
