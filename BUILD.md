@@ -56,7 +56,10 @@ commands the DCF tests drive -- `devcheck`, `pscript`, `msgcheck` and
 `dcf/devices.gpr` takes `TARGET_OS` as `pds.gpr` does, for the one thing in
 DCF that follows the platform -- which device description is used when the
 command names none -- and defaults it to `posix`; `build/dcf/devcheck
---default` prints what a build took. `make test`
+--default` prints what a build took. `make dcf` also builds that project's test programs, from `dcf/tests` into
+`build/dcf/tests`: a test calls the package it tests, in the language of the
+package, and only a test whose subject is a command's own interface runs a
+command (framework.md section 8, rule 13). `make test`
 runs every suite through `tests/run-tests.rex`; a suite whose program is not
 built says so and is skipped, never silently passed.
 

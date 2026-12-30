@@ -276,22 +276,32 @@ package body Dcf_Settings is
                        Word  : String;
                        From  : Channel := Command_Line)
    is
-      Eq : constant Natural := Index (Word, "=");
+      --  Trimmed around the =, because an options file is written as a
+      --  device description is -- "device = 1403", blanks not significant --
+      --  and a channel that accepted only the unspaced form would refuse a
+      --  file a user had every reason to think correct. Found on 30 December
+      --  2026 by the first test that called this rather than running the
+      --  command: the command's own words never have blanks around the =,
+      --  since a shell has split them already.
+      Trimmed : constant String := Trim (Word, Ada.Strings.Both);
+      Eq      : constant Natural := Index (Trimmed, "=");
    begin
-      if Word'Length = 0 then
+      if Trimmed'Length = 0 then
          Diagnostics.Fail (Settings_Error'Identity,
                            "an empty word is not an option");
       elsif Eq = 0 then
          --  "a plain name where the value is a yes" (section 5).
-         Set (These, Word, "yes", From);
-      elsif Eq = Word'First then
+         Set (These, Trimmed, "yes", From);
+      elsif Eq = Trimmed'First then
          Diagnostics.Fail
            (Settings_Error'Identity,
-            Word & " names no option: a word is name=value, or a plain name"
-            & " where the value is a yes (script-command.md section 5)");
+            Trimmed & " names no option: a word is name=value, or a plain"
+            & " name where the value is a yes (script-command.md section 5)");
       else
-         Set (These, Word (Word'First .. Eq - 1),
-              Word (Eq + 1 .. Word'Last), From);
+         Set (These,
+              Trim (Trimmed (Trimmed'First .. Eq - 1), Ada.Strings.Both),
+              Trim (Trimmed (Eq + 1 .. Trimmed'Last), Ada.Strings.Both),
+              From);
       end if;
    end Set_Word;
 

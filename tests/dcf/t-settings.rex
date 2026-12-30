@@ -1,14 +1,27 @@
 #!/usr/bin/env rexx
-/* t-settings.rex -- the PSCRIPT command's settings: the four channels of
-   dcf/script-command.md section 4, the options of section 5, the library
-   chains of section 2, and what each refuses.
+/* t-settings.rex -- the pscript command's own interface: which word is an
+   option and which is the document, where a diagnostic goes, and the exit
+   status.
 
-   The point of nearly every assertion here is provenance. A run that
-   behaves as nobody asked is usually a variable set in a profile two years
-   ago, so every setting says which channel set it and, where that channel
-   is the environment, which variable.
+   What a setting means, which channel beats which, what an options file may
+   say and what each refusal reads -- all of that is Dcf_Settings', and is
+   tested by dcf/tests/t_settings.adb, which calls it. A test that went
+   through the command for those answers failed twice for reasons that had
+   nothing to do with settings: once on a line end it compared with a number,
+   once on a message whose wording was improved (framework.md section 8, rule
+   13).
 
-   Written by Claude (Opus 5) for the zOS-clones project, 29 December 2026. */
+   What is left here needs a process, because the process is the subject: a
+   command line is split by a shell before the program sees it, the message
+   channel has to be established before the option it reports on is
+   interpreted, and an exit status is something a caller reads.
+
+   Needs build/dcf/pscript (make dcf); skipped with a message, never
+   silently, where it is not built.
+
+   Written by Claude (Opus 5) for the zOS-clones project, 29 December 2026,
+   and cut back to the command's own interface on 30 December.
+   License: MIT, with the repository. */
 
 parse source . . myself
 suite = .File~new(myself)~parentFile~absolutePath
@@ -18,121 +31,51 @@ exe   = root || sep || 'build' || sep || 'dcf' || sep || 'pscript'
 if sep == '\' then exe = exe || '.exe'
 
 if \ .File~new(exe)~exists then do
-    say 'skip: pscript is not built (make dcf)'
+    say 'skip: build/dcf/pscript is not built; run make dcf'
     exit 0
 end
 
-work = value('TEMP',, 'ENVIRONMENT') || sep || 'zos-clones-settings-test'
+work = value('TEMP',, 'ENVIRONMENT') || sep || 'zos-clones-pscript-test'
 call SysMkDir work
 
-/* The defaults of section 5, which --options prints. They are documented
-   per option and so they are testable: a default changed without the
-   specification changing is a bug, and this is what catches it. */
-defaults = run(exe, '--options')
-call check 'the device default follows the platform',,
-    pos('device = ' || defaultDevice(), defaults) > 0, 1
-call check 'passes defaults to one', pos('passes = 1', defaults) > 0, 1
-call check 'the original''s own maximum is the passes limit',,
-    pos('passes-limit = 4', defaults) > 0, 1
-call check 'syscmd is off', pos('syscmd = no', defaults) > 0, 1
-call check 'redirect is off', pos('redirect = no', defaults) > 0, 1
-call check 'the imbed depth is the original''s', pos('imbed-depth = 8', defaults) > 0, 1
-
-/* The command line is the last channel, and within a channel the last value
-   given wins -- the original's own rule for its mutually exclusive options:
-   "no error results, although one option can cancel the effect of
-   another". */
-shown = run(exe, '--show-settings passes=2 passes=3')
-call check 'the last value in a channel wins', pos('passes=3, from the command line', shown) > 0, 1
-
-/* Every setting carries the channel that set it, and where that channel is
-   the environment it carries the variable, not the word "environment": a
-   user told "from the environment" has to go looking. */
-call value 'ZOSCLONES_PSCRIPT_DEVICE', '1403', 'ENVIRONMENT'
-bound = run(exe, '--show-settings')
-call check 'a bound setting names its variable',,
-    pos('device=1403, from ZOSCLONES_PSCRIPT_DEVICE', bound) > 0, 1
-over = run(exe, '--show-settings device=letter')
-call check 'the command line overrides what was bound',,
-    pos('device=letter, from the command line', over) > 0, 1
-call value 'ZOSCLONES_PSCRIPT_DEVICE', '', 'ENVIRONMENT'
-
-/* A chain is the option repeated, one library each, in the order searched.
-   There is no separator character (section 5, decided 29 Dec 2026). */
-chained = run(exe, '--show-settings libraries.macros=one libraries.macros=two')
-call check 'a chain is the option repeated', pos('MACROS chain: one two', chained) > 0, 1
-call check 'the chain reads in the order given',,
-    pos('two one', chained), 0
-
-/* A role with nothing bound to it has an empty chain rather than no
-   existence, and an unset one is reported as nothing -- not as a stream,
-   which is what the first draft of the report said of every empty value. */
-call check 'an empty chain is nothing, not a stream',,
-    pos('libraries.devices=(nothing)', chained) > 0, 1
-call check 'the message sink''s default is the standard stream',,
-    pos('messages=(standard error)', chained) > 0, 1
-
-/* An options file: additive, may name another, and the command line still
-   wins over it. */
-call writeLines work || sep || 'site.opt',,
-    '# a shop options file',,
-    'passes=2',,
-    'format=markdown   # the renderer',,
-    'options=' || work || sep || 'more.opt'
-call writeLines work || sep || 'more.opt', 'device=1403', '@shop=mvs'
-filed = run(exe, '--show-settings "options=' || work || sep || 'site.opt" format=pdf')
-call check 'an options file sets options', pos('passes=2, from an options file', filed) > 0, 1
-call check 'a comment is not a value', pos('format=markdown', filed), 0
-call check 'an options file may name another', pos('device=1403, from an options file', filed) > 0, 1
-call check 'the command line wins over an options file',,
-    pos('format=pdf, from the command line', filed) > 0, 1
-
-/* A cycle is refused, naming the files, and that it names them is the whole
-   value of the check: without it the run reads until it is out of stack. */
-call writeLines work || sep || 'a.opt', 'options=' || work || sep || 'b.opt'
-call writeLines work || sep || 'b.opt', 'options=' || work || sep || 'a.opt'
-cycle = run(exe, '"options=' || work || sep || 'a.opt"')
-call check 'a cycle of options files is refused', pos('reads itself', cycle) > 0, 1
-call check 'the cycle names every file in it',,
-    pos('a.opt -> ' || work || sep || 'b.opt', cycle) > 0, 1
-
-/* What the command refuses, each naming the option and the channel it came
-   from (section 4). */
-call check 'an unknown option is refused',,
+/* An option, and the document. A word with no "=" that names no option is
+   the operand; a misspelt option is refused rather than taken for a
+   document, because a document called "devcie=1403" is not what anybody
+   meant. */
+call check 'an unknown option is refused and not taken for a document',,
     pos('is not an option of this command', run(exe, 'devcie=1403')) > 0, 1
-call check 'the refusal names the channel',,
-    pos('from the command line', run(exe, 'devcie=1403')) > 0, 1
-call check 'a value the option does not take is refused',,
-    pos('is not a value format takes', run(exe, 'format=postscript')) > 0, 1
-call check 'the refusal lists what the option takes',,
-    pos('text pdf docbook markdown', run(exe, 'format=postscript')) > 0, 1
-call check 'passes takes a count or settle',,
-    pos('a whole number or settle', run(exe, 'passes=maybe')) > 0, 1
+call check 'a plain name is an option with the value yes',,
+    pos('quiet=yes, from the command line', run(exe, '--show-settings quiet')) > 0, 1
 
-/* Options the command does not know are not errors where they begin with @:
-   that is how a dialect or a shop adds one without a change to this command
-   (section 4, and the original's @user-option before it). A system variable
-   is the document's name too. */
-kept = run(exe, '--show-settings @shop=mvs sysvar.site=gmu')
-call check 'an @ option is kept for the document',,
-    pos('kept for the document: @shop=mvs', kept) > 0, 1
-call check 'a system variable is kept too',,
-    pos('kept for the document: sysvar.site=gmu', kept) > 0, 1
+/* The defaults, as the command prints them: --options is what a user reads
+   when a run behaved as nobody asked. */
+defaults = run(exe, '--options')
+call check 'the defaults are printed one to a line',,
+    pos('passes = 1', defaults) > 0, 1
+call check 'the device default follows the platform the program was built for',,
+    pos('device = ' || defaultDevice(), defaults) > 0, 1
 
-/* A plain name is a yes (section 5), and a word that is neither an option
-   nor name=value is the document. */
-plain = run(exe, '--show-settings quiet index')
-call check 'a plain name is a yes', pos('quiet=yes, from the command line', plain) > 0, 1
-call check 'a second plain name too', pos('index=yes, from the command line', plain) > 0, 1
-
-/* Rule 0e: a command that cannot do what it was asked changes nothing and
-   says so. The formatter is not written, so naming a document is told that
-   plainly rather than given an empty file and a zero exit. */
+/* Rule 0e: the formatter is not written, so a document named is told so
+   plainly, as a message with an identifier, and the exit status is 3 -- the
+   program could not do what it was asked. */
 asked = run(exe, 'book.script')
 call check 'a document is not silently not formatted',,
     pos('nothing was formatted', asked) > 0, 1
 call check 'and it is said as a message, with an identifier',,
     pos('PSC009T', asked) > 0, 1
+call check 'the exit status is the one section 7 gives', lastRc, 3
+
+/* The message channel is established before any other setting is
+   interpreted -- the original's own rule, for its stated reason: a complaint
+   about option two has nowhere to go if option five says where messages
+   live. So a refusal of the first option reaches a file named by the
+   second. */
+logged = work || sep || 'run.log'
+call run exe, 'format=postscript messages="'logged'"'
+call check 'messages go where messages= says, even for an earlier option',,
+    pos('PSC001S', charIn(logged, 1, 4000)) > 0, 1
+call stream logged, 'c', 'close'
+call check 'and a refused option exits 2, not formatted', lastRc, 2
 
 call cleanUp work
 exit 0
@@ -149,10 +92,13 @@ check: procedure expose failed
     failed = 1
     return
 
-run: procedure
+/* The command's output and its exit status, which is half of what is being
+   tested here. */
+run: procedure expose lastRc
     use strict arg program, arguments = ''
     out = SysTempFileName(value('TEMP',, 'ENVIRONMENT') || .File~separator || 'psc?????.out')
     address system '"'program'"' arguments '>"'out'" 2>&1'
+    lastRc = rc
     text = ''
     stream = .stream~new(out)
     stream~open('read')
@@ -162,18 +108,6 @@ run: procedure
     stream~close
     call SysFileDelete out
     return text
-
-/* Not "lines": LINES is a built-in function, and a routine of that name
-   would be shadowed by it. */
-writeLines: procedure
-    file = arg(1)
-    stream = .stream~new(file)
-    stream~open('write replace')
-    do i = 2 to arg()
-        stream~lineOut(arg(i))
-    end
-    stream~close
-    return
 
 /* The default device is the platform's: text on Linux, macOS and BSD,
    text-crlf on Windows (script-command.md section 5). The test asks the

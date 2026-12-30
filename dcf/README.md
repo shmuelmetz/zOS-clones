@@ -46,6 +46,13 @@ the others are compared against.
     the exit status is 3 -- rule 0e: a command that cannot do what it was
     asked changes nothing and says so.
 
+[tests/](tests/) holds the test programs, which call these packages rather
+than running the commands and reading their output back (framework.md section
+8, rule 13); `make dcf` builds them, and `tests/run-tests.rex` runs them
+beside the ooRexx suites, which now test only what belongs to a command: how
+a chain is written on a command line, where a diagnostic goes, an exit
+status.
+
 Everything else here is still specification.
 
 [design.md](design.md) is how this implementation meets them: the workspace
