@@ -38,6 +38,12 @@ ready, as `framework.md` section 4.1 asks.
    log and for a macro.
 3. **Report how it ended**, so that a caller can act on it and a macro can
    test it.
+
+   And, from the ruling of 30 December 2026 (question 3 below): **the three
+   standard streams are the invoker's.** The command uses the stdin, stdout
+   and stderr it is given; this service takes them as parameters, attaches
+   nothing of its own, and reports what the host did. Capture, where a caller
+   wants it, is that caller handing over a destination.
 4. **Let a running command be interrupted** (`ispf/ispf.md`, "Option 6": the
    Session Manager functions include "interrupt a running command").
 5. **Be reached from Rexx as `ADDRESS ... WITH`**, which is the capture
@@ -56,17 +62,32 @@ ready, as `framework.md` section 4.1 asks.
 * Not TSO/E. ALLOC, OUTTRAP, LISTDSI and SYSDSN are outside ISPF's scope
   already; what comes back here is the host's output, not a TSO return.
 
-## The four questions, and what each would cost
+## The four questions
 
-`ispf/ispf.md` lists these as "settled with it", and they are not settled.
-Each is recorded with at least two candidates, one of them derived from the
-specification alone, and none is ranked -- `framework.md` section 8, rule 0g.
+`ispf/ispf.md` lists these as "settled with it". Two are settled now, one by
+Shmuel's ruling of 30 December 2026 and one from what the thing is; one turned
+out not to be this service's question at all; and one is open, recorded with
+candidates and no ranking (`framework.md` section 8, rule 0g).
 
-### 1. How the host environment is named
+### 1. How the host environment is named -- OPEN
 
-The TSO and TSOCMD commands keep their names for compatibility, and a neutral
-name is wanted for the same service (`ispf/ispf.md`). What the neutral name is,
-is Shmuel's.
+**The question, plainly.** A user at ISPF's command line types a word and then
+a command of the host system. On TSO that word is `TSO` or `TSOCMD`, and both
+keep those names here so that existing execs and habits still work
+(`ispf/ispf.md`). But neither word is true on a PC -- there is no TSO -- so the
+specification asks for a second word, meaning the same service, that a user on
+Linux, macOS, BSD, ArcaOS or Windows can type without being told to pretend.
+**What that word is, is Shmuel's**: the candidates below are what each choice
+would say and cost, not a recommendation.
+
+The same word names the Rexx host environment a macro issues commands to --
+`ADDRESS <word> 'grep -n foo file'` -- so one choice settles both the command
+line and the macro interface, and they should not differ.
+
+My earlier framing of this was unclear (30 December 2026): it asked "how the
+host environment is named" without saying that two names are in play, one kept
+for compatibility and one still to be chosen, nor that the word is the Rexx
+environment's as well.
 
 | Candidate | What it says | Cost |
 |---|---|---|
@@ -89,25 +110,58 @@ host environment" four times and never names a shell.
 This one has a right answer from what the thing is, and the open part is only
 where the second datum goes in a dialog variable.
 
-### 3. Where standard error goes
+### 3. Where standard error goes -- ANSWERED
 
-| Candidate | What it says | Cost |
-|---|---|---|
-| **Interleaved with standard output**, in the order the host produced it | What a terminal shows, and what the user typing the command expects to see. One log, one order | The two streams are separately buffered, so "the order the host produced it" is approximate: a C program's buffered stdout can arrive after an unbuffered stderr written earlier. The log would be showing an order that is real but not the program's intent |
-| **Kept apart**, two sequences, the log showing both and a macro asking for either | A macro that wants the error text gets it without parsing; a diagnostic is a diagnostic | The user sees an order that no terminal would have shown, and a command whose prompts go to stderr reads oddly |
-| **Interleaved in the log, available apart to a macro** | Both of the above where each is wanted | Two representations of one run, and the service must then say which is authoritative -- the one that cost the first candidate its accuracy |
+> up to the invoker; the command uses the stdin, stdout and stderr that the
+> shell gives it
 
-### 4. What happens to a command that reads from the terminal
+(Shmuel, 30 December 2026.) **The service does not route the three standard
+streams, and it does not own them.** A command gets the stdin, stdout and
+stderr it is given, and what they are attached to is settled above this
+service, by whoever invokes it -- including by the user's own redirection in
+the command line they typed, which goes to the host's interpreter untouched
+(see "What it is not").
 
-ISPF's screen is ISPF's. A command that wants to read from the user has no
-terminal to read from, and this is the question of what it gets.
+So the candidate table that stood here is struck out. It asked which of three
+routings the service should impose, and the premise was wrong: imposing one
+would be this service deciding something that is the invoker's, which is the
+same error as a facility that substitutes for an undefined octet instead of
+reporting it.
 
-| Candidate | What it says | Cost |
-|---|---|---|
-| **End of file at once** | The POSIX answer to a closed input, and most tools handle it: `cat` ends, `grep` reads nothing, `make` carries on | A tool that prompts and then acts on an empty answer may do something unintended; `rm -i` reading EOF is the example to think about |
-| **Refused before it runs**, where the command is known to read | Nothing surprising happens | Nothing can know. "Does this command read from the terminal" is not answerable from a command line, and guessing from a list of names is magic of the kind the sequence-number rule already threw out |
-| **A real terminal, given to the command**, the session suspended while it runs | Interactive tools work, which is what a user reaching for `git rebase -i` wants | ISPF owns the screen; handing it over and taking it back is a full-screen state problem, and on Windows there is no pty at all. This is the expensive one, and it is the one that makes the environment genuinely usable |
-| **End of file, and a command that asks for a terminal is told to run in a terminal** | The cheap answer, with the failure named rather than silent | Needs the host to tell us the command asked, which it does not always do |
+What follows for the two callers:
+
+* **Capture is the invoker handing over destinations**, not the service
+  collecting into buffers of its own design. ISPF's option 6 wants the output
+  in the Session Manager log, so ISPF supplies what stdout and stderr are
+  attached to and gets back what was written there; a macro reading through
+  `ADDRESS ... WITH` supplies Rexx's own, which is what that construct is for.
+  The service's interface therefore takes the three streams as parameters and
+  has no default of its own to argue about.
+* **Where they interleave is likewise not ours.** Two streams attached to one
+  destination interleave as the host's buffering interleaves them, and that is
+  a true report of the run. Two attached to separate destinations do not. The
+  service states this and does not improve on it.
+* **A stream the invoker does not supply** is the one real question left, and
+  it is a narrow one: whether "not supplied" means the invoker's own (the
+  program inherits what ISPF or Wylbur was started with) or nothing at all.
+  Inheriting is what a shell does and what a reader expects of a command run
+  from a program; it is written that way below until somebody says otherwise.
+
+### 4. A command that reads from the terminal -- NOT THIS SERVICE'S
+
+> This is DCF, not ISPF
+
+(Shmuel, 30 December 2026.) The question was asked here about ISPF's option 6
+owning the screen, and it does not belong to this service at all. With
+question 3 answered it cannot: a command reads the stdin it is given, and what
+that is attached to is the invoker's.
+
+Where a program of ours reads from a terminal, the program is **DCF** -- run
+from a shell, in a pipeline, with a document arriving on its standard input --
+and what it does with a terminal, or with the absence of one, belongs to
+`dcf/document-processor.md` and DCF's terminal files (`dcf/design.md` section
+1.5, `DSMUTTF*`), not to the service that runs a host command for an editor.
+Nothing is recorded here beyond the pointer.
 
 ## Tests
 

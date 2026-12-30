@@ -1074,14 +1074,25 @@ Two requirements, both from Shmuel, 27 December 2026.
 
    **Specified, 30 December 2026: [exec/REQUIREMENTS.md](exec/REQUIREMENTS.md)**
    -- what the service must do, what it is not, and the four questions
-   `ispf/ispf.md` lists as settled with it and which are not settled: how the
-   host environment is named, what the return code is, where standard error
-   goes, and what a command that reads from the terminal gets. Each carries at
-   least two candidates with their costs and no ranking (rule 0g). The return
-   code has an answer from what the thing is -- the process's own status, with
-   a signal reported as a signal and not as 128 + N -- and what is open there
-   is only where the second datum goes in a dialog variable. The other three
-   want a ruling before any code is written.
+   `ispf/ispf.md` lists as settled with it. Where they stand:
+
+   * **The three standard streams are the invoker's** (Shmuel, 30 December
+     2026: "up to the invoker; the command uses the stdin, stdout and stderr
+     that the shell gives it"). The service routes nothing: it takes the
+     streams as parameters, attaches nothing of its own, and reports what the
+     host did. Capture is a caller handing over a destination, which is what
+     ISPF's log and Rexx's `ADDRESS ... WITH` each do.
+   * **What a command that reads from the terminal gets is not this service's
+     question** (same day: "This is DCF, not ISPF"). Where a program of ours
+     reads from a terminal it is DCF, run from a shell with a document on its
+     standard input, and the question belongs to DCF's own documents.
+   * **The return code** is the process's own exit status, with a signal
+     reported as a signal and not as 128 + N; what is open is only where the
+     second datum goes in a dialog variable, `&LASTCC` holding one integer.
+   * **The neutral name for the host environment is open** and is Shmuel's:
+     `TSO` and `TSOCMD` keep their names for compatibility, and the word a
+     user types on a PC -- which is also the Rexx host environment a macro
+     issues commands to -- is still to be chosen.
 
 ## 5. Decided since the outline
 

@@ -114,14 +114,19 @@ captures its output into the Session Manager log. The TSO and TSOCMD commands
 keep their names for compatibility; what the neutral name for the same service
 is has not been decided.
 
-Specified in `exec/REQUIREMENTS.md`, 30 December 2026. **No code yet**: four
-questions `ispf/ispf.md` lists as settled with the service are not settled, and
-three of them want a ruling -- the environment's name, where standard error
-goes, and what a command that reads from the terminal gets. The return code is
-answerable from what the thing is (the process's own status; a signal reported
-as a signal, not as a shell's 128 + N, which Windows has no signals for
-anyway), and what is open is only where the second datum goes in a dialog
-variable, `&LASTCC` holding one integer.
+Specified in `exec/REQUIREMENTS.md`, 30 December 2026. **The service owns
+none of the three standard streams**: a command uses the stdin, stdout and
+stderr its invoker gives it (Shmuel, 30 December 2026), so capture is a caller
+handing over a destination -- ISPF's Session Manager log, or Rexx's `ADDRESS
+... WITH` -- and where two streams interleave is the host's buffering and not
+this service's to improve. The return code is the process's own exit status,
+with a signal reported as a signal and not as a shell's 128 + N, which Windows
+has no signals for anyway.
+
+**No code yet**: the neutral name for the host environment is open and is
+Shmuel's -- `TSO` and `TSOCMD` keep theirs for compatibility, and the word a
+user types on a PC is also the Rexx host environment a macro addresses, so one
+choice settles both.
 
 Not job submission: a job sent to Hercules or spawned as a process is
 framework.md section 4.3's first requirement, is off the critical path, and

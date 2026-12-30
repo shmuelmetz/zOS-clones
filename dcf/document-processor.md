@@ -653,3 +653,18 @@ None are open.
    of the design"): the two do not share a workspace, they share a line
    sequence, and the comparison framework.md section 4.2 asked for is
    [design.md](design.md) section 1.7.
+4. **What DCF gets when it is run with no terminal, and what it does with the
+   standard input, output and error it is given.** This arrived here from
+   somewhere else: it was asked in `exec/REQUIREMENTS.md` as a question about
+   ISPF's host-command service, and Shmuel sent it back (30 December 2026,
+   "This is DCF, not ISPF"). It belongs here because DCF is the program of
+   ours that is run from a shell -- in a pipeline, with a document arriving on
+   its standard input and formatted output leaving on its standard output --
+   and because the streams a command gets are its invoker's (same day: "up to
+   the invoker; the command uses the stdin, stdout and stderr that the shell
+   gives it"). So the question is not what some service hands DCF; it is what
+   DCF makes of what it is handed: whether a document may arrive on standard
+   input at all, what happens to a run whose output is a pipe rather than a
+   file, where a diagnostic goes when standard error is the same pipe as the
+   formatted output, and what the terminal files of [design.md](design.md)
+   section 1.5 (`DSMUTTF*`) are attached to when there is no terminal.
