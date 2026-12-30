@@ -47,7 +47,6 @@ procedure Pdsutil is
    use type Members.Count;
    use type Members.Code_Page_Origin;
    use type Ada.Directories.File_Kind;
-   use type Sources.Line_Number;
    use type Libraries.Library_Access;
 
    Absent : constant String := ".";
@@ -235,14 +234,12 @@ procedure Pdsutil is
       for I in 1 .. Datum.Line_Count loop
          if not Datum.Has_Sequence_Numbers then
             Put_Line (Datum.Line_Text (I));
-         elsif Datum.Sequence_Number_Of (I) = Sources.No_Number then
-            --  A numbered source may still hold a line with no number of
-            --  its own -- a record too short for the sequence field. Saying
-            --  0.000 would claim a number it has not got.
-            Put_Line ("........ " & Datum.Line_Text (I));
          else
-            Put_Line (Sources.Image (Datum.Sequence_Number_Of (I)) & " " &
-                      Datum.Line_Text (I));
+            --  A line with no number of its own shows as dots in the same
+            --  column: the facility renders that, so this command no longer
+            --  decides it and the next caller of it cannot decide otherwise.
+            Put_Line (Sources.Column_Image (Datum.Sequence_Number_Of (I)) &
+                      " " & Datum.Line_Text (I));
          end if;
       end loop;
    end List_Lines;

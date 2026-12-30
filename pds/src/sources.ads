@@ -81,6 +81,16 @@ package Sources is
    --  the other (see Sequence_Number_Of below).
    function Image (N : Line_Number) return String;
 
+   --  The number as a LISTING shows it, in a column beside the text: the
+   --  same iiii.fff, and dots of the field's own width where the line has no
+   --  number -- which is what ISPF shows, and what a column of "none" would
+   --  not line up with. A numbered source may hold a line with no number of
+   --  its own (a record too short for the sequence field), so every caller
+   --  that lists lines meets this; pdsutil had the dots written into it,
+   --  with the comment that saying 0.000 would claim a number the line has
+   --  not got, and the next such caller would have had to repeat them.
+   function Column_Image (N : Line_Number) return String;
+
    --  "iiii.fff" or "iiii" -> thousandths. Raises Not_A_Number, naming the
    --  text, for anything else.
    function Value (S : String) return Line_Number;

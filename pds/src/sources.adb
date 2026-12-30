@@ -30,6 +30,11 @@ package body Sources is
                (Line_Number'Image (Whole), Ada.Strings.Both) & "." & Frac;
    end Image;
 
+   --  Eight dots, the width of iiii.fff, so that a line with no number of
+   --  its own sits in the same column as the numbers above and below it.
+   function Column_Image (N : Line_Number) return String is
+     (if N = No_Number then "........" else Image (N));
+
    function Value (S : String) return Line_Number is
       Dot   : constant Natural := Ada.Strings.Fixed.Index (S, ".");
       Text  : constant String :=

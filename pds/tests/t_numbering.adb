@@ -299,6 +299,17 @@ begin
              & " why no caller may print one for the other",
              Sources.Image (0), "none");
 
+      --  A listing shows the absence in the column the numbers sit in, and
+      --  the facility renders that: pdsutil had the dots written into it,
+      --  and a second caller would have had to repeat them.
+      Check ("a listing shows no number as dots in the same column",
+             Sources.Column_Image (Sources.No_Number), "........");
+      Check ("and a number as the number",
+             Sources.Column_Image (100_000), "100.000");
+      Check ("the dots are the width of iiii.fff",
+             Sources.Column_Image (Sources.No_Number)'Length,
+             Sources.Column_Image (1_000)'Length + 3);
+
       --  The one type holds both numbering schemes (framework.md section
       --  4.1): WYLBUR's fractional numbers up to its own largest, and an
       --  ISPF field of eight whole digits.
