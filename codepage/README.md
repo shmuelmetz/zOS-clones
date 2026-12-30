@@ -2,11 +2,15 @@
 
 The shared service of [framework.md](../framework.md) section 2, written as a
 package from the start because all three projects call it (section 4.1). Its
-first caller is `cpconv`, the command-line tool in `src/cpconv.adb`, which is
-also what the test suite drives.
+first caller is `cpconv`, the command-line tool in `src/cpconv.adb`.
 
-    make codepage      builds build/codepage/cpconv
+    make codepage      builds build/codepage/cpconv and its test program
     make test-codepage runs tests/codepage
+
+`tests/t_codepages.adb` tests the service by calling it; what the command
+itself does -- what `--show` prints, the file `--convert` writes, how a page
+that is not there is reported -- is `tests/codepage/t-codepages.rex`
+(framework.md section 8, rule 13).
 
     cpconv --show <page> <tabledir>
     cpconv --convert <from> <to> <tabledir> <infile> <outfile>
@@ -21,6 +25,13 @@ also what the test suite drives.
   substitution.
 - **A character the target cannot hold stops the run**, naming the octet, its
   code point, the page and the offset -- it is never dropped or approximated.
+  The code point is written as Unicode writes it, `U+20AC` and not the decimal
+  `8364`, and an octet as the table file writes it, `A1` and not `161`.
+- **A refusal goes through the diagnostics service**, like every other
+  project's, so that a long file name does not push the detail past the 200
+  characters an exception message holds; and `cpconv` reports it with its own
+  name in front, rather than leaving the run-time to print
+  `raised CODE_PAGES.NOT_FOUND` over a user's work.
 
 ## The tables
 

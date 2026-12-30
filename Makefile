@@ -61,6 +61,7 @@ all: codepage recordio diagnostics pds dcf
 # and 4.1). Needs GNAT; the test suite reports it as skipped without it.
 codepage:
 	$(WITH_GNAT) $(GPRBUILD) -P codepage/cpconv.gpr
+	$(WITH_GNAT) $(GPRBUILD) -P codepage/tests.gpr
 
 # The shared record I/O service: a member's octets read as records and records
 # written back, through the code page service (framework.md section 4.1).

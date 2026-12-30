@@ -16,6 +16,7 @@ with Ada.Command_Line;
 with Ada.Text_IO;
 with Ada.Streams.Stream_IO;
 with Code_Pages;
+with Diagnostics;
 use type Code_Pages.Code_Point;
 
 procedure Cpconv is
@@ -125,4 +126,17 @@ begin
                 "cpconv --convert <from> <to> <tabledir> <in> <out>");
       Set_Exit_Status (2);
    end if;
+
+exception
+   --  A command reports; it does not let the run-time print "raised
+   --  CODE_PAGES.NOT_FOUND" over a user's work. Until 30 December 2026 this
+   --  handler was missing, and a page that is not there ended the program
+   --  that way: the test passed all the same, because an unhandled exception
+   --  also exits non-zero and the run-time's line happens to carry the page
+   --  name the test looked for. The first test that called Load itself saw
+   --  the difference (framework.md section 8, rule 13).
+   when E : Code_Pages.Not_Found | Code_Pages.Malformed
+          | Code_Pages.Not_Represented =>
+      Put_Line (Standard_Error, "cpconv: " & Diagnostics.Text_Of (E));
+      Set_Exit_Status (1);
 end Cpconv;

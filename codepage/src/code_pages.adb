@@ -2,6 +2,7 @@
 --  Written with LLM assistance from Claude (Opus 5), 27 December 2026.
 
 with Ada.Text_IO;
+with Diagnostics;
 with Ada.Strings.Fixed;
 with Ada.Strings.Maps;
 with Ada.Directories;
@@ -9,11 +10,38 @@ with Ada.Characters.Handling;
 
 package body Code_Pages is
 
+   --  A code point written as the Unicode standard writes it: hexadecimal,
+   --  upper case, at least four digits. Code_Point'Image gives decimal with a
+   --  leading blank -- "U+ 8364" for the euro, which names no code point a
+   --  reader can look up, and reads as a typing slip rather than as a number
+   --  in another base. Found on 30 December 2026 by the first test that
+   --  called To_Octet instead of running cpconv.
+   function Written (C : Code_Point) return String is
+      Digits_Of : constant String := "0123456789ABCDEF";
+      Left      : Code_Point := C;
+      Text      : String (1 .. 8);
+      First     : Natural := Text'Last + 1;
+   begin
+      loop
+         First := First - 1;
+         Text (First) := Digits_Of (Natural (Left mod 16) + 1);
+         Left := Left / 16;
+         exit when Left = 0 or else First = Text'First;
+      end loop;
+      while Text'Last - First + 1 < 4 loop
+         First := First - 1;
+         Text (First) := '0';
+      end loop;
+      return Text (First .. Text'Last);
+   end Written;
+
    function Hex_Value (S : String; Where : String) return Code_Point is
       Result : Code_Point := 0;
    begin
       if S'Length = 0 then
-         raise Malformed with Where & ": a hexadecimal number was expected";
+         Diagnostics.Fail
+           (Malformed'Identity,
+            Where & ": a hexadecimal number was expected");
       end if;
       for C of S loop
          declare
@@ -24,8 +52,9 @@ package body Code_Pages is
                when '0' .. '9' => Digit := Character'Pos (Upper) - Character'Pos ('0');
                when 'A' .. 'F' => Digit := 10 + Character'Pos (Upper) - Character'Pos ('A');
                when others =>
-                  raise Malformed with
-                    Where & ": """ & S & """ is not a hexadecimal number";
+                  Diagnostics.Fail
+                    (Malformed'Identity,
+                     Where & ": """ & S & """ is not a hexadecimal number");
             end case;
             Result := Result * 16 + Digit;
          end;
@@ -46,8 +75,9 @@ package body Code_Pages is
       Line_No   : Natural := 0;
    begin
       if not Ada.Directories.Exists (File_Name) then
-         raise Not_Found with
-           "no table for code page " & Name & ": " & File_Name & " does not exist";
+         Diagnostics.Fail
+           (Not_Found'Identity,
+            "no table for code page " & Name & ": " & File_Name & " does not exist");
       end if;
 
       Ada.Text_IO.Open (File, Ada.Text_IO.In_File, File_Name);
@@ -74,11 +104,12 @@ package body Code_Pages is
            or else First (First'First .. First'First + Mark'Length - 1) /= Mark
          then
             Ada.Text_IO.Close (File);
-            raise Malformed with
-              File_Name & " does not begin with its architectural level: a" &
-              " code page table starts with """ & Mark & " " &
-              Ada.Strings.Fixed.Trim (Natural'Image (Table_Level),
-                                      Ada.Strings.Both) & """";
+            Diagnostics.Fail
+              (Malformed'Identity,
+               File_Name & " does not begin with its architectural level: a" &
+                  " code page table starts with """ & Mark & " " &
+                  Ada.Strings.Fixed.Trim (Natural'Image (Table_Level),
+                                          Ada.Strings.Both) & """");
          end if;
          declare
             Stated : constant String :=
@@ -90,10 +121,11 @@ package body Code_Pages is
                            (Natural'Image (Table_Level), Ada.Strings.Both)
             then
                Ada.Text_IO.Close (File);
-               raise Malformed with
-                 File_Name & " is a code page table of level """ & Stated &
-                 """, and this build reads level" &
-                 Natural'Image (Table_Level) & " only";
+               Diagnostics.Fail
+                 (Malformed'Identity,
+                  File_Name & " is a code page table of level """ & Stated &
+                     """, and this build reads level" &
+                     Natural'Image (Table_Level) & " only");
             end if;
          end;
       end;
@@ -126,9 +158,10 @@ package body Code_Pages is
             end if;
             Space := Ada.Strings.Fixed.Index (Trimmed, " ");
             if Space = 0 then
-               raise Malformed with
-                 Where & ": expected a octet and a code point, found """
-                 & Trimmed & """";
+               Diagnostics.Fail
+                 (Malformed'Identity,
+                  Where & ": expected a octet and a code point, found """
+                     & Trimmed & """");
             end if;
             declare
                B_Text : constant String :=
@@ -140,13 +173,15 @@ package body Code_Pages is
                B      : Octet;
             begin
                if B_Val > 16#FF# then
-                  raise Malformed with
-                    Where & ": " & B_Text & " is not a octet";
+                  Diagnostics.Fail
+                    (Malformed'Identity,
+                     Where & ": " & B_Text & " is not a octet");
                end if;
                B := Octet (B_Val);
                if Seen (B) then
-                  raise Malformed with
-                    Where & ": octet " & B_Text & " appears twice";
+                  Diagnostics.Fail
+                    (Malformed'Identity,
+                     Where & ": octet " & B_Text & " appears twice");
                end if;
                Seen (B) := True;
                if C_Text = "undefined" then
@@ -170,9 +205,15 @@ package body Code_Pages is
 
       for B in Octet'Range loop
          if not Seen (B) then
-            raise Malformed with
-              File_Name & ": the table has no line for octet "
-              & Octet'Image (B);
+            --  In hex, because the table file itself writes its octets in
+            --  hex: "the table has no line for octet 161" sends a reader
+            --  looking for a line that is written A1. Raised through Fail,
+            --  so that a long file name does not push the octet past the
+            --  200 characters an exception message holds.
+            Diagnostics.Fail
+              (Malformed'Identity,
+               File_Name & ": the table has no line for octet "
+               & Written (Code_Point (B)));
          end if;
       end loop;
 
@@ -193,9 +234,10 @@ package body Code_Pages is
    function To_Octet (Of_Page : Page; C : Code_Point) return Octet is
    begin
       if not Is_Represented (Of_Page, C) then
-         raise Not_Represented with
-           "code point U+" & Code_Point'Image (C)
-           & " has no octet in code page " & Of_Page.Page_Name;
+         Diagnostics.Fail
+           (Not_Represented'Identity,
+            "code point U+" & Written (C)
+               & " has no octet in code page " & Of_Page.Page_Name);
       end if;
       return Of_Page.Reverse_Map (C).B;
    end To_Octet;

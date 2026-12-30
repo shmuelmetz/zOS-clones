@@ -1,0 +1,22 @@
+--  tests.gpr -- the code page service's test program.
+--
+--  Its own project, so that what is built to test the service and what is
+--  built for a user stay apart (framework.md section 8, rule 13): cpconv is
+--  a command somebody runs, and this is not.
+
+project Tests is
+   for Source_Dirs use ("tests", "src", "../diagnostics/src", "../tests/ada");
+   for Object_Dir use "../build/codepage/tests/obj";
+   for Exec_Dir use "../build/codepage/tests";
+   for Main use ("t_codepages.adb");
+   for Excluded_Source_Files use ("cpconv.adb");
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        ("-gnat2022", "-gnatwa", "-gnatVa", "-gnata", "-O2");
+   end Compiler;
+
+   package Builder is
+      for Default_Switches ("Ada") use ("-j0");
+   end Builder;
+end Tests;
