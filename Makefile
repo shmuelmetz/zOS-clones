@@ -87,6 +87,7 @@ dcf:
 # the pdsutil command the tests drive (framework.md section 4.1).
 pds:
 	$(WITH_GNAT) $(GPRBUILD) -P pds/pds.gpr -XTARGET_OS=$(TARGET_OS)
+	$(WITH_GNAT) $(GPRBUILD) -P pds/tests.gpr -XTARGET_OS=$(TARGET_OS)
 
 test: 
 	$(REXX) tests/run-tests.rex

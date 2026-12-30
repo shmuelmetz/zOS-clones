@@ -1,0 +1,47 @@
+--  tests.gpr -- the PDS packages' test programs.
+--
+--  Its own project, so that what is built to test the packages and what is
+--  built for a user stay apart (framework.md section 8, rule 13): pdsutil and
+--  attrset are commands somebody runs, and these are not.
+--
+--  Everything pds.gpr needs, this needs: TARGET_OS picks the bodies of
+--  File_Attributes and Volume_Geometry, the shared services are sources of
+--  the build rather than libraries of it, and the platform's C file comes
+--  with them. The two project files say it twice rather than one importing
+--  the other, because a test project that imported pds.gpr would build
+--  pdsutil and attrset into the test exec directory as well.
+
+project Tests is
+   type OS_Kind is ("posix", "windows");
+   TARGET_OS : OS_Kind := external ("TARGET_OS", "posix");
+
+   for Source_Dirs use
+     ("tests", "src", "src/" & TARGET_OS,
+      "../codepage/src", "../recordio/src", "../diagnostics/src",
+      "../tests/ada");
+
+   package Naming is
+      for Body ("Volume_Geometry") use "volume_geometry_" & TARGET_OS & ".adb";
+      for Body ("File_Attributes") use "file_attributes_" & TARGET_OS & ".adb";
+   end Naming;
+
+   --  The other projects' own mains, and this project's.
+   for Excluded_Source_Files use
+     ("cpconv.adb", "recio.adb", "pdsutil.adb", "attrset.adb");
+
+   for Languages use ("Ada", "C");
+
+   for Main use ("t_library.adb");
+   for Object_Dir use "../build/pds/tests/obj";
+   for Exec_Dir use "../build/pds/tests";
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        ("-g", "-O2", "-gnat2022", "-gnatwa", "-gnatVa", "-gnata");
+      for Default_Switches ("C") use ("-g", "-O2", "-Wall", "-Wextra");
+   end Compiler;
+
+   package Builder is
+      for Default_Switches ("Ada") use ("-j0");
+   end Builder;
+end Tests;

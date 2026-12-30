@@ -144,7 +144,12 @@ package Libraries is
    --  system is unknown and JFS and FAT32 fold case.
    function Has_Member (L : Library; Name : String) return Boolean is abstract;
 
-   --  The spelling the holder keeps for a member found caselessly.
+   --  The spelling the holder keeps for a member found caselessly. Raises
+   --  Not_Found where the library has no such member, as Attributes and
+   --  Content do: a caller that wants to know whether a member is there asks
+   --  Has_Member, and one that has asked already is not made to check an
+   --  empty string as well. Written down 30 December 2026 -- the bodies had
+   --  always raised, and the contract had not said so.
    function Canonical_Name (L : Library; Name : String) return String
      is abstract;
 
