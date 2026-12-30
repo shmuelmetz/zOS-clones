@@ -653,23 +653,48 @@ None are open.
    of the design"): the two do not share a workspace, they share a line
    sequence, and the comparison framework.md section 4.2 asked for is
    [design.md](design.md) section 1.7.
-4. **What DCF makes of the standard input, output and error it is given, and
-   what its terminal files are when there is no terminal** (Shmuel, 30
-   December 2026: "up to the invoker; the command uses the stdin, stdout and
-   stderr that the shell gives it"). DCF is run from a command line and may be
-   run in a pipeline, so the streams are settled above it and the question is
-   what it does with them:
+4. *Answered* (Shmuel, 30 December 2026): **"of course input can come from
+   stdin and output can go to stdout, although neither is common for dcf."**
 
-   * whether a document may arrive on standard input at all, or whether the
-     document is always named -- which bears on `Chains` and on what a
-     relative `.IM` resolves against when there is no file to resolve from
-     ([design.md](design.md) section 1.2.1);
-   * what a run does whose output is a pipe rather than a file;
-   * where a diagnostic goes when standard error is the same destination as
-     the formatted output. `Sink` is "where messages go, settled before any
-     other setting is interpreted" (section 1.2.1, script-command.md section
-     6), so this is a question about `Sink`'s default and not a new mechanism;
-   * what `DSMTERMI` and `DSMTERMO`, the terminal files SH35-0070-07 lists
-     among the internally defined file-ids a `.DD` may redefine
-     ([design.md](design.md) section 1.2.2), are attached to on a run with no
-     terminal.
+   Most of this was already specified and I should not have asked it:
+   [script-command.md](script-command.md) section 4 gives `out=` the default
+   of standard output and `messages=` the default of standard error, *separate*,
+   so a diagnostic does not land in the formatted output even when that output
+   is a pipe, and `Sink` has the default it needs. Section 2.3 already holds
+   the mechanism as well: one set of named streams -- `input`, `output`,
+   `messages` -- reachable from the command (`answers=`, `out=`, `messages=`)
+   and from the document (`.DD` redefining `DSMTERMI`, `DSMTERMO`,
+   `DSMUTMSG`). So the standard streams are what those named streams are
+   attached to when nothing names a file, and nothing new is needed for them.
+
+   What his ruling adds is the **document itself on standard input**, which no
+   part of this was written for, and that it is uncommon -- the ordinary run
+   names a document and writes a file. Three things follow, and they are
+   design decisions rather than requirements:
+
+   * **How a document on standard input is asked for.** Either the absence of
+     a document operand means it, or a name reserved for it does. The second
+     is the convention the platforms share and the one a user coming from the
+     shell will try; the first is ambiguous with a command line that forgot
+     its operand, which is a mistake worth a diagnostic rather than a silent
+     wait on an empty pipe.
+   * **What a relative `.IM` resolves against.** "Where the document is a file
+     rather than a member, the directory it sits in is the first part of the
+     `Text` chain" (script-command.md section 2.1), and a document on standard
+     input sits in no directory, so that first part is simply absent: the rest
+     of the `Text` chain is all an imbed has, and `libraries.text=` defaulting
+     to "the document's own library, else none" defaults to none here. So such
+     a run names its chain or imbeds nothing -- which is a reason it is not the
+     common case, and not a new rule: the chain already behaves this way, and
+     what is decided is only that the missing first part is reported where an
+     imbed then fails, rather than left for the user to work out.
+   * **What the imbed chain prints as its primary input.** A message's chain
+     runs "backward to the primary input file" (section 6), and that file has
+     no name here. It is named for what it is rather than given a false one.
+
+   `DSMTERMI` and `DSMTERMO` need no separate answer: they are the `input` and
+   `output` streams of section 2.3, so on a run with no terminal they are
+   whatever the invoker attached, and a `.RD`, `.RV` or `.TE` that reads
+   `input` when the document itself arrived on standard input is reading a
+   stream the document is already consuming. That case is reported, not read:
+   the document and the answers cannot be the same pipe.

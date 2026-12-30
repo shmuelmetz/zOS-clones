@@ -1675,6 +1675,50 @@ platform are separate, in section 5.1.
     once and was unaffected -- and that is exactly the part that is missed
     when a change is judged by its diff.
 
+15. **Prevent leakage between projects** (Shmuel, 30 December 2026: "rule:
+    prevent leakage between projects", after "YOU ARE CONFLATING DCF WITH
+    ISPF. FIX THE PROCESS"). DCF, ISPF and Wylbur are independent -- "Each has
+    its own design, code, syntax and schedule, and none waits for another" --
+    and a document of one is read by somebody who may know nothing of the
+    others. Nothing of one project is to appear in another's documents or
+    code.
+
+    What leaks, and what to do instead:
+
+    - **A question.** Where a question turns out to belong to another project,
+      MOVE it: strike it where it stood, in one line that says it is not that
+      project's, and state it afresh in the other from what THAT project is --
+      its parts, its documents, its vocabulary. Not copied, not cross-
+      referenced, no "this came from", no pointer back. A question imported
+      with another project's framing gets answered by the wrong design.
+      (This rule's own occasion: the question of what a command reading from
+      the terminal gets was moved from the host command service to DCF with
+      its ISPF framing attached, so after the move the two were tangled in
+      both directions.)
+    - **A name.** An identifier belongs to the project whose manuals define
+      it. Writing one for a project without finding it there first is
+      fabrication, and a plausible name beside real ones is the worst kind,
+      because it reads as checked. `DSMUTTF*`, invented beside the real
+      `DSMUTTOC` and `DSMUTWTF`, is the example: the terminal files are
+      `DSMTERMI` and `DSMTERMO` (SH35-0070-07), and the fabricated name was
+      what held a conflation together.
+    - **A mechanism or a term.** The same word means different things in two
+      of these programs, and a sequence number is the standing example: in an
+      editor it is a position, a key and the thing written back; in DCF it
+      only identifies the referent of a message (section 4.2). Before carrying
+      a mechanism across, check what the receiving program's own documents say
+      the word means there.
+    - **A decision.** A decision recorded for one project is not authority in
+      another. Where the same question arises in both, it is asked and
+      answered in each, and where the answers agree that is a fact worth
+      stating in framework.md -- which is where what they share is written
+      down, and the only place it may be.
+
+    What is NOT leakage: a shared package used by two projects (section 4.1),
+    and a statement in framework.md about what they share. Those are the
+    sanctioned channel, and the test of one is that it is written in neither
+    project's vocabulary but in the shared package's own.
+
 ### 8.1 Coordination among volunteers
 
 The clean room makes coordination part of the work: two people on one part,
