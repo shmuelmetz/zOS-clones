@@ -67,6 +67,7 @@ codepage:
 # written back, through the code page service (framework.md section 4.1).
 recordio:
 	$(WITH_GNAT) $(GPRBUILD) -P recordio/recio.gpr
+	$(WITH_GNAT) $(GPRBUILD) -P recordio/tests.gpr
 
 # The diagnostics service's test program. Every project compiles the service
 # from diagnostics/src, so there is nothing of its own to build for a user:

@@ -1,0 +1,24 @@
+--  tests.gpr -- the record I/O service's test program.
+--
+--  Its own project, so that what is built to test the service and what is
+--  built for a user stay apart (framework.md section 8, rule 13): recio is a
+--  command somebody runs on a member, and this is not.
+
+project Tests is
+   for Source_Dirs use
+     ("tests", "src", "../codepage/src", "../diagnostics/src",
+      "../tests/ada");
+   for Object_Dir use "../build/recordio/tests/obj";
+   for Exec_Dir use "../build/recordio/tests";
+   for Main use ("t_records.adb");
+   for Excluded_Source_Files use ("recio.adb", "cpconv.adb");
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        ("-gnat2022", "-gnatwa", "-gnatVa", "-gnata", "-O2");
+   end Compiler;
+
+   package Builder is
+      for Default_Switches ("Ada") use ("-j0");
+   end Builder;
+end Tests;

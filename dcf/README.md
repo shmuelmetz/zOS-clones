@@ -33,9 +33,11 @@ the others are compared against.
     shipped.
   * `dcf_messages.ads` and its body are what a message carries, where
     messages go, and the exit status a run ends with (section 6 and section
-    7). `msgcheck` drives it for the tests, since the rules are about a
-    sequence of reports and the formatter that will make that sequence does
-    not exist yet.
+    7). `tests/t_messages.adb` makes the sequence of reports itself and asks
+    the package what it did, since the rules are about a sequence and the
+    formatter that will make one does not exist yet. It replaced `msgcheck`,
+    a command that existed only to make that sequence for a test to read back
+    (framework.md section 8, rule 13).
   * `pscript.adb` is the command. It reads the channels in their order and
     settles every setting -- the message channel first, because a complaint
     about option two has nowhere to go if option five says where messages

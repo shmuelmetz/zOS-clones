@@ -19,7 +19,6 @@ with Ada.Directories;
 with Ada.Strings.Fixed;
 with Ada.Streams.Stream_IO;
 with Ada.Text_IO;            use Ada.Text_IO;
-with Ada.Exceptions;
 with Code_Pages;
 with Record_IO;
 with Diagnostics;
@@ -271,8 +270,12 @@ begin
 
 exception
    when E : others =>
-      Put_Line (Standard_Error,
-                Ada.Exceptions.Exception_Name (E) & ": " &
-                Diagnostics.Text_Of (E));
+      --  The command's own name in front, not the exception's. A user
+      --  reading "ADA.IO_EXCEPTIONS.NAME_ERROR: ..." has been told which Ada
+      --  unit declared the exception, which is no part of what went wrong,
+      --  and PERSONAL-RULES.md asks a message to describe the error rather
+      --  than the machinery (changed 30 December 2026, with the suite that
+      --  checks a command reports in its own voice).
+      Put_Line (Standard_Error, "recio: " & Diagnostics.Text_Of (E));
       Ada.Command_Line.Set_Exit_Status (1);
 end Recio;

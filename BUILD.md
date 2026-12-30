@@ -49,10 +49,18 @@ command.
 
 `make codepage`, `make recordio`, `make pds` build the three shared services
 in the order the specifications call for, and `make dcf` builds the device
-description reader, the settings, and the messages, the font metrics, and the four
-commands the DCF tests drive -- `devcheck`, `pscript`, `msgcheck` and
-`fontcheck` (`dcf/devices.gpr`, output in `build/dcf`);
-`make all` is the four.
+description reader, the settings, the messages, the font metrics, and the
+three commands a user runs -- `devcheck`, `pscript` and `fontcheck`
+(`dcf/devices.gpr`, output in `build/dcf`); `make all` is the four.
+
+Each of those targets also builds that project's test programs, which call
+the packages they test (framework.md section 8, rule 13), from
+`<project>/tests` into `build/<project>/tests` through `<project>/tests.gpr`.
+They are separate projects on purpose: what is built for a user and what is
+built to test it stay apart, so a test program is never installed and never
+linked into a command. `make diagnostics` builds nothing else at all -- every
+project compiles that service from `diagnostics/src`, so its own project is
+its test program.
 `dcf/devices.gpr` takes `TARGET_OS` as `pds.gpr` does, for the one thing in
 DCF that follows the platform -- which device description is used when the
 command names none -- and defaults it to `posix`; `build/dcf/devcheck
