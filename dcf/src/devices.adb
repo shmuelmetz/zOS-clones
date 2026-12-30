@@ -214,8 +214,16 @@ package body Devices is
       return True;
    end Is_Count;
 
-   --  The file holding a description, or "" where the path has none.
-   function File_Of (Name : String; Path : Search_Path) return String is
+   --  The file holding a description, or "" where the path has none: the
+   --  first part of the chain that holds the name wins (script-command.md
+   --  section 2). Every later part that holds it too is recorded as
+   --  shadowed, which is reported and is not a refusal.
+   function File_Of
+     (Name     : String;
+      Path     : Search_Path;
+      Shadowed : access String_Vectors.Vector := null) return String
+   is
+      Winner : Unbounded_String;
    begin
       for D of Path loop
          declare
@@ -223,11 +231,18 @@ package body Devices is
               Ada.Directories.Compose (To_String (D), Name & Suffix);
          begin
             if Ada.Directories.Exists (Candidate) then
-               return Candidate;
+               if Winner = Null_Unbounded_String then
+                  Winner := To_Unbounded_String (Candidate);
+                  exit when Shadowed = null;
+               elsif Shadowed /= null then
+                  Shadowed.Append
+                    (Name & ": " & Candidate & " is shadowed by "
+                     & To_String (Winner));
+               end if;
             end if;
          end;
       end loop;
-      return "";
+      return To_String (Winner);
    end File_Of;
 
    function Short (Path : String) return String is
@@ -328,7 +343,8 @@ package body Devices is
             end if;
          end loop;
          declare
-            Found : constant String := File_Of (To_String (Current), Path);
+            Found : constant String :=
+              File_Of (To_String (Current), Path, Into.Shadowed'Access);
          begin
             if Found = "" then
                if To_String (Current) = Name then
@@ -361,7 +377,11 @@ package body Devices is
          for Field of Levels (I).Order loop
             if Field /= "like" then
                Into.Fields.Include (Field, Levels (I).Fields.Element (Field));
-               Into.Origins.Include (Field, Short (To_String (Levels (I).File)));
+               --  The whole path, not the simple name: with a chain of
+               --  more than one part two files are called 1403.dev, and
+               --  "why is this page 8.5 inches wide" is answered by the one
+               --  that was read (device-description.md section 2.2).
+               Into.Origins.Include (Field, To_String (Levels (I).File));
                if not Into.Order.Contains (Field) then
                   Into.Order.Append (Field);
                end if;
@@ -561,6 +581,12 @@ package body Devices is
 
    function Refusal (Of_Description : Description; N : Positive) return String is
      (Of_Description.Refusals.Element (N));
+
+   function Shadowing_Count (Of_Description : Description) return Natural is
+     (Natural (Of_Description.Shadowed.Length));
+
+   function Shadowing (Of_Description : Description; N : Positive) return String is
+     (Of_Description.Shadowed.Element (N));
 
    function Value (Of_Description : Description; Field : String) return String is
      (if Of_Description.Fields.Contains (Field)

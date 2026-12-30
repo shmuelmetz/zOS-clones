@@ -123,6 +123,26 @@ call writeDev work, 'emptyfont', 'class = page;lines-inch = 6;page-width = 8.5i;
     || 'reorder = yes'
 call check 'an empty name in a list is refused', saysAbout(exe, work, 'emptyfont', 'empty name'), 1
 
+/* The chain: a site's own description in front of the shipped one, which is
+   what a chain is for. The option is repeated, one library each, in the
+   order searched (device-description.md section 3), the first part holding a
+   name wins, and a name held by a later part is shadowed and said to be --
+   never refused, and never silent. */
+site = work || sep || 'site'
+call SysMkDir site
+call writeDev site, '1403', 'class = line;like = base-line;lines-inch = 8;' ,
+    || 'page-width = 13.2i;page-length = 11i;line-length = 132c;bind = 0i;' ,
+    || 'top = 0i;bottom = 0i;left = 0i;right = 0i;direction = ltr;' ,
+    || 'reorder = no;code-page = 037;nl = lf;carriage-control = ansi'
+chain = run(exe, '--path "'site'" --path "'shipped'" 1403')
+call check 'a chain takes the first part holding the name', pos('lines-inch', chain), 0
+call check 'the shadowed part is named', pos('shadowed:', chain) > 0, 1
+call check 'a shadowed description is not refused', refused(chain), 0
+
+shown = run(exe, '--show --path "'site'" --path "'shipped'" 1403')
+call check 'the chain''s own 1403 is the one read', pos('lines-inch        8', shown) > 0, 1
+call check 'a base still comes from the shipped part', pos('base-line.dev)', shown) > 0, 1
+
 call writeDev work, 'unknown', good';colour = blue'
 call check 'an unknown field is refused', saysAbout(exe, work, 'unknown', 'not a field of any device'), 1
 
@@ -174,7 +194,7 @@ hasLine: procedure
     use strict arg out, field, file
     do line over out~makeArray('0A'x)
         if line~strip~abbrev(field' ') | line~strip == field then
-            if pos('(from' file')', line) > 0 then return 1
+            if pos(file')', line) > 0 then return 1
     end
     return 0
 
@@ -207,12 +227,19 @@ run: procedure
     end
     return text
 
+/* The work directory and the site library inside it. SysFileTree with 'F'
+   lists files and not directories, so a subdirectory is removed after its
+   files, and SysRmDir of a directory still holding one would fail quietly. */
 cleanUp: procedure
     use strict arg dir
     if \ .File~new(dir)~exists then return
-    call SysFileTree dir || .File~separator || '*', 'junk.', 'FO'
+    call SysFileTree dir || .File~separator || '*', 'junk.', 'FOS'
     do i = 1 to junk.0
         call SysFileDelete junk.i
+    end
+    call SysFileTree dir || .File~separator || '*', 'subs.', 'DO'
+    do i = subs.0 to 1 by -1
+        call SysRmDir subs.i
     end
     call SysRmDir dir
     return

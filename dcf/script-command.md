@@ -383,7 +383,7 @@ adds an option without a change to this command.
 
 | Ours | The original's | Default | Note |
 |---|---|---|---|
-| `libraries.text=`, `.macros=`, `.segments=`, `.fonts=`, `.dictionaries=`, `.devices=` | `SEARCH`, `LIB`, `SEGLIB`, `FONTLIB`, `TLIB`, -- | the document's own library for `text`, else none | one chain per role, section 2 |
+| `libraries.text=`, `.macros=`, `.segments=`, `.fonts=`, `.dictionaries=`, `.devices=` | `SEARCH`, `LIB`, `SEGLIB`, `FONTLIB`, `TLIB`, -- | the document's own library for `text`, else none | one chain per role, section 2. **Repeat the option to build a chain**, one library each, in the order searched: there is no separator character, because a colon is a drive letter on Windows, a semicolon is a shell metacharacter on POSIX, and a comma is legal in a file name everywhere (decided 29 December 2026) |
 | `profile=`, `noprofile` | `PROFILE`, `NOPROF` | the dialect's standard profile | |
 | `names=` | -- | `native` | which derivation rule, section 2.1 |
 | `input-is-handle` | `SORCDD`, `NOSORCDD` | off | the operand names something the environment bound, not a path |

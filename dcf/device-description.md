@@ -135,7 +135,20 @@ They are members of the `Devices` chain -- one of the library roles of
 [script-command.md](script-command.md) section 2 -- so:
 
     pscript GUIDE dialect=dcf device=1403
-    pscript GUIDE dialect=dcf device=1403 libraries.devices=mysite:shipped
+    pscript GUIDE dialect=dcf device=1403 \
+        libraries.devices=/opt/mysite/devices \
+        libraries.devices=/usr/share/pscript/devices
+
+**A chain is written as the option repeated, one library each, in the order
+they are searched** (decided 29 December 2026). This file said
+`libraries.devices=mysite:shipped` until then, which assumed a separator
+character the command specification never named, and no character is a good
+one: a colon is a drive letter on Windows, a semicolon is a shell
+metacharacter on POSIX, and a comma is a legal character in a file name
+everywhere. Repeating the option costs a few keystrokes and has no quoting
+trap, no platform difference and nothing to escape. `--show-device` and the
+refusals name the part a description came from, so a long chain stays
+readable.
 
 The shipped descriptions are a library like any other. A site's own
 descriptions go in front of it, which is how a shop corrects the `1403` it

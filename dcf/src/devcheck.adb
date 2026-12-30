@@ -40,6 +40,14 @@ procedure Devcheck is
 
    Show      : Boolean := False;
    First_Arg : Positive := 1;
+
+   --  The chain is the option repeated, one library each, in the order
+   --  searched: no separator character, because a colon is a drive letter on
+   --  Windows, a semicolon is a shell metacharacter on POSIX and a comma is
+   --  legal in a file name (device-description.md section 3). A bare
+   --  directory is a chain of one, which is the common case.
+   Parts : array (1 .. Argument_Count + 1) of Unbounded_String;
+   Last  : Natural := 0;
 begin
    if Argument_Count = 0 then
       Usage;
@@ -55,26 +63,56 @@ begin
       return;
    end if;
 
-   if Argument (1) = "--show" then
-      Show := True;
-      First_Arg := 2;
-   end if;
+   --  Options first, in any order: --show, and --path once per part of the
+   --  chain. First_Arg is left at the first argument that is not an option.
+   while First_Arg <= Argument_Count
+     and then Argument (First_Arg)'Length > 2
+     and then Argument (First_Arg) (1 .. 2) = "--"
+   loop
+      if Argument (First_Arg) = "--show" then
+         Show := True;
+         First_Arg := First_Arg + 1;
+      elsif Argument (First_Arg) = "--path"
+        and then First_Arg < Argument_Count
+      then
+         Last := Last + 1;
+         Parts (Last) := To_Unbounded_String (Argument (First_Arg + 1));
+         First_Arg := First_Arg + 2;
+      else
+         Put_Line ("devcheck: " & Argument (First_Arg) & " is not an option"
+                   & " of this command");
+         Set_Exit_Status (2);
+         return;
+      end if;
+   end loop;
 
-   if Argument_Count < First_Arg then
+   if Argument_Count < First_Arg and then Last = 0 then
       Usage;
       return;
    end if;
 
    declare
-      Dir  : constant String := Argument (First_Arg);
-      Path  : constant Search_Path (1 .. 1) := [1 => Devices.Dir (Dir)];
-      Named : constant Natural := Argument_Count - First_Arg;
+      Path : constant Search_Path :=
+        (if Last = 0 then [1 => Devices.Dir (Argument (First_Arg))]
+         else Search_Path (Parts (1 .. Last)));
+      --  Where the chain came from --path, every remaining argument is a
+      --  name; where it was a bare directory, that directory was the first
+      --  of them.
+      Name_Start : constant Positive :=
+        (if Last = 0 then First_Arg + 1 else First_Arg);
+      Named : constant Natural := Argument_Count - Name_Start + 1;
    begin
-      if not Exists (Dir) or else Kind (Dir) /= Directory then
-         Put_Line ("devcheck: " & Dir & " is not a directory");
-         Set_Exit_Status (2);
-         return;
-      end if;
+      for Part of Path loop
+         declare
+            Dir : constant String := To_String (Part);
+         begin
+            if not Exists (Dir) or else Kind (Dir) /= Directory then
+               Put_Line ("devcheck: " & Dir & " is not a directory");
+               Set_Exit_Status (2);
+               return;
+            end if;
+         end;
+      end loop;
 
       if Show then
          if Named /= 1 then
@@ -84,7 +122,7 @@ begin
          end if;
          declare
             D : Description;
-            Name : constant String := Argument (First_Arg + 1);
+            Name : constant String := Argument (Name_Start);
          begin
             Read (D, Name, Path);
             if Refusal_Count (D) > 0 then
@@ -94,6 +132,9 @@ begin
                Set_Exit_Status (1);
                return;
             end if;
+            for I in 1 .. Shadowing_Count (D) loop
+               Put_Line ("shadowed: " & Shadowing (D, I));
+            end loop;
             Put_Line ("device " & Name & ", class " & Value (D, "class"));
             if Index (Chain (D), "->") > 0 then
                Put_Line ("  like: " & Chain (D));
@@ -140,6 +181,11 @@ begin
                   end if;
                end;
             end if;
+            --  Shadowing is not a refusal: a site's own 1403 in front of
+            --  ours is what a chain is for. It is never silent either.
+            for I in 1 .. Shadowing_Count (D) loop
+               Put_Line ("shadowed: " & Shadowing (D, I));
+            end loop;
             if Refusal_Count (D) = 0 then
                Put_Line ("ok " & Name);
             else
@@ -154,24 +200,32 @@ begin
          Search : Search_Type;
          Item   : Directory_Entry_Type;
       begin
+         --  Every name the chain holds, each once: a name in two parts is
+         --  one description, the first part's, and the other is reported as
+         --  shadowed when it is read.
          Bases := To_Unbounded_String (" ");
-         Start_Search (Search, Dir, "*" & Suffix);
-         while More_Entries (Search) loop
-            Get_Next_Entry (Search, Item);
-            declare
-               Simple : constant String := Simple_Name (Item);
-               Name   : constant String :=
-                 Simple (Simple'First .. Simple'Last - Suffix'Length);
-            begin
-               Append (Names, Name & " ");
-            end;
+         for Part of Path loop
+            Start_Search (Search, To_String (Part), "*" & Suffix);
+            while More_Entries (Search) loop
+               Get_Next_Entry (Search, Item);
+               declare
+                  Simple : constant String := Simple_Name (Item);
+                  Name   : constant String :=
+                    Simple (Simple'First .. Simple'Last - Suffix'Length);
+               begin
+                  if Index (To_String (Names), " " & Name & " ") = 0 then
+                     Append (Names, Name & " ");
+                  end if;
+               end;
+            end loop;
+            End_Search (Search);
          end loop;
-         End_Search (Search);
 
          --  The like of each file, read from the file itself, since the
          --  resolved description does not keep it.
-         Start_Search (Search, Dir, "*" & Suffix);
-         while More_Entries (Search) loop
+         for Part of Path loop
+            Start_Search (Search, To_String (Part), "*" & Suffix);
+            while More_Entries (Search) loop
             Get_Next_Entry (Search, Item);
             declare
                File : File_Type;
@@ -200,8 +254,9 @@ begin
                end loop;
                Close (File);
             end;
+            end loop;
+            End_Search (Search);
          end loop;
-         End_Search (Search);
 
          if Named = 0 then
             declare
@@ -223,12 +278,12 @@ begin
                end loop;
             end;
             if Count = 0 then
-               Put_Line ("devcheck: no .dev file in " & Dir);
+               Put_Line ("devcheck: no .dev file in the chain");
                Set_Exit_Status (2);
                return;
             end if;
          else
-            for I in First_Arg + 1 .. Argument_Count loop
+            for I in Name_Start .. Argument_Count loop
                One (Argument (I));
             end loop;
          end if;

@@ -59,6 +59,15 @@ package Devices is
    function Refusal_Count (Of_Description : Description) return Natural;
    function Refusal (Of_Description : Description; N : Positive) return String;
 
+   --  A name held by more than one part of the chain is shadowed and said to
+   --  be (script-command.md section 2): the part used wins, and the others
+   --  are reported here. Shadowing is not a refusal -- putting a site's own
+   --  1403 in front of ours is what a chain is for -- but it is never
+   --  silent, because a description a shop thinks it is using and is not is
+   --  a day lost to the wrong page length.
+   function Shadowing_Count (Of_Description : Description) return Natural;
+   function Shadowing (Of_Description : Description; N : Positive) return String;
+
    --  The value of a field, "" where the description does not state it, and
    --  the file that stated it, which is what --show-device prints.
    function Value  (Of_Description : Description; Field : String) return String;
@@ -90,8 +99,9 @@ private
       Fields   : Field_Maps.Map;
       Origins  : Field_Maps.Map;
       Order    : String_Vectors.Vector;
-      Refusals : String_Vectors.Vector;
-      Links    : String_Vectors.Vector;
+      Refusals  : String_Vectors.Vector;
+      Links     : String_Vectors.Vector;
+      Shadowed  : aliased String_Vectors.Vector;
    end record;
 
 end Devices;

@@ -99,6 +99,7 @@ families and will be whatever that question settles.
     make dcf
     build/dcf/devcheck <repo>/dcf/devices
     build/dcf/devcheck --show <repo>/dcf/devices 1403
+    build/dcf/devcheck --path /opt/mysite/devices --path <repo>/dcf/devices 1403
 
 The first checks every description here against
 [device-description.md](../device-description.md) section 4 and names
@@ -106,6 +107,15 @@ everything it refuses; the second prints one description's fields with the
 file each came from. `make test-dcf` runs the same checks over these files
 and over descriptions written wrong on purpose
 ([tests/dcf/t-devices.rex](../../tests/dcf/t-devices.rex)).
+
+The third form is the `Devices` chain: `--path` once per library, in the
+order searched (device-description.md section 3). The first part holding a
+name wins, and a later part holding it too is reported as shadowed -- not
+refused, since a shop's own 1403 in front of ours is what a chain is for, but
+never silent either. A description in one part may still be `like` one in
+another, which is how a site overrides two fields of a shipped device and
+inherits the rest; `--show` names the whole path each field came from, so a
+long chain stays answerable.
 
 `base-line` is reported as a base rather than as a device. It states no `nl`,
 so it states neither `bs` nor `carriage-control`, and a description used as a
