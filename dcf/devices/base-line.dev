@@ -14,6 +14,10 @@ right       = 0i
 direction   = ltr
 reorder     = no
 code-page   = 8859-1
-nl          = lf
-bs          = destructive
 intended    = the base for line devices: 80 columns, 66 lines, no margins
+#
+# This base states neither nl nor bs, and no carriage-control. Those depend
+# on whether the device's output is a stream or records, which is the one
+# thing a base cannot decide for everything built on it: a stream device
+# states nl and bs, a record device states nl = record and a carriage-control
+# convention, and the two sets are refused in each other's company.

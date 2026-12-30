@@ -24,11 +24,16 @@ overstrikes or erases.
 
 The `1403` is `nl = record`. A printer takes a record to a line, so the
 record structure delimits and no line-ending character appears in the data;
-X'15' written into a 1403's record is not a newline but a character to
-print. `nl = nl` is for an EBCDIC **stream**, a z/OS Unix file among others,
-and no device shipped here is one. The `1403` is also the one device here
-that takes `bs = nondestructive`, which is how the original underscores on
-paper.
+X'15' written into a 1403's record is not a newline but a character to print.
+`nl = nl` is for an EBCDIC **stream**, a z/OS Unix file among others, and no
+device shipped here is one.
+
+Everything else a 1403 does to the paper is the control byte's: spacing,
+ejecting a page, and overprinting a line to underscore it. So it states
+`carriage-control` and no `bs`, and the two fields are refused in each
+other's company. `base-line` therefore states neither of them, nor `nl`: a
+base cannot decide whether what is built on it writes a stream or records,
+which is exactly what those fields depend on.
 
 `terminal.dev` says 80 columns. Section 6 of the specification describes that
 device as "a terminal of the width the environment reports", which a

@@ -99,7 +99,8 @@ field, because there a cell is not a unit of anything.
 | `reorder` | all | whether the device may be given text out of order, which decides whether a renderer may stream and which Waterloo SCRIPT's output-direction control word overrides |
 | `code-page` | all | the page the output is written in, where the renderer writes octets |
 | `nl` | line | how a line ends. Either the output is a **stream**, and this is the character that ends a line -- `cr`, `crlf`, `lf`, `nel` or `nl`, where `nl` is the EBCDIC X'15' and is refused with a code page that is not EBCDIC, and `nel` is U+0085 -- or it is **records**, written `record`, and no line-ending character appears in the data at all |
-| `bs` | line | what a backspace does at the destination: `destructive`, where it erases, or `nondestructive`, where it moves back a position and the next character overstrikes |
+| `bs` | line, stream | what a backspace does at the destination: `destructive`, where it erases, or `nondestructive`, where it moves back a position and the next character overstrikes. Only where the output is a stream: a record device overprints by carriage control, not by backspace |
+| `carriage-control` | line, records | the convention the control byte of each record follows, `ansi` or `machine`. It is how a line is spaced, how a page is ejected, and how a line is overprinted, on a device whose output is records |
 | `resolution` | page | dots per inch, where a renderer needs it |
 | `intended` | all | prose: the physical device this stands for. Documentation, never read by the program |
 
@@ -161,6 +162,7 @@ is discovered after printing.
 | a field the class does not take | refused: the field and the class |
 | `nl = nl` where the code page is not EBCDIC | refused: the field, the value and the code page. X'15' is a newline in EBCDIC and something else everywhere else |
 | a line-ending character on a device whose output is records | refused: the field and the value. A record device delimits by the record, and a newline character there is data -- on a 1403 it is something to print |
+| `bs` on a record device, or `carriage-control` on a stream | refused: the field and what the device's `nl` says it writes. The two are alternatives, not a pair |
 | an unknown field | refused: the field and the file. An unknown field is a typing mistake or a description from a later version of this program; ignoring it would make both silent |
 | a `like` cycle, or one deeper than the bound | refused: every description in the cycle, or the chain and the bound |
 | a renderer that cannot serve the device | refused by the renderer, naming the renderer, the device and the field it could not honour -- a PDF renderer has no use for `line-length` in characters, and a text renderer cannot place fonts |
