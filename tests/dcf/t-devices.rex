@@ -41,6 +41,17 @@ call check 'the shipped text passes',     okLine(all, 'text'), 1
 call check 'the shipped terminal passes', okLine(all, 'terminal'), 1
 call check 'base-line passes as a base',  pos('a base:', all) > 0, 1
 
+/* The default device follows the platform the program was built for, and is
+   a choice between descriptions rather than a field inside one (Shmuel,
+   29 December 2026: "make default platform dependent"). The test knows which
+   platform this is by the same thing the harness does, and holds the
+   program to the description that platform's body names. */
+dflt = run(exe, '--default')
+if .File~separator == '\' then wanted = 'text-crlf'
+else wanted = 'text'
+call check 'the default device is the platform''s', word(dflt, 1), wanted
+call check 'the default is a description we ship', okLine(all, wanted), 1
+
 /* What a field inherited remembers: the 1403 takes left from its base, and
    says so, which is what --show-device is for. */
 show = run(exe, '--show "'shipped'" 1403')

@@ -114,10 +114,22 @@ program's, not the specification's, and it is written where the check is made
 
 ## Which line ending, on which platform
 
-`text` is `nl = lf` and `text-crlf` is `nl = crlf`, and neither is a default:
-the platform order is Linux, macOS, Windows, BSD, so the plain name carries
-the first of them. The program never asks what it is running on. A document
-formatted on Windows for a Linux reader is `device=text` and comes out with
-line feeds, and one formatted on Linux for a Windows reader is
-`device=text-crlf` -- the destination decides, which is the whole point of
-the device being named at the command.
+`text` is `nl = lf` and `text-crlf` is `nl = crlf`. Neither file defaults
+anything: each states its own line ending, as every description states every
+field its class requires.
+
+**Which of them is used when the command names no device follows the
+platform** (Shmuel, 29 December 2026: "make default platform dependent"):
+`text` on Linux, macOS and BSD, `text-crlf` on Windows, because a file
+written for whoever is at the machine should end its lines the way that
+machine's files do. That is a choice between descriptions, not a field
+inside one, and it is the only thing in the program that depends on the
+platform at all: `Device_Default` has a body per operating system
+(dcf/src/posix, dcf/src/windows) and nothing above it asks
+([dcf/devices.gpr](../devices.gpr), `TARGET_OS`, defaulting to posix).
+`build/dcf/devcheck --default` prints what the program it is part of would
+take.
+
+Naming a device overrides it, which is how a document is formatted here for
+a reader somewhere else: on Windows, `device=text` comes out with line feeds
+for a Linux reader.

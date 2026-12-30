@@ -19,6 +19,7 @@ with Ada.Directories;   use Ada.Directories;
 with Ada.Strings.Fixed; use Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO;       use Ada.Text_IO;
+with Device_Default;
 with Devices;           use Devices;
 
 procedure Devcheck is
@@ -32,7 +33,8 @@ procedure Devcheck is
    begin
       Put_Line ("devcheck: a directory of .dev files is wanted");
       Put_Line ("usage: devcheck <directory> [name ...]"
-                & "  |  devcheck --show <directory> <name>");
+                & "  |  devcheck --show <directory> <name>"
+                & "  |  devcheck --default");
       Set_Exit_Status (2);
    end Usage;
 
@@ -41,6 +43,15 @@ procedure Devcheck is
 begin
    if Argument_Count = 0 then
       Usage;
+      return;
+   end if;
+
+   --  Which description is used when no device is named, and the platform
+   --  whose body said so. It is a build-time choice, so this prints what the
+   --  program it is part of would take, not what the machine running it is.
+   if Argument (1) = "--default" then
+      Put_Line (Device_Default.Name & " (the default on "
+                & Device_Default.Platform & ")");
       return;
    end if;
 

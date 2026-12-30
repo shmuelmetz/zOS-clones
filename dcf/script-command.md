@@ -390,7 +390,7 @@ adds an option without a change to this command.
 | `dialect=` | -- | `dcf` | the control-word language, never guessed: `dcf` is DCF as the base plus whatever Waterloo SCRIPT syntax does not conflict, `waterloo` the other way about ([document-processor.md](document-processor.md) section 2) |
 | `passes=`, `passes-limit=` | `FPASSES`, `TWOPASS` | 1, 4 | section 3 |
 | `continue=` | `CONTINUE`, `NOCONT` | `no` | severity is the message's, section 3 |
-| `device=` | `DEVICE` | `text` | a logical device, as the original's is: [device-description.md](device-description.md) |
+| `device=` | `DEVICE` | the platform's: `text` on Linux, macOS and BSD, `text-crlf` on Windows | a logical device, as the original's is: [device-description.md](device-description.md). This is the one default that follows the platform (Shmuel, 29 December 2026: "make default platform dependent"), because a file written for whoever is at the machine should end its lines the way that machine's files do. It is the choice between descriptions, never a field inside one: nothing in a description is defaulted. Naming a device overrides it, which is how a document is formatted here for a reader somewhere else, and `--show-device` and every diagnostic name the description taken |
 | `format=` | `PSOUT`, `CTF` in their way | `text` | which renderer |
 | `out=`, `messages=` | `FILE`, `PRINT`, `TERM`, `MESSAGE` | standard output, standard error | separate |
 | `answers=`, `contents=`, `written=` | the `DSMTERMI`, `DSMUTTOC` and `DSMUTWTF` file-ids | the terminal; none; none | the named streams of section 2.3, settable from either end |

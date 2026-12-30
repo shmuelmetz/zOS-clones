@@ -1,10 +1,32 @@
 --  devices.gpr -- the device description reader and the command that reports
 --  what it refuses (dcf/device-description.md).
+--
+--  TARGET_OS picks the body of Device_Default: which description is used
+--  when the command names no device, which follows the platform because a
+--  file written for whoever is at the machine should end its lines the way
+--  that machine's files do (Shmuel, 29 December 2026: "make default platform
+--  dependent"). Nothing else here asks what platform it is on.
+--
+--  The default is posix, which is the order this project works in: Linux,
+--  macOS, Windows and BSD. The Makefile passes -XTARGET_OS from the system
+--  it is run on, so the default governs only a bare gprbuild.
 project Devices is
-   for Source_Dirs use ("src");
+   type OS_Kind is ("posix", "windows");
+   TARGET_OS : OS_Kind := external ("TARGET_OS", "posix");
+
+   for Source_Dirs use ("src", "src/" & TARGET_OS);
    for Main use ("devcheck.adb");
    for Object_Dir use "../build/dcf/obj";
    for Exec_Dir use "../build/dcf";
+
+   --  Every file has a name of its own, so that no two sources share one
+   --  (Shmuel, 28 December 2026: "I'd prefer project-unique file names where
+   --  feasible"). GNAT would name both bodies device_default.adb; these name
+   --  each for the platform it implements, and only one is on the source
+   --  path for a given build.
+   package Naming is
+      for Body ("Device_Default") use "device_default_" & TARGET_OS & ".adb";
+   end Naming;
 
    package Compiler is
       for Default_Switches ("Ada") use
