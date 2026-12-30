@@ -113,7 +113,7 @@ written.
 | Library carries generations | done: the number is part of the library definition, with rotation on write and recovery | `Libraries.PDS.Generation_Count`, `Generation_Content`, `Recover_Generation` |
 | Library carries statistics | done | the entry file, per member (`Members.Statistics`) |
 | Member carries record length | done | `Members.Member_Attributes.Length` |
-| Member may have 8-character sequence number | done, with nothing assumed | `Numbering`, `Members.Numbering_Kind` |
+| Member may have 8-character sequence number | done, with nothing assumed: six digits and a two-digit modification level where the member carries statistics, eight digits where it does not (framework.md section 4.1) | `Numbering`, `Members.Numbering_Kind` |
 | Data structure for deleting, inserting, replacing **lines** | not here: the editors' shared workspace holds it (framework.md 4.2) | -- |
 | Data structure for deleting, inserting, replacing **members' space** | **not done**, for the same reason: while members are files the space is the file system's, so there is no structure here to delete from, insert into or replace within. [FORMAT.md](FORMAT.md) sections 3 to 5 specify it | -- |
 | Deleting, inserting, replacing **members** | done | `Libraries.PDS.Add_Member`, `Replace_Member`, `Delete_Member` |

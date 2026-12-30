@@ -39,6 +39,37 @@ package body Numbering is
       end case;
    end Standard_Field;
 
+   --  The number's own columns inside the standard field: six digits where
+   --  the member carries statistics, because the last two columns are then
+   --  the line's modification level (SC19-3621-70).
+   function Number_Field (Format          : Members.Record_Format;
+                          Length          : Natural;
+                          With_Statistics : Boolean) return Field
+   is
+      Whole : constant Field := Standard_Field (Format, Length);
+   begin
+      if not With_Statistics then
+         return Whole;
+      end if;
+      return Field'(First => Whole.First,
+                    Last  => Whole.Last - Level_Digits);
+   end Number_Field;
+
+   function Level_Field (Format          : Members.Record_Format;
+                         Length          : Natural;
+                         With_Statistics : Boolean) return Field
+   is
+      Whole : constant Field := Standard_Field (Format, Length);
+   begin
+      if not With_Statistics then
+         --  No level: an empty field, said as First past Last rather than as
+         --  a column nobody should read.
+         return Field'(First => Whole.Last, Last => Whole.Last - 1);
+      end if;
+      return Field'(First => Whole.Last - Level_Digits + 1,
+                    Last  => Whole.Last);
+   end Level_Field;
+
    function Field_Of (K      : Kind;
                       Format : Members.Record_Format;
                       Length : Natural) return Field

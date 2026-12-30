@@ -37,8 +37,16 @@ package body Sources.Opening is
                --  both.
                Which : constant Members.Numbering_Kind :=
                  (if Cobol_Field then ISPF_Cobol else Attr.Numbers);
+               --  The NUMBER's columns, which are the field's last two
+               --  short where the member carries statistics: there the last
+               --  two hold the line's modification level, and reading them
+               --  as part of the number turns line 400 at level 02 into
+               --  line 40_002 (framework.md section 4.1, SC19-3621-70).
                Where : constant Numbering.Field :=
-                 Numbering.Field_Of (Which, Attr.Format, Attr.Length);
+                 (if Which = ISPF_Cobol
+                  then Numbering.Cobol_Field
+                  else Numbering.Number_Field
+                         (Attr.Format, Attr.Length, Attr.Has_Stats));
             begin
                return new Sources.Sequenced.Handle'
                  (Sources.Sequenced.Open_Member

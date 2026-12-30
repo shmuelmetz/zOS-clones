@@ -48,20 +48,31 @@ package Sources is
    type Source is limited interface;
    type Source_Access is access all Source'Class;
 
-   --  Line numbers in thousandths: 1.000 is 1_000, and 99999.999 is
-   --  99_999_999, which is WYLBUR's largest (@SERVICE's fullword form).
+   --  Line numbers in thousandths: 1.000 is 1_000, and 12.345 is 12_345.
    --
-   --  The range holds an ISPF sequence field as well, which is where it
-   --  ends: eight digits of WHOLE lines, so 99_999_999 lines, so
-   --  99_999_999_000 thousandths. Until 30 December 2026 the range stopped
-   --  at WYLBUR's largest, and a member numbered above 99_999 -- legal in a
-   --  field pds/REQUIREMENTS.md lists as supported, and ordinary in a
-   --  generated member -- ended the run with CONSTRAINT_ERROR in
-   --  sources-line_stores.adb at the multiplication by 1000, rather than
-   --  being read or refused with a diagnostic. framework.md section 4.1
-   --  settles which way to fix it: "Line numbers are kept in thousandths
-   --  throughout ... One type for both means a renumber, a range and a
-   --  comparison are written once", so the one type holds both ranges.
+   --  The range is eight whole digits in thousandths, 99_999_999_000, which
+   --  is the widest number any scheme here writes: an ISPF standard field
+   --  with no statistics is "8 digits, right-justified", and IEBUPDTE's
+   --  SEQFLD is eight characters too (framework.md section 4.1, with the
+   --  citations). A statistics-bearing standard field is six digits and a
+   --  modification level, and a COBOL field six digits, so both fit inside
+   --  it.
+   --
+   --  Until 30 December 2026 the range stopped at 99_999_999 thousandths,
+   --  which is 99999.999, and a member numbered above 99_999 ended the run
+   --  with CONSTRAINT_ERROR in sources-line_stores.adb at the multiplication
+   --  by 1000. framework.md section 4.1 settles which way to fix that:
+   --  "Line numbers are kept in thousandths throughout ... One type for both
+   --  means a renumber, a range and a comparison are written once", so the
+   --  one type holds every scheme's range.
+   --
+   --  WYLBUR's own largest is NOT asserted here. The comment this replaces
+   --  claimed 99999.999 on the strength of @SERVICE's fullword form with no
+   --  document behind it, and whether WYLBUR's numbers are six integer
+   --  digits and three fractional or five and three is an open question
+   --  (Shmuel, 30 December 2026: "Wylbur 6.3 5.3?)"). Holding the larger
+   --  costs nothing, and nothing here refuses a number for being too large
+   --  for WYLBUR.
    type Line_Number is range 0 .. 99_999_999_000;
    No_Number : constant Line_Number := 0;
 

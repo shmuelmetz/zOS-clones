@@ -226,6 +226,61 @@ begin
    end;
 
    ------------------------------------------------------------------
+   --  What sits in the standard field depends on whether the member
+   --  carries statistics: six digits and a two-digit modification
+   --  level with them, eight digits without (SC19-3621-70, quoted in
+   --  framework.md section 4.1).
+   ------------------------------------------------------------------
+   declare
+      With_Stats : constant Numbering.Field :=
+        Numbering.Number_Field (Fixed, 80, With_Statistics => True);
+      Level      : constant Numbering.Field :=
+        Numbering.Level_Field (Fixed, 80, With_Statistics => True);
+      Without    : constant Numbering.Field :=
+        Numbering.Number_Field (Fixed, 80, With_Statistics => False);
+      No_Level   : constant Numbering.Field :=
+        Numbering.Level_Field (Fixed, 80, With_Statistics => False);
+   begin
+      Check ("with statistics the number is six digits", With_Stats.First, 73);
+      Check ("ending two columns short of the field", With_Stats.Last, 78);
+      Check ("and the level is the last two", Level.First, 79);
+      Check ("the level ends the field", Level.Last, 80);
+      Check ("without statistics the number is all eight columns",
+             Without.First, 73);
+      Check ("to the end of the record", Without.Last, 80);
+      Check ("and there is no level field at all",
+             No_Level.Last < No_Level.First, True);
+   end;
+
+   declare
+      --  00040002 is line 400 at modification level 02, not line 40_002.
+      --  Reading all eight columns as the number gave the second, which is
+      --  not a larger number but a different line (30 December 2026, Shmuel:
+      --  "ISPF 6 + change level").
+      Path : constant String := Compose (Work, "stats.txt");
+      Where : constant Numbering.Field :=
+        Numbering.Number_Field (Fixed, 80, With_Statistics => True);
+   begin
+      Write_File ("stats.txt",
+                  Trailing ("A LINE WITH A LEVEL", "00040002") & ASCII.LF);
+      declare
+         S : constant Sources.Sequenced.Handle :=
+           Sources.Sequenced.Open (Path,
+                                   Sources.Sequenced.Column (Where.First),
+                                   Sources.Sequenced.Column (Where.Last));
+      begin
+         Check ("a statistics-bearing field is read as six digits",
+                Sources.Image
+                  (Sources.Sequence_Number_Of (Sources.Source'Class (S), 1)),
+                "400.000");
+         Check ("and not as the whole eight, which would be another line",
+                Sources.Image
+                  (Sources.Sequence_Number_Of (Sources.Source'Class (S), 1))
+                  = "40002.000", False);
+      end;
+   end;
+
+   ------------------------------------------------------------------
    --  A number is thousandths, so that lines can be inserted between
    --  two that are next to each other.
    ------------------------------------------------------------------

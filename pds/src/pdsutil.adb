@@ -383,6 +383,30 @@ procedure Pdsutil is
             Put_Line ("number-field    columns" &
                       Positive'Image (Where.First) & " to" &
                       Positive'Image (Where.Last));
+            if A.Numbers in Members.ISPF_Standard | Members.ISPF_Both then
+               --  Where the number itself is, and where the line's
+               --  modification level is: with statistics the field's last
+               --  two columns are the level and not part of the number.
+               declare
+                  Number : constant Numbering.Field :=
+                    Numbering.Number_Field (A.Format, A.Length, A.Has_Stats);
+                  Level  : constant Numbering.Field :=
+                    Numbering.Level_Field (A.Format, A.Length, A.Has_Stats);
+               begin
+                  Put_Line ("number-digits   columns" &
+                            Positive'Image (Number.First) & " to" &
+                            Positive'Image (Number.Last));
+                  if Level.Last >= Level.First then
+                     Put_Line ("level-field     columns" &
+                               Positive'Image (Level.First) & " to" &
+                               Positive'Image (Level.Last));
+                  else
+                     Put_Line ("level-field     none: the member has no" &
+                               " statistics, so all eight columns are the" &
+                               " number");
+                  end if;
+               end;
+            end if;
          exception
             when Numbering.Unknown_Placement =>
                --  Said to be numbered, but the record format that decides

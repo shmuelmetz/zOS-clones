@@ -57,8 +57,35 @@ package Numbering is
    --  where the COBOL field is. Raises Unknown_Placement when the record
    --  format is not known and the kind needs it: for STD the answer depends
    --  on it, and guessing would put the number over the data.
+   --
+   --  The field is eight columns wide either way; what sits in them depends
+   --  on whether the member carries statistics (framework.md section 4.1,
+   --  "ISPF and WYLBUR numbering"; z/OS ISPF Edit and Edit Macros,
+   --  SC19-3621-70). With statistics the number is six digits and the last
+   --  two columns are the modification level of the line; with none the
+   --  whole eight are the number. Number_Field answers with the number's own
+   --  columns, so a reader takes 00040002 as line 400 at level 02 and not as
+   --  line 40_002, which is a different line and not merely a larger one.
    function Standard_Field (Format : Members.Record_Format;
                             Length : Natural) return Field;
+
+   --  The columns of the number inside the standard field, and the columns
+   --  of the modification level beside it. Level_Field'Length is 0 -- First
+   --  past Last -- where the member has no statistics and there is no level.
+   function Number_Field (Format          : Members.Record_Format;
+                          Length          : Natural;
+                          With_Statistics : Boolean) return Field;
+   function Level_Field (Format          : Members.Record_Format;
+                         Length          : Natural;
+                         With_Statistics : Boolean) return Field;
+
+   --  How wide the number is in each scheme, for a caller that renders one:
+   --  six digits in a statistics-bearing standard field and in a COBOL
+   --  field, eight in a standard field without statistics.
+   Standard_Digits_With_Statistics : constant := 6;
+   Standard_Digits_Without        : constant := 8;
+   Cobol_Digits                   : constant := 6;
+   Level_Digits                   : constant := 2;
 
    function Cobol_Field return Field is (Field'(First => 1, Last => 6));
 

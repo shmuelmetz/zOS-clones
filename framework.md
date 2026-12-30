@@ -399,12 +399,48 @@ member's entry carries it beside the statistics -- a fourteenth field,
 written before that field existed still loads: an absent field reads as
 `none`.
 
-| Numbering | Where the number is |
-|---|---|
-| `std` (NUM ON STD) | the **last** eight columns of a fixed-length record, the **first** eight of a variable-length one |
-| `cob` (NUM ON COB) | columns 1 to 6, whatever the record format |
-| `stdcob` (NUM ON STD COB) | both fields; the standard one is the number by default, the COBOL one on asking |
-| `wylbur` | not in the record at all: beside the text, in thousandths |
+| Numbering | Where the number is | How wide the number is |
+|---|---|---|
+| `std` (NUM ON STD) | the **last** eight columns of a fixed-length record, the **first** eight of a variable-length one | **six digits and a two-digit modification level** where the member has statistics; eight digits where it has none |
+| `cob` (NUM ON COB) | columns 1 to 6, fixed-length records only | six digits, whatever the statistics say |
+| `stdcob` (NUM ON STD COB) | both fields; the standard one is the number by default, the COBOL one on asking | each field as above |
+| `wylbur` | not in the record at all: beside the text, in thousandths | see below: not yet settled |
+
+The standard field is eight columns wide, and what sits in them depends on
+whether the member carries statistics (Shmuel, 30 December 2026: "ISPF 6 +
+change level"; *z/OS ISPF Edit and Edit Macros*, SC19-3621-70, "Sequence
+number format and modification level"). With statistics, "standard sequence
+numbers are 6 digits followed by a 2-digit modification level number", and
+that level "reflects the modification level of the member when the line was
+created or last changed": `00040002` is line **000400**, last changed at
+level **02**. With STATS off, or in a sequential data set, they are "8
+digits, right-justified within the field". A reader that takes all eight
+columns as the number reads that line as 40 002, which is not a smaller
+number but a different line, so the statistics are part of the answer in the
+same way the record format is.
+
+The level is a datum of the LINE, not of the member: the member's own
+modification level is in its statistics, and these two are not the same
+number. It is read and kept, because a renumbering that wrote eight digits
+over it would destroy what ISPF recorded, and nothing here invents or
+discards a datum somebody else stored.
+
+IEBUPDTE's sequence field is eight characters too, and they may be
+**alphanumeric**: `SEQFLD` takes "the starting column (up to column 80) and
+length (8 or less)", the default being "738 ... that is, an 8-byte sequence
+number beginning in column 73", and `SEQ1`, `SEQ2` and `NEW1` "specify eight
+(maximum) alphanumeric characters" (*z/OS DFSMSdfp Utilities*, SC23-6864-70,
+IEBUPDTE). An alphanumeric sequence field is not a line number in the sense
+used here, and nothing in this project reads one yet; it is recorded so that
+whoever adds IEBUPDTE support does not have to discover it from a failure.
+
+WYLBUR's own range is **not settled** and is not asserted anywhere in this
+code: a comment in `sources.ads` claimed 99999.999 on the strength of
+`@SERVICE`'s fullword form, with no document behind it, and the question of
+whether WYLBUR's numbers are six integer digits and three fractional or five
+and three is open (Shmuel, 30 December 2026: "Wylbur 6.3 5.3?)"). Until a
+source settles it the type holds the larger of the two, which costs nothing,
+and no part of this project refuses a number for being too large for WYLBUR.
 
 The same `NUM ON STD` means different columns on a FB and a VB data set,
 which is why the record format is part of the answer and not a detail of
