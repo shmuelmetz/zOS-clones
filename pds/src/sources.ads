@@ -79,17 +79,22 @@ package Sources is
    --  "iiii.fff", as WYLBUR shows a line number, and "none" for No_Number:
    --  no number is not the number zero, and a caller must not print one for
    --  the other (see Sequence_Number_Of below).
+   --
+   --  THIS IS WYLBUR'S FORM AND NOT EVERY SCHEME'S (Shmuel, 30 December
+   --  2026: "x,y is Wylbur; IPF uses integers"). An ISPF sequence number is
+   --  whole -- it is digits in columns of the record -- and showing it as
+   --  100.000 puts a fraction on a number that cannot have one. The form a
+   --  number is shown in belongs to the numbering it came from, so a caller
+   --  that is listing a source asks the SOURCE (Shown, below) rather than
+   --  choosing a form for every kind at once.
    function Image (N : Line_Number) return String;
 
-   --  The number as a LISTING shows it, in a column beside the text: the
-   --  same iiii.fff, and dots of the field's own width where the line has no
-   --  number -- which is what ISPF shows, and what a column of "none" would
-   --  not line up with. A numbered source may hold a line with no number of
-   --  its own (a record too short for the sequence field), so every caller
-   --  that lists lines meets this; pdsutil had the dots written into it,
-   --  with the comment that saying 0.000 would claim a number the line has
-   --  not got, and the next such caller would have had to repeat them.
-   function Column_Image (N : Line_Number) return String;
+   --  The same number as a scheme of WHOLE lines shows it: "100", no
+   --  fraction, which is what ISPF and IEBUPDTE write in the record. A
+   --  number that does carry thousandths is still shown with them, because
+   --  hiding part of a datum is worse than showing a form the scheme does
+   --  not use: nothing here rounds a number away.
+   function Integer_Image (N : Line_Number) return String;
 
    --  A LINE's modification level: the two digits ISPF writes beside the
    --  number in a statistics-bearing standard field, which "reflects the
@@ -106,8 +111,11 @@ package Sources is
    --  "01", as ISPF writes it, and "none" where none was recorded.
    function Image (L : Modification_Level) return String;
 
-   --  "iiii.fff" or "iiii" -> thousandths. Raises Not_A_Number, naming the
-   --  text, for anything else.
+   --  "iiii.fff" or "iiii" -> thousandths: both forms are READ, whatever the
+   --  scheme, because a user typing a number knows which they mean and a
+   --  whole number is a whole number in either. Showing is the other way
+   --  round -- the scheme decides the form there (Image, Integer_Image,
+   --  Shown). Raises Not_A_Number, naming the text, for anything else.
    function Value (S : String) return Line_Number;
 
    --  Which kind this is: "concatenation member", "unsequenced stream",
@@ -167,6 +175,21 @@ package Sources is
    --  somebody else stored (framework.md section 4.1).
    function Modification_Level_Of (S : Source; Index : Positive)
       return Modification_Level is abstract;
+
+   --  Whether this source's numbers are FRACTIONAL, which is WYLBUR's alone:
+   --  it keeps its numbers beside the text, so a line can go between two
+   --  that are next to each other and 12.345 is an ordinary number. Every
+   --  other scheme here keeps the number in columns of the record, where it
+   --  is whole. The source answers because the number cannot: one type holds
+   --  both, in thousandths, and thousandths of a whole line look no
+   --  different from thousandths of a WYLBUR line.
+   function Fractional_Numbers (S : Source) return Boolean is abstract;
+
+   --  A line's number as THIS source shows it: iiii.fff for WYLBUR, whole
+   --  digits for a scheme of whole lines, and dots of the same width where
+   --  the line has no number of its own. Every caller that lists lines wants
+   --  this, and no caller should have to know which form a kind uses.
+   function Shown (S : Source'Class; Index : Positive) return String;
    function Sequence_Number_Of (S : Source; Index : Positive) return Line_Number
      is abstract;
 

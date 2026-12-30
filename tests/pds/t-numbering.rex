@@ -82,8 +82,8 @@ call check 'and is read as numbered', field(show, 'numbered'), 'yes'
 call check 'the standard field of a fixed-length record is the last eight', ,
     field(show, 'number-field'), 'columns 73 to 80'
 lines = run(exe, '--lines' quoted(lib) 'FIXED')
-call check 'its numbers are read', numberOf(lines, 1), '100.000'
-call check 'the second as well', numberOf(lines, 2), '200.000'
+call check 'its numbers are read', numberOf(lines, 1), '100'
+call check 'the second as well', numberOf(lines, 2), '200'
 call check 'and the number is out of the text', ,
     textOf(lines, 1)~strip, 'FIRST STATEMENT'
 
@@ -94,7 +94,7 @@ call check 'the standard field of a variable-length record is the first eight', 
     field(show, 'number-field'), 'columns 1 to 8'
 lines = run(exe, '--lines' quoted(lib) 'VARYING')
 call check 'a variable-length member''s numbers are read', ,
-    numberOf(lines, 1), '100.000'
+    numberOf(lines, 1), '100'
 call check 'and the leading field is out of the text', ,
     textOf(lines, 1)~strip, 'FIRST OF THE VARIABLE RECORDS'
 
@@ -104,7 +104,7 @@ call check 'the COBOL field is columns 1 to 6', ,
     field(show, 'number-field'), 'columns 1 to 6'
 lines = run(exe, '--lines' quoted(lib) 'COBPROG')
 call check 'a COBOL-numbered member''s numbers are read', ,
-    numberOf(lines, 1), '100.000'
+    numberOf(lines, 1), '100'
 call check 'and that field is out of the text', ,
     textOf(lines, 1)~strip, 'IDENTIFICATION DIVISION.'
 
@@ -122,12 +122,12 @@ call check 'where the standard field is the one taken by default', ,
     field(show, 'number-field'), 'columns 73 to 80'
 lines = run(exe, '--lines' quoted(lib) 'BOTH')
 call check 'read by default, the standard field gives the number', ,
-    numberOf(lines, 1), '100.000'
+    numberOf(lines, 1), '100'
 call check 'and the COBOL field is still in the text, as ISPF keeps it', ,
     textOf(lines, 1)~strip~left(6), '000100'
 lines = run(exe, '--lines' quoted(lib) 'BOTH --cob-field')
 call check 'the COBOL field can be asked for instead', ,
-    numberOf(lines, 1), '100.000'
+    numberOf(lines, 1), '100'
 call check 'and then it is out of the text', ,
     textOf(lines, 1)~strip~left(4), 'MOVE'
 

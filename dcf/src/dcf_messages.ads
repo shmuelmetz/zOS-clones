@@ -63,6 +63,14 @@ package Dcf_Messages is
                    Reported  : When_Reported := Interleaved);
 
    --  Report one message. Pass is the formatting pass that met it; Source and
+   --  Line is an INTEGER, and that is the whole story for every input DCF
+   --  reads today: a physical line number, or an ISPF sequence number, which
+   --  is digits in columns of the record. WYLBUR's numbers are the
+   --  fractional ones, and x.y is for WYLBUR input alone (framework.md
+   --  section 4.1, "ISPF and WYLBUR numbering"; Shmuel, 30 December 2026);
+   --  when DCF comes to read such input, the citation takes that form there
+   --  and nowhere else.
+   --
    --  Line say where, and Column where a column means anything (0 where it
    --  does not). Imbedded_By is the stack from the failing source back to the
    --  primary input, innermost first, printed only where the failing source

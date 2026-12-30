@@ -42,6 +42,11 @@ package body Sources.Wylbur is
    overriding function Cannot_Represent (S : Handle) return String is
      ("statistics" & (if Code_Page_Unknown (S) then ", code pages" else ""));
 
+   --  WYLBUR's numbers are fractional, kept beside the text, which is what
+   --  lets a line go between two that are next to each other.
+   overriding function Fractional_Numbers (S : Handle) return Boolean
+     is (True);
+
    overriding function Has_Sequence_Numbers (S : Handle) return Boolean is (True);
 
    function Form (S : Handle) return Number_Form is (S.Numbers);

@@ -64,12 +64,14 @@ refused = run(exe, '--lines' quoted(work || sep || 'SEQ.TXT') '--seq')
 call check 'asking for a sequenced read with no columns is refused', ,
     refused~caselessPos('no default field') > 0, .true
 call check 'a sequence number is read as a whole number', ,
-    numberOf(lines, 1), '100.000'
-call check 'the second as well', numberOf(lines, 2), '200.000'
+    numberOf(lines, 1), '100'
+call check 'the second as well', numberOf(lines, 2), '200'
 call check 'the number is taken out of the text', ,
     textOf(lines, 1)~strip, 'FIRST STATEMENT'
+/* The dots are the width of the form this scheme uses: six digits of
+   whole lines, not WYLBUR's iiii.fff. */
 call check 'a record too short for the field has no number', ,
-    numberOf(lines, 3), '........'
+    numberOf(lines, 3), '......'
 call check 'and keeps its text', textOf(lines, 3)~strip, 'THIRD, UNNUMBERED'
 
 /* A field whose last two columns are the line's modification level, which a
@@ -84,7 +86,7 @@ lvl = left('FIRST LINE', 72) || '00040002' || '0D0A'x ,
 call writeFile work || sep || 'LVL.TXT', lvl
 lines = run(exe, '--lines' quoted(work || sep || 'LVL.TXT') '--seq=73:78:80')
 call check 'the number is the six digits the field gives it', ,
-    numberOf(lines, 1), '400.000'
+    numberOf(lines, 1), '400'
 call check 'and the level is listed beside it', ,
     lineOf(lines, 1)~word(2), '02'
 call check 'a level of zero prints as a level', ,
@@ -99,7 +101,7 @@ call check 'the text comes after both', ,
    statistics has, and the listing does not change from what it always was. */
 lines = run(exe, '--lines' quoted(work || sep || 'LVL.TXT') '--seq=73:80')
 call check 'eight digits of number is still eight digits of number', ,
-    numberOf(lines, 1), '40002.000'
+    numberOf(lines, 1), '40002'
 call check 'and no level is listed', lineOf(lines, 1)~word(2), 'FIRST'
 
 /* The same file read as unsequenced keeps the number in the text: which
@@ -113,7 +115,7 @@ call check 'read unsequenced, the field is data', ,
 cob = '000100' || left('IDENTIFICATION DIVISION.', 40) || '0D0A'x
 call writeFile work || sep || 'COB.TXT', cob
 lines = run(exe, '--lines' quoted(work || sep || 'COB.TXT') '--seq=1:6')
-call check 'the columns are the caller''s to say', numberOf(lines, 1), '100.000'
+call check 'the columns are the caller''s to say', numberOf(lines, 1), '100'
 
 /* A WYLBUR stream: numbers out of the text, fractional, and the text
    compressed. Encoded by the tools' own encoder, in both number forms. */
@@ -159,7 +161,7 @@ if made \== 0 then do
        carries; nothing is assumed. Here they are given. */
     lines = run(exe, '--lines' quoted(lib) 'SEQMEM --seq=73:80')
     call check 'a sequenced member is read as a sequenced stream', ,
-        numberOf(lines, 1), '100.000'
+        numberOf(lines, 1), '100'
     call check 'and its number comes out of the text', ,
         textOf(lines, 1)~strip, 'STATEMENT ONE'
     lines = run(exe, '--lines' quoted(lib) 'REPORT')

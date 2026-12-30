@@ -227,8 +227,12 @@ procedure Pdsutil is
       end;
    end Set_Library_Field;
 
-   --  Every line, with its number where the source carries one. A number
-   --  is shown as WYLBUR shows it, iiii.fff, whatever the kind.
+   --  Every line, with its number where the source carries one, in the form
+   --  THAT source's numbering uses: whole digits for ISPF and the other
+   --  schemes that keep the number in columns of the record, iiii.fff for
+   --  WYLBUR, whose numbers are fractional (Shmuel, 30 December 2026: "x,y
+   --  is Wylbur; IPF uses integers"). The source is asked, because the
+   --  number cannot say: one type holds both, in thousandths.
    --  Levels shows each line's modification level beside its number, for a
    --  caller that named a field with one (--seq=73:78:80). It is off
    --  otherwise, so that naming a field of digits alone lists what it always
@@ -243,8 +247,7 @@ procedure Pdsutil is
             --  A line with no number of its own shows as dots in the same
             --  column: the facility renders that, so this command no longer
             --  decides it and the next caller of it cannot decide otherwise.
-            Put_Line (Sources.Column_Image (Datum.Sequence_Number_Of (I)) &
-                      " " &
+            Put_Line (Sources.Shown (Datum, I) & " " &
                       (if Levels
                        then Sources.Image (Datum.Modification_Level_Of (I)) &
                             " "

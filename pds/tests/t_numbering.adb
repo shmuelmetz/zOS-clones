@@ -300,17 +300,6 @@ begin
              & " why no caller may print one for the other",
              Sources.Image (Sources.Line_Number'(0)), "none");
 
-      --  A listing shows the absence in the column the numbers sit in, and
-      --  the facility renders that: pdsutil had the dots written into it,
-      --  and a second caller would have had to repeat them.
-      Check ("a listing shows no number as dots in the same column",
-             Sources.Column_Image (Sources.No_Number), "........");
-      Check ("and a number as the number",
-             Sources.Column_Image (Sources.Line_Number'(100_000)), "100.000");
-      Check ("the dots are the width of iiii.fff",
-             Sources.Column_Image (Sources.No_Number)'Length,
-             Sources.Column_Image (Sources.Line_Number'(1_000))'Length + 3);
-
       --  The one type holds both numbering schemes (framework.md section
       --  4.1): WYLBUR's fractional numbers up to its own largest, and an
       --  ISPF field of eight whole digits.
@@ -475,6 +464,46 @@ begin
          Check ("and no level at all",
                 Sources.Image (Sources.Modification_Level_Of (Which, 1)),
                 "none");
+      end;
+   end;
+
+   ------------------------------------------------------------------
+   --  The FORM a number is shown in belongs to the numbering, not to
+   --  the number (Shmuel, 30 December 2026: "x,y is Wylbur; IPF uses
+   --  integers"). One type holds both, in thousandths, so the number
+   --  cannot say which it is and the source is asked.
+   ------------------------------------------------------------------
+   Check ("a whole-line scheme shows a whole number",
+          Sources.Integer_Image (100_000), "100");
+   Check ("with no fraction on it",
+          Sources.Integer_Image (1_000), "1");
+   Check ("and no number is still none",
+          Sources.Integer_Image (Sources.No_Number), "none");
+
+   --  A number that does carry thousandths under a whole-line scheme is
+   --  shown with them: the scheme says it should not have any, and dropping
+   --  them would hide a datum rather than report it.
+   Check ("thousandths are not swallowed to fit the form",
+          Sources.Integer_Image (100_500), "100.500");
+
+   declare
+      Path : constant String := Compose (Work, "form.txt");
+   begin
+      Write_File ("form.txt",
+                  Trailing ("A LINE", "00000100") & ASCII.LF &
+                  "SHORT" & ASCII.LF);
+      declare
+         S : constant Sources.Sequenced.Handle :=
+           Sources.Sequenced.Open (Path, 73, 80);
+         Which : Sources.Source'Class renames Sources.Source'Class (S);
+      begin
+         Check ("a sequenced stream's numbers are not fractional",
+                Sources.Fractional_Numbers (Which), False);
+         Check ("so it shows them whole", Sources.Shown (Which, 1), "100");
+         Check ("and a line with none as dots of that width",
+                Sources.Shown (Which, 2), "......");
+         Check ("which is six, not WYLBUR's eight",
+                Sources.Shown (Which, 2)'Length, 6);
       end;
    end;
 

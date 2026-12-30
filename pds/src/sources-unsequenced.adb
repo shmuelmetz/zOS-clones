@@ -28,6 +28,10 @@ package body Sources.Unsequenced is
      ("line numbers, statistics, record format and length" &
       (if Code_Page_Unknown (S) then ", code pages" else ""));
 
+   --  an unsequenced stream has no numbers at all.
+   overriding function Fractional_Numbers (S : Handle) return Boolean
+     is (False);
+
    overriding function Has_Sequence_Numbers (S : Handle) return Boolean is (False);
 
    overriding procedure Parse (S : in out Handle) is

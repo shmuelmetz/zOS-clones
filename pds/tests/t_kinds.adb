@@ -123,12 +123,17 @@ begin
          Check ("a sequenced stream says what it is",
                 Sources.Kind (Which), "sequenced stream");
          Check ("it has numbers", Sources.Has_Sequence_Numbers (Which), True);
+         --  The number is kept in thousandths, as WYLBUR's is, and SHOWN as
+         --  the scheme shows it: whole, because an ISPF sequence number is
+         --  digits in columns of the record and cannot have a fraction.
          Check ("read from the field, whole lines in thousandths",
-                Sources.Image (Sources.Sequence_Number_Of (Which, 1)),
-                "100.000");
+                Natural (Sources.Sequence_Number_Of (Which, 1)), 100_000);
+         Check ("and shown whole, as ISPF writes it",
+                Sources.Shown (Which, 1), "100");
+         Check ("its numbers are not fractional",
+                Sources.Fractional_Numbers (Which), False);
          Check ("and the second line's own number",
-                Sources.Image (Sources.Sequence_Number_Of (Which, 2)),
-                "200.000");
+                Sources.Shown (Which, 2), "200");
 
          --  Out of the text: the line is what the line says, and no caller
          --  has to know which columns to drop.
@@ -250,6 +255,8 @@ begin
    begin
       Check ("the null device reads as a stream, not as a refusal",
              Sources.Kind (Which), "unsequenced stream");
+      Check ("a stream with no numbers has no fractional ones either",
+             Sources.Fractional_Numbers (Which), False);
       Check ("and it is empty", Sources.Line_Count (Which), 0);
       Check ("with nothing in its content", Sources.Content (Which), "");
    exception

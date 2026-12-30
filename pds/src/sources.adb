@@ -30,11 +30,6 @@ package body Sources is
                (Line_Number'Image (Whole), Ada.Strings.Both) & "." & Frac;
    end Image;
 
-   --  Eight dots, the width of iiii.fff, so that a line with no number of
-   --  its own sits in the same column as the numbers above and below it.
-   function Column_Image (N : Line_Number) return String is
-     (if N = No_Number then "........" else Image (N));
-
    function Image (L : Modification_Level) return String is
       Digits_Of : constant String := Modification_Level'Image (L);
    begin
@@ -47,6 +42,32 @@ package body Sources is
       end if;
       return Digits_Of (Digits_Of'First + 1 .. Digits_Of'Last);
    end Image;
+
+   function Integer_Image (N : Line_Number) return String is
+   begin
+      if N = No_Number then
+         return "none";
+      end if;
+      --  A number with thousandths is shown with them even here: the scheme
+      --  says it should not have any, and swallowing them would hide a datum
+      --  rather than report it.
+      if N mod 1000 /= 0 then
+         return Image (N);
+      end if;
+      return Ada.Strings.Fixed.Trim
+               (Line_Number'Image (N / 1000), Ada.Strings.Both);
+   end Integer_Image;
+
+   function Shown (S : Source'Class; Index : Positive) return String is
+      N : constant Line_Number := Sequence_Number_Of (S, Index);
+   begin
+      if N = No_Number then
+         --  Dots the width of the form this source uses, so that a line with
+         --  no number sits in the same column as the numbers around it.
+         return (if Fractional_Numbers (S) then "........" else "......");
+      end if;
+      return (if Fractional_Numbers (S) then Image (N) else Integer_Image (N));
+   end Shown;
 
    function Value (S : String) return Line_Number is
       Dot   : constant Natural := Ada.Strings.Fixed.Index (S, ".");

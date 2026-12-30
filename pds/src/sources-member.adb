@@ -57,6 +57,11 @@ package body Sources.Member is
 
    --  Until the record I/O service reads a sequenced member as such, a
    --  member carries no numbers of its own.
+   --  a member read as a member keeps no numbers of its own, so the question
+   --  does not arise; False is the form a whole-line scheme uses.
+   overriding function Fractional_Numbers (S : Handle) return Boolean
+     is (False);
+
    overriding function Has_Sequence_Numbers (S : Handle) return Boolean is (False);
 
    overriding function Sequence_Number_Of (S : Handle; Index : Positive)

@@ -379,6 +379,26 @@ renumber, a range and a comparison are written once. A numbered source may
 still hold a line with no number -- a record too short for the field --
 and that is reported as no number, not as zero.
 
+**How a number is SHOWN belongs to the numbering, not to the type** (Shmuel,
+30 December 2026: "x,y is Wylbur; IPF uses integers"). `x.y` is WYLBUR's
+form, because WYLBUR's numbers are fractional and 12.345 is an ordinary one
+there. ISPF's are integers -- digits in columns of the record, where a
+fraction cannot be written -- and so are IEBUPDTE's, so showing one as
+`100.000` puts a fraction on a number that cannot have one. One type holds
+both, which means the number itself cannot say which form it wants: the
+SOURCE is asked, each kind answering for its own numbering, and a line with
+no number shows as dots the width of the form in use. Nothing rounds a
+number away to fit a form: a number that does carry thousandths is shown with
+them whatever the scheme, because hiding part of a datum is worse than
+showing a form the scheme does not use.
+
+**In DCF, `x.y` is for WYLBUR input alone.** Everything else it reads is
+numbered in integers, or not numbered at all, and a message that cites an
+input line cites it in the form that input uses -- a physical line number or
+an ISPF sequence number as an integer, `x.y` only where the input is WYLBUR's.
+DCF reads no numbered input yet; the rule is recorded here so that whoever
+adds it does not have to discover it from a report that claims a fraction.
+
 The four kinds stand side by side, not crossed: a member stored in WYLBUR
 edit format, or with a sequence field, is not a fifth kind but that stream
 kind read over the member's octets. The numbering is the stream kind's, the
