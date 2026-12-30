@@ -19,7 +19,9 @@ with Ada.Directories;   use Ada.Directories;
 with Ada.Strings.Fixed; use Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO;       use Ada.Text_IO;
+with Ada.Exceptions;
 with Device_Default;
+with Diagnostics;
 with Devices;           use Devices;
 
 procedure Devcheck is
@@ -34,11 +36,13 @@ procedure Devcheck is
       Put_Line ("devcheck: a directory of .dev files is wanted");
       Put_Line ("usage: devcheck <directory> [name ...]"
                 & "  |  devcheck --show <directory> <name>"
-                & "  |  devcheck --default");
+                & "  |  devcheck --default"
+                & "  |  devcheck --load <directory> <name>");
       Set_Exit_Status (2);
    end Usage;
 
    Show      : Boolean := False;
+   Load_It   : Boolean := False;
    First_Arg : Positive := 1;
 
    --  The chain is the option repeated, one library each, in the order
@@ -71,6 +75,9 @@ begin
    loop
       if Argument (First_Arg) = "--show" then
          Show := True;
+         First_Arg := First_Arg + 1;
+      elsif Argument (First_Arg) = "--load" then
+         Load_It := True;
          First_Arg := First_Arg + 1;
       elsif Argument (First_Arg) = "--path"
         and then First_Arg < Argument_Count
@@ -113,6 +120,33 @@ begin
             end if;
          end;
       end loop;
+
+      --  Ask for the device as a formatter does, and print what a handler
+      --  would see. The whole text comes from the diagnostics service: an
+      --  exception message holds 200 characters here, and a description
+      --  wrong in three ways has more than that to say.
+      if Load_It then
+         if Named /= 1 then
+            Put_Line ("devcheck: --load wants the name of one description");
+            Set_Exit_Status (2);
+            return;
+         end if;
+         declare
+            D : Description;
+         begin
+            Load (D, Argument (Name_Start), Path);
+            Put_Line ("loaded " & Argument (Name_Start) & ", class "
+                      & Value (D, "class"));
+         exception
+            when E : Devices.Device_Error =>
+               Put_Line (Diagnostics.Text_Of (E));
+               Put_Line ("message alone would have been"
+                         & Ada.Exceptions.Exception_Message (E)'Length'Image
+                         & " characters");
+               Set_Exit_Status (1);
+         end;
+         return;
+      end if;
 
       if Show then
          if Named /= 1 then

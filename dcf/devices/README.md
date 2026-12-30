@@ -100,6 +100,7 @@ families and will be whatever that question settles.
     build/dcf/devcheck <repo>/dcf/devices
     build/dcf/devcheck --show <repo>/dcf/devices 1403
     build/dcf/devcheck --path /opt/mysite/devices --path <repo>/dcf/devices 1403
+    build/dcf/devcheck --load <repo>/dcf/devices 1403
 
 The first checks every description here against
 [device-description.md](../device-description.md) section 4 and names
@@ -116,6 +117,14 @@ never silent either. A description in one part may still be `like` one in
 another, which is how a site overrides two fields of a shipped device and
 inherits the rest; `--show` names the whole path each field came from, so a
 long chain stays answerable.
+
+`--load` asks for the device the way a formatter does: it raises where
+anything is refused, and prints what a handler sees. That is the whole
+diagnostic, because the refusals go through the shared diagnostics service
+rather than through an exception message, which holds 200 characters on this
+compiler -- a description that states no geometry at all has a dozen
+refusals and more than a thousand characters to say, and the particulars sit
+at the end, which is exactly what a cut would take.
 
 `base-line` is reported as a base rather than as a device. It states no `nl`,
 so it states neither `bs` nor `carriage-control`, and a description used as a

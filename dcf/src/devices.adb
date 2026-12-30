@@ -12,6 +12,7 @@
 --  backspace, never both.
 
 with Ada.Characters.Handling; use Ada.Characters.Handling;
+with Diagnostics;
 with Ada.Directories;
 with Ada.Strings.Fixed;       use Ada.Strings.Fixed;
 with Ada.Strings;            use Ada.Strings;
@@ -572,7 +573,14 @@ package body Devices is
          for R of Into.Refusals loop
             Append (Message, ASCII.LF & R);
          end loop;
-         raise Device_Error with To_String (Message);
+         --  Through the diagnostics service, not "raise ... with": an
+         --  exception message holds 200 characters on this compiler, and a
+         --  description wrong in three ways has more than that to say. The
+         --  run-time would drop the tail, which is where the particulars are
+         --  -- the field, the value, the file, the chain searched. Fail
+         --  keeps the whole text for Text_Of, and puts what fits into the
+         --  exception message for a handler that reads only that.
+         Diagnostics.Fail (Device_Error'Identity, To_String (Message));
       end if;
    end Load;
 

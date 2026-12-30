@@ -79,9 +79,12 @@ package Devices is
    --  The chain, the description first and its ultimate base last.
    function Chain (Of_Description : Description) return String;
 
-   --  Read, and raise Device_Error with every refusal in its message where
-   --  there is one: the formatter asks for a device and must not be handed a
-   --  half-read one (framework.md section 8, rule 0e).
+   --  Read, and raise Device_Error where there is a refusal: the formatter
+   --  asks for a device and must not be handed a half-read one (framework.md
+   --  section 8, rule 0e). It is raised through the diagnostics service, so
+   --  a handler prints Diagnostics.Text_Of (E) to see every refusal; the
+   --  exception message itself holds only as much as an exception message
+   --  holds, which is 200 characters and less than one refusal often needs.
    procedure Load
      (Into : out Description;
       Name : String;

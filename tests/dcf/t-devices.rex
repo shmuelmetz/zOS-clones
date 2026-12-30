@@ -152,6 +152,20 @@ call check 'a page field on a line device is refused', saysAbout(exe, work, 'col
 call writeDev work, 'short', 'class = line;direction = ltr;reorder = no'
 call check 'a missing required field is refused', saysAbout(exe, work, 'short', 'is required of a line device'), 1
 
+/* Loading is what a formatter does, and a refusal reaches it whole. An
+   exception message holds 200 characters on this compiler, so the refusals
+   go through the diagnostics service: the test holds the last of them, which
+   is far past that cut, and the service's own count of what the message
+   alone would have carried. */
+loaded = run(exe, '--load "'work'" good')
+call check 'loading a device that passes says so', pos('loaded good, class line', loaded) > 0, 1
+
+cut = run(exe, '--load "'work'" short')
+call check 'loading a refused device reports it', pos('is refused:', cut) > 0, 1
+call check 'the first refusal is there', pos('lines-inch is required', cut) > 0, 1
+call check 'the last refusal is there too', pos('carriage-control is required', cut) > 0, 1
+call check 'the whole text is past an exception message', cut~length > 600, 1
+
 call writeDev work, 'loopa', 'class = line;like = loopb'
 call writeDev work, 'loopb', 'class = line;like = loopa'
 call check 'a like cycle is refused', saysAbout(exe, work, 'loopa', 'is a cycle'), 1
