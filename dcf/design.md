@@ -90,6 +90,7 @@ lifting in one place.
 | `Settings` | one value per option, each with the channel it came from (script-command.md section 4) |
 | `Chains` | the library chain per role, in the order given (script-command.md section 2) |
 | `Devices` | the logical device in force, its fields resolved and each field's provenance (device-description.md) |
+| `Font_Metrics` | the metrics of every font the `fonts` chain carries, read once (section 4.2) |
 | `Sink` | where messages go, settled before any other setting is interpreted (script-command.md section 6) |
 | `Dialect` | which control-word language, and so what every name in the document means (document-processor.md section 2) |
 
@@ -678,6 +679,7 @@ not cut out of the editors later.
     function Settings_Of (W : Workspace) return Settings;
     function Chain       (W : Workspace; Role : Library_Role) return Chain_Id;
     function Device_Of   (W : Workspace) return Devices.Device;
+    function Metrics_Of  (W : Workspace) return Font_Metrics.Metrics;
     function Sink        (W : Workspace) return Message_Sink_Id;
     function Dialect_Of  (W : Workspace) return Dialect_Id;
 
@@ -1251,6 +1253,14 @@ character database and no font. A page renderer's output carries widths, so
 the engine asks for every advance in it. Both are the same engine composing
 the same way, and the difference is in what their devices describe, which is
 where a difference between devices belongs.
+
+**Where the engine reaches it** needed no new ruling, and asking for one was
+a question this document had already answered. Metrics are invocation state by
+section 1.2.1's own test: fixed for the whole of a run, read once, belonging to
+the run and not to what a document changes. So they sit in the workspace beside
+the device, and `Composition` holds no reference of its own -- which also
+answers "which metrics?" for a program formatting two documents at once, since
+each workspace carries the fonts chain its own command gave it.
 
 **What is still open** is not the interface but the data behind it: where the
 metrics of the PDF base families are read from, and what a font name may be,
