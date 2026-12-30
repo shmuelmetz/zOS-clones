@@ -31,7 +31,8 @@ project Tests is
 
    for Languages use ("Ada", "C");
 
-   for Main use ("t_library.adb", "t_numbering.adb");
+   for Main use ("t_library.adb", "t_numbering.adb", "t_space.adb",
+                     "t_generations.adb", "t_kinds.adb");
    for Object_Dir use "../build/pds/tests/obj";
    for Exec_Dir use "../build/pds/tests";
 
