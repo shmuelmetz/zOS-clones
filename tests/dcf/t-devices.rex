@@ -40,16 +40,27 @@ call check 'the chain is the device then its base', res['chain']~toString('l', '
 /* A complete line device, to vary one field at a time. */
 good = 'class = line;lines-inch = 6;page-width = 8.5i;page-length = 11i;' || -
        'line-length = 80c;bind = 0i;top = 0i;bottom = 0i;left = 0i;right = 0i;' || -
-       'direction = ltr;reorder = no;code-page = 8859-1;nl = lf;bs = destructive'
+       'direction = ltr;reorder = no;code-page = 8859-1;nl = lf;' || -
+       'carriage-control = none;bs = destructive'
 
 call writeDev scratch, 'good', good
 call check 'a complete line device passes', deviceCheck('good', dirs)~items, 0
 
-call writeDev scratch, 'recbs', changed(good, 'nl = lf', 'nl = record')
-call check 'bs on a record device is refused', refusedFor('recbs', dirs, 'bs'), 1
+/* Overprinting is done one way. A control byte and a backspace together is
+   the description saying it twice and differently, and is refused; either
+   alone is a device. A line feed beside a control byte is not a conflict at
+   all: an ANSI print file on a byte-stream system is exactly that. */
+call writeDev scratch, 'both', changed(good, 'carriage-control = none', 'carriage-control = ansi')
+call check 'bs beside a carriage control is refused', refusedFor('both', dirs, 'two ways to overprint'), 1
 
-call writeDev scratch, 'strcc', good';carriage-control = ansi'
-call check 'carriage-control on a stream is refused', refusedFor('strcc', dirs, 'carriage-control'), 1
+call writeDev scratch, 'asa', changed(changed(good, 'carriage-control = none', 'carriage-control = ansi'), ';bs = destructive', '')
+call check 'a line feed with a control byte passes', deviceCheck('asa', dirs)~items, 0
+
+call writeDev scratch, 'recs', changed(changed(good, 'carriage-control = none', 'carriage-control = machine'), ';bs = destructive', ';nl = record')
+call check 'records with a control byte pass', refusedFor('recs', dirs, 'two ways'), 0
+
+call writeDev scratch, 'neither', changed(good, ';bs = destructive', '')
+call check 'a line device that says neither is refused', refusedFor('neither', dirs, 'bs is required'), 1
 
 call writeDev scratch, 'ebcdic', changed(good, 'nl = lf', 'nl = nl')
 call check 'nl = nl with an ASCII page is refused', refusedFor('ebcdic', dirs, 'EBCDIC'), 1

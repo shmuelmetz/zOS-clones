@@ -95,11 +95,12 @@ A line device has a page length, and the formatter has already placed the
 headings, the footings and the footnotes. What the renderer adds is where one
 page ends.
 
-**A page ends with a form feed, U+000C**, where the output is a stream
-(Shmuel, 29 December 2026: "use FF"). Where the output is records, the page
-is ejected by the control byte of the next record, in the convention the
-device's `carriage-control` field names; no character in the data ends a
-page, as none ends a line. It is written after the last line of a page and before the first line
+**A page ends with a form feed, U+000C**, where the device's
+`carriage-control` is `none` (Shmuel, 29 December 2026: "use FF"). Where
+there is a control byte, the page is ejected by the control byte at the head
+of the next line, in the convention the field names, and no form feed is
+written. Both are files: what differs is whether the eject is a character in
+the text or the line's control byte. It is written after the last line of a page and before the first line
 of the next, so a file of n pages holds n-1 form feeds: the last page ends at
 the end of the file, and a trailing form feed would eject a blank sheet on
 printers that honour it.
@@ -140,9 +141,13 @@ A text rendering is the text.
 ## 7. Line endings, overstrike, and what is still open
 
 **A line ends as the device says.** The `nl` field (device-description.md
-section 2.1) says either what character ends a line in a stream -- `cr`,
-`crlf`, `lf`, `nel` or `nl` -- or `record`, where each composed line is one
-record and nothing is written to end it. There is no default, as there is no
+section 2.1) says what delimits a line: a character in the data -- `cr`,
+`crlf`, `lf`, `nel` or `nl` -- or `record`, where the file system keeps the
+boundary, as a z/OS data set of fixed-length records does, and the renderer
+writes nothing to end a line. The output is a file either way (Shmuel, 29
+December 2026: "an output stream to a printer is still going to a file"), and
+`record` says where the boundary is kept and nothing about what the
+destination is. There is no default, as there is no
 default for any field. `nel` is U+0085; `nl` is the X'15'
 newline of an EBCDIC stream and of the data stream some SNA and 3270 devices
 take, and it means nothing in a code page that is not EBCDIC, so a
@@ -151,12 +156,13 @@ field, the value and the code page. A document moved between the four
 platforms is formatted for the device it is going to, which is what makes the
 choice the device's rather than the build's.
 
-**Overstrike is done the way the destination writes.** Where the output is
-records, a line is overprinted by writing it again with the control byte that
-says do not advance, in the device's carriage-control convention, which is
-how the original underscores on a 1403; the `bs` field has no place there and
-is refused. Where the output is a stream, `bs` says what a backspace does at
-the destination, `destructive` or `nondestructive`:
+**Overstrike is done the way the device says, and only one way.** Where the
+device has a control byte, a line is overprinted by writing it again headed
+by the byte that says do not advance, in its carriage-control convention,
+which is how the original underscores on a 1403; `bs` beside it is refused,
+since a description that states both has not said which. Where
+`carriage-control` is `none`, `bs` says what a backspace does at the
+destination, `destructive` or `nondestructive`:
 
 | `bs` | What the renderer writes |
 |---|---|
@@ -177,9 +183,11 @@ does not depend on the device or on the output format.
 ## 7.1 Still open
 
 1. Nothing of the text renderer's own. How a page ends and how a line is
-   overprinted on a record device are both carriage control (Shmuel, 29
+   overprinted are the control byte's where there is one (Shmuel, 29
    December 2026), and section 4 and this section now say so; which codes a
-   convention uses belongs to the convention, not here.
+   convention uses belongs to the convention, not here. What the renderer
+   writes is a file in every case, differing in what delimits a line and
+   whether each line is headed by a control byte.
 2. What remains is shared with the other renderers and is listed where it
    belongs: whether a page device must state `code-page` at all
    ([devices/README.md](devices/README.md)), and the font naming and shaping

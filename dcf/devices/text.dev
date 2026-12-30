@@ -9,3 +9,4 @@ nl          = lf
 bs          = destructive
 reorder     = no
 intended    = a plain text file, read with a pager or an editor
+carriage-control = none

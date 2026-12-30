@@ -1,9 +1,14 @@
 # 1403 -- the original's line printer, by its own table's measurements
 # (device-description.md section 2 gives this description as its example).
-# Its output is records: a printer takes a record to a line, and a newline
-# character in the data would be something to print, not a delimiter. Spacing,
-# ejecting a page and overprinting a line are all the control byte's work, so
-# this device states a carriage-control convention and no bs.
+# Spacing, ejecting a page and overprinting a line are all the control byte's
+# work, so this device states a carriage-control convention and no bs.
+#
+# nl = lf, because the output is a file like any other and on the platforms
+# this project targets first a file's lines end with a line feed: an ANSI
+# print file here is a control character in the first column of a line that
+# ends with X'0A'. The same printer fed from a z/OS data set is nl = record,
+# where the record structure keeps the boundary and nothing delimits it in
+# the data; that is one line changed, which is what a description is for.
 #
 # ansi is stated here as the common case. Which convention SCRIPT/VS itself
 # emitted is not established: the DCF manuals on disk name the carriage
@@ -20,6 +25,6 @@ top         = .5i
 bottom      = .5i
 reorder     = no
 code-page   = 037
-nl          = record
+nl          = lf
 carriage-control = ansi
 intended    = the IBM 1403 line printer

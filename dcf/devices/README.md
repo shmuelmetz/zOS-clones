@@ -22,21 +22,28 @@ The line devices could be written once `nl` and `bs` were defined
 complete without them, since they say how a line ends and whether a backspace
 overstrikes or erases.
 
-The `1403` is `nl = record`. A printer takes a record to a line, so the
-record structure delimits and no line-ending character appears in the data;
-X'15' written into a 1403's record is not a newline but a character to print.
-`nl = nl` is for a **stream** that ends its lines with X'15': an EBCDIC file,
-a z/OS Unix file among them, and the data stream of some SNA and 3270 devices
-(Shmuel, 29 December 2026). Nothing shipped here is one, which is why the
-value has no description of its own yet; a 3270 written against this would be
-the first.
+What a 1403 does to the paper is the control byte's: spacing, ejecting a page,
+and overprinting a line to underscore it. So it states `carriage-control` and
+no `bs`, and the two are refused in each other's company, because a
+description that states both has not said how a line is overprinted.
 
-Everything else a 1403 does to the paper is the control byte's: spacing,
-ejecting a page, and overprinting a line to underscore it. So it states
-`carriage-control` and no `bs`, and the two fields are refused in each
-other's company. `base-line` therefore states neither of them, nor `nl`: a
-base cannot decide whether what is built on it writes a stream or records,
-which is exactly what those fields depend on.
+`carriage-control` says nothing about what the destination is. **The output
+is a file in every case** (Shmuel, 29 December 2026: "an output stream to a
+printer is still going to a file"), so the 1403 here is `nl = lf`: on the
+platforms this project targets first, an ANSI print file is a control
+character in the first column of a line that ends with a line feed. The same
+printer fed from a z/OS data set is `nl = record`, where the record structure
+keeps the boundary and nothing in the data delimits it -- one line changed,
+which is what a description is for.
+
+`nl = nl` is for a file whose lines end with X'15': an EBCDIC file, a z/OS
+Unix file among them, and the data stream of some SNA and 3270 devices
+(Shmuel, 29 December 2026). Nothing shipped here is one, so the value has no
+description of its own yet; a 3270 written against this would be the first.
+
+`base-line` states none of `nl`, `bs` or `carriage-control`, because those
+are what the devices built on it differ in, and a base that guessed would
+hand the 1403 a `bs` the specification refuses.
 
 `terminal.dev` says 80 columns. Section 6 of the specification describes that
 device as "a terminal of the width the environment reports", which a

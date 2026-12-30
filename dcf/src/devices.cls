@@ -17,8 +17,14 @@
    (Shmuel), 29 December 2026. License: MIT, with the repository. */
 
 /* Every field, the classes that take it, and what shape its value has.
-   "stream" and "records" are not classes but the two kinds of line device,
-   which the device's own nl decides (device-description.md section 2.1). */
+
+   nl says what delimits a line and carriage-control says whether a control
+   byte heads one; they are independent, because the output is a file either
+   way (Shmuel, 29 December 2026: "an output stream to a printer is still
+   going to a file"). An ANSI print file on a byte-stream system is a control
+   character in the first column of a line that ends with a line feed. What
+   is exclusive is how a line is overprinted: the control byte or the
+   backspace, never both. */
 ::routine deviceFields public
   f = .directory~new
   f['class']            = 'all enum line page none'
@@ -39,8 +45,8 @@
   f['reorder']          = 'all enum yes no'
   f['code-page']        = 'all name'
   f['nl']               = 'line enum cr crlf lf nel nl record'
-  f['bs']               = 'stream enum destructive nondestructive'
-  f['carriage-control'] = 'records enum ansi machine'
+  f['bs']               = 'line enum destructive nondestructive'
+  f['carriage-control'] = 'line enum ansi machine none'
   f['resolution']       = 'page count'
   f['intended']         = 'all text'
   return f
@@ -56,7 +62,8 @@
   select
     when class == 'line' then
       return 'class lines-inch page-width page-length line-length bind top' -
-             'bottom left right direction reorder code-page nl'
+             'bottom left right direction reorder code-page nl' -
+             'carriage-control'
     when class == 'page' then
       return 'class lines-inch page-width page-length bind top bottom left' -
              'right columns rotation direction fonts reorder'
@@ -196,8 +203,7 @@
     return bad
   end
   nl = fields['nl']
-  if nl == 'record' then kind = 'records'
-  else kind = 'stream'
+  cc = fields['carriage-control']
   do fieldName over fields~allIndexes
     where = res['origin'][fieldName]
     if \known~hasIndex(fieldName) then do
@@ -210,14 +216,9 @@
       ok = 0
       do c over classes~makeArray(',')
         if c == class then ok = 1
-        if class == 'line' & c == kind then ok = 1
       end
       if ok = 0 then do
-        if classes == 'stream' | classes == 'records' then
-          bad~append(where': 'fieldName 'is for a device whose output is' -
-            classes', and this one states nl =' nl)
-        else
-          bad~append(where': 'fieldName 'is not a field of a' class 'device')
+        bad~append(where': 'fieldName 'is not a field of a' class 'device')
         iterate
       end
     end
@@ -240,13 +241,16 @@
       otherwise nop
     end
   end
-  /* what the class requires, and what the device's own nl requires with it */
+  /* What the class requires, and how this device overprints. Where a control
+     byte heads each line it does the overprinting, and a bs beside it says
+     the same thing twice and differently; where there is none, bs is how a
+     line is underscored and the device must say which it is. */
   if asBase then required = ''
   else required = deviceRequired(class)
-  if class == 'line' & required \== '' then do
-    if kind == 'records' then required = required 'carriage-control'
-    else required = required 'bs'
-  end
+  if class == 'line', required \== '', cc == 'none' then required = required 'bs'
+  if class == 'line', cc \== .nil, cc \== 'none', fields['bs'] \== .nil then
+    bad~append(res['origin']['bs']': bs =' fields['bs'] 'and carriage-control =' -
+      cc 'are two ways to overprint a line, and this device states both')
   do i = 1 to words(required)
     fieldName = word(required, i)
     if fields[fieldName] == .nil then

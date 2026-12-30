@@ -10,3 +10,4 @@ nl          = lf
 bs          = destructive
 reorder     = no
 intended    = a terminal 80 columns wide, 66 lines to a page
+carriage-control = none
