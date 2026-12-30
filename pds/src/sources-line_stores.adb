@@ -101,27 +101,27 @@ package body Sources.Line_Stores is
 
       for I in 1 .. Count (Records) loop
          declare
-            Whole : constant String := Line_Stores.Text (Records, I);
+            Record_Text : constant String := Line_Stores.Text (Records, I);
             --  A record too short for the field carries no number: the last
             --  record of a file is often short, and that is not an error.
-            Has   : constant Boolean := Whole'Length >= Field_Last;
+            Has   : constant Boolean := Record_Text'Length >= Field_Last;
             Digits_Field : constant String :=
               (if Has
-               then Whole (Whole'First + First - 1 .. Whole'First + Last - 1)
+               then Record_Text (Record_Text'First + First - 1 .. Record_Text'First + Last - 1)
                else "");
             --  The level's own columns, read as ISPF wrote them. A field
             --  of blanks there is a line with no level recorded, not level
             --  zero: 00 is a level.
             Level_Field : constant String :=
               (if Has and then Level_Last > Last
-               then Whole (Whole'First + Last .. Whole'First + Level_Last - 1)
+               then Record_Text (Record_Text'First + Last .. Record_Text'First + Level_Last - 1)
                else "");
             Blank : Boolean := True;
             Num   : Line_Number := No_Number;
             Lvl   : Modification_Level := No_Level;
          begin
             if not Has then
-               Add (S, Whole, No_Number);
+               Add (S, Record_Text, No_Number);
             else
                for C of Digits_Field loop
                   if C /= ' ' then
@@ -178,7 +178,10 @@ package body Sources.Line_Stores is
                            Trimmed (Len) := C;
                         end if;
                      end loop;
-                     Num := Line_Number'Value (Trimmed (1 .. Len)) * 1000;
+                     --  A number in columns is a WHOLE number: the
+                     --  constructor says so, and nothing downstream has to
+                     --  be told which scheme it is in.
+                     Num := Sources.Whole (Natural'Value (Trimmed (1 .. Len)));
                   end;
                end if;
 
@@ -192,10 +195,10 @@ package body Sources.Line_Stores is
                --  the field is at the front -- the two level columns stayed
                --  in the text and were read as data.
                if First = 1 then
-                  Add (S, Whole (Whole'First + Field_Last .. Whole'Last),
+                  Add (S, Record_Text (Record_Text'First + Field_Last .. Record_Text'Last),
                        Num, Lvl);
                else
-                  Add (S, Whole (Whole'First .. Whole'First + First - 2),
+                  Add (S, Record_Text (Record_Text'First .. Record_Text'First + First - 2),
                        Num, Lvl);
                end if;
             end if;

@@ -48,53 +48,92 @@ package Sources is
    type Source is limited interface;
    type Source_Access is access all Source'Class;
 
-   --  Line numbers in thousandths: 1.000 is 1_000, and 12.345 is 12_345.
+   --  A LINE NUMBER IS A UNION OF THREE STATES (Shmuel, 30 December 2026:
+   --  "do you grok unions"). A line has no number, or a whole number, or a
+   --  fractional one, and which it is governs what may be done with it and
+   --  how it is written. Held as one scalar, with the scheme kept somewhere
+   --  else, the type admitted two renderings that cannot be right, and both
+   --  were written: no number shown as 0.000, and an ISPF number shown as
+   --  100.000. A comment forbidding the first and a predicate on the source
+   --  for the second are not the same as a type in which neither can be
+   --  said.
    --
-   --  The range is eight whole digits in thousandths, 99_999_999_000, which
-   --  is the widest number any scheme here writes: an ISPF standard field
-   --  with no statistics is "8 digits, right-justified", and IEBUPDTE's
-   --  SEQFLD is eight characters too (framework.md section 4.1, with the
-   --  citations). A statistics-bearing standard field is six digits and a
-   --  modification level, and a COBOL field six digits, so both fit inside
-   --  it.
+   --    * Absent     -- the line has no number of its own. There is no
+   --                    value to read, so none can be read as zero, and no
+   --                    caller can fill one in from the position.
+   --    * Whole_Lines -- ISPF's and IEBUPDTE's: digits in columns of the
+   --                    record, where a fraction cannot be written. Shown
+   --                    as "100".
+   --    * Fractional  -- WYLBUR's: kept beside the text, which is what lets
+   --                    a line go between two that are next to each other.
+   --                    Shown as "12.345".
    --
-   --  Until 30 December 2026 the range stopped at 99_999_999 thousandths,
-   --  which is 99999.999, and a member numbered above 99_999 ended the run
-   --  with CONSTRAINT_ERROR in sources-line_stores.adb at the multiplication
-   --  by 1000. framework.md section 4.1 settles which way to fix that:
-   --  "Line numbers are kept in thousandths throughout ... One type for both
-   --  means a renumber, a range and a comparison are written once", so the
-   --  one type holds every scheme's range.
-   --
-   --  WYLBUR's own largest is NOT asserted here. The comment this replaces
-   --  claimed 99999.999 on the strength of @SERVICE's fullword form with no
-   --  document behind it, and whether WYLBUR's numbers are six integer
-   --  digits and three fractional or five and three is an open question
-   --  (Shmuel, 30 December 2026: "Wylbur 6.3 5.3?)"). Holding the larger
-   --  costs nothing, and nothing here refuses a number for being too large
-   --  for WYLBUR.
-   type Line_Number is range 0 .. 99_999_999_000;
-   No_Number : constant Line_Number := 0;
+   --  The two numbered states keep thousandths, so a renumber, a range and
+   --  a comparison are still written once (framework.md section 4.1): a
+   --  whole number is thousandths with no fraction, and the schemes compare
+   --  with each other without conversion.
+   type Scheme is (Absent, Whole_Lines, Fractional);
 
-   --  "iiii.fff", as WYLBUR shows a line number, and "none" for No_Number:
-   --  no number is not the number zero, and a caller must not print one for
-   --  the other (see Sequence_Number_Of below).
+   --  Eight whole digits in thousandths: the widest any scheme here writes
+   --  (framework.md section 4.1, with the citations). An ISPF standard
+   --  field with no statistics is "8 digits, right-justified", and
+   --  IEBUPDTE's SEQFLD is eight characters too.
+   Largest_Whole_Lines : constant := 99_999_999;
+   type Thousandths is range 0 .. Largest_Whole_Lines * 1000;
+
+   type Line_Number (Of_Scheme : Scheme := Absent) is record
+      case Of_Scheme is
+         when Absent =>
+            null;
+         when Whole_Lines | Fractional =>
+            Count : Thousandths;
+      end case;
+   end record;
+
+   --  Order, for a caller inserting a line between two others. Comparing a
+   --  line that has no number raises No_Number_Held, since there is nothing
+   --  to order it by. Equality is the thousandths: a whole 100 and a
+   --  fractional 100.000 are the same line written two ways, and a line
+   --  with no number equals only another with none.
    --
-   --  THIS IS WYLBUR'S FORM AND NOT EVERY SCHEME'S (Shmuel, 30 December
-   --  2026: "x,y is Wylbur; IPF uses integers"). An ISPF sequence number is
-   --  whole -- it is digits in columns of the record -- and showing it as
-   --  100.000 puts a fraction on a number that cannot have one. The form a
-   --  number is shown in belongs to the numbering it came from, so a caller
-   --  that is listing a source asks the SOURCE (Shown, below) rather than
-   --  choosing a form for every kind at once.
+   --  They are declared here, directly under the type, because an operator
+   --  must come before anything that freezes it -- and No_Number, being a
+   --  constant of the type, freezes it.
+   function "<" (A, B : Line_Number) return Boolean;
+   function ">" (A, B : Line_Number) return Boolean;
+   overriding function "=" (A, B : Line_Number) return Boolean;
+
+   --  No number at all. A line that has one is made with Whole or Fraction,
+   --  so there is no sentinel value inside the range to mistake for a line
+   --  numbered zero -- which is itself a line number, and a real one.
+   No_Number : constant Line_Number := (Of_Scheme => Absent);
+
+
+   --  A whole number, as a scheme that keeps the number in columns has it:
+   --  Whole (100) is line 100. Raises Not_A_Number, naming the number, past
+   --  Largest_Whole_Lines.
+   function Whole (Lines : Natural) return Line_Number;
+
+   --  A fractional number, as WYLBUR has it, in thousandths: Fraction
+   --  (12_345) is 12.345. The argument is Thousandths and not Natural
+   --  because eight whole digits in thousandths is past Natural'Last where
+   --  Natural is 32 bits -- the type can hold a number the argument could
+   --  not carry.
+   function Fraction (In_Thousandths : Thousandths) return Line_Number;
+
+   function Has_Number (N : Line_Number) return Boolean is
+     (N.Of_Scheme /= Absent);
+
+   --  The thousandths, for arithmetic and for a caller that must store the
+   --  number in a format of its own. Raises No_Number_Held for a line that
+   --  has none: there is nothing to convert, and 0 would be a line number.
+   function In_Thousandths (N : Line_Number) return Thousandths;
+   No_Number_Held : exception;
+
+   --  The number as its own scheme writes it -- "100", "12.345" -- and
+   --  "none" where there is none. No source is consulted and no caller
+   --  chooses: the number carries which form it is.
    function Image (N : Line_Number) return String;
-
-   --  The same number as a scheme of WHOLE lines shows it: "100", no
-   --  fraction, which is what ISPF and IEBUPDTE write in the record. A
-   --  number that does carry thousandths is still shown with them, because
-   --  hiding part of a datum is worse than showing a form the scheme does
-   --  not use: nothing here rounds a number away.
-   function Integer_Image (N : Line_Number) return String;
 
    --  A LINE's modification level: the two digits ISPF writes beside the
    --  number in a statistics-bearing standard field, which "reflects the
@@ -111,11 +150,11 @@ package Sources is
    --  "01", as ISPF writes it, and "none" where none was recorded.
    function Image (L : Modification_Level) return String;
 
-   --  "iiii.fff" or "iiii" -> thousandths: both forms are READ, whatever the
-   --  scheme, because a user typing a number knows which they mean and a
-   --  whole number is a whole number in either. Showing is the other way
-   --  round -- the scheme decides the form there (Image, Integer_Image,
-   --  Shown). Raises Not_A_Number, naming the text, for anything else.
+   --  "iiii" -> a whole number, "iiii.fff" -> a fractional one. The TEXT
+   --  says which scheme it is in, which is how a user means it: somebody who
+   --  types 12.345 is writing a WYLBUR number, and somebody who types 12 is
+   --  writing a whole one. Raises Not_A_Number, naming the text, for
+   --  anything else.
    function Value (S : String) return Line_Number;
 
    --  Which kind this is: "concatenation member", "unsequenced stream",
@@ -176,19 +215,15 @@ package Sources is
    function Modification_Level_Of (S : Source; Index : Positive)
       return Modification_Level is abstract;
 
-   --  Whether this source's numbers are FRACTIONAL, which is WYLBUR's alone:
-   --  it keeps its numbers beside the text, so a line can go between two
-   --  that are next to each other and 12.345 is an ordinary number. Every
-   --  other scheme here keeps the number in columns of the record, where it
-   --  is whole. The source answers because the number cannot: one type holds
-   --  both, in thousandths, and thousandths of a whole line look no
-   --  different from thousandths of a WYLBUR line.
-   function Fractional_Numbers (S : Source) return Boolean is abstract;
+   --  How wide this source's numbers are when shown, so that a LISTING can
+   --  put a line with no number in the same column as the numbers around it.
+   --  The number itself says which form it is in (Image); what it cannot say
+   --  is how wide the field it came out of was, and that is the source's.
+   function Number_Width (S : Source) return Positive is abstract;
 
-   --  A line's number as THIS source shows it: iiii.fff for WYLBUR, whole
-   --  digits for a scheme of whole lines, and dots of the same width where
-   --  the line has no number of its own. Every caller that lists lines wants
-   --  this, and no caller should have to know which form a kind uses.
+   --  A line's number as a listing shows it: Image of the number, or dots of
+   --  this source's width where the line has none. Every caller that lists
+   --  lines wants this.
    function Shown (S : Source'Class; Index : Positive) return String;
    function Sequence_Number_Of (S : Source; Index : Positive) return Line_Number
      is abstract;

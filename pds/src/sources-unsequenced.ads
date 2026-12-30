@@ -30,7 +30,7 @@ package Sources.Unsequenced is
 
    overriding function Kind (S : Handle) return String;
    overriding function Cannot_Represent (S : Handle) return String;
-   overriding function Fractional_Numbers (S : Handle) return Boolean;
+   overriding function Number_Width (S : Handle) return Positive;
    overriding function Has_Sequence_Numbers (S : Handle) return Boolean;
    overriding procedure Parse (S : in out Handle);
 

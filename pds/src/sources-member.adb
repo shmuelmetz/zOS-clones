@@ -55,12 +55,10 @@ package body Sources.Member is
    overriding function Line_Text (S : Handle; Index : Positive)
       return String is (Line_Stores.Text (S.Lines, Index));
 
-   --  Until the record I/O service reads a sequenced member as such, a
-   --  member carries no numbers of its own.
-   --  a member read as a member keeps no numbers of its own, so the question
-   --  does not arise; False is the form a whole-line scheme uses.
-   overriding function Fractional_Numbers (S : Handle) return Boolean
-     is (False);
+   --  a member read as a member carries no numbers of its own, so the width
+   --  is only what a listing pads with: six, the whole-line schemes' own.
+   overriding function Number_Width (S : Handle) return Positive
+     is (6);
 
    overriding function Has_Sequence_Numbers (S : Handle) return Boolean is (False);
 

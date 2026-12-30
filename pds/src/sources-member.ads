@@ -37,7 +37,7 @@ package Sources.Member is
    overriding function Content (S : Handle) return String;
    overriding function Line_Count (S : Handle) return Natural;
    overriding function Line_Text (S : Handle; Index : Positive) return String;
-   overriding function Fractional_Numbers (S : Handle) return Boolean;
+   overriding function Number_Width (S : Handle) return Positive;
    overriding function Has_Sequence_Numbers (S : Handle) return Boolean;
    overriding function Modification_Level_Of (S : Handle; Index : Positive)
       return Modification_Level;

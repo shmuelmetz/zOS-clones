@@ -379,6 +379,22 @@ renumber, a range and a comparison are written once. A numbered source may
 still hold a line with no number -- a record too short for the field --
 and that is reported as no number, not as zero.
 
+**A line number is a union of three states**, and the type holds the
+distinction rather than a convention around it: *absent* (the line has no
+number of its own, and there is no value to read, so none can be read as
+zero), *whole* (ISPF's and IEBUPDTE's, digits in columns of the record), and
+*fractional* (WYLBUR's, kept beside the text). The two numbered states carry
+thousandths, so one comparison still serves both and a whole 100 equals a
+fractional 100.000 -- the same line written two ways. A number is made by
+naming its scheme, and shows itself accordingly; nothing else is consulted.
+
+The reason is the record: while the number was one scalar with the scheme
+kept somewhere else, both wrong renderings were written -- no number shown as
+`0.000`, and an ISPF number shown as `100.000` -- and each was caught by a
+comment or a caller's guard instead of by the type. A comparison that mixed
+them was possible too: a line with no number ordered against one that has, by
+reading the absence as zero. Those three are now refused or unsayable.
+
 **How a number is SHOWN belongs to the numbering, not to the type** (Shmuel,
 30 December 2026: "x,y is Wylbur; IPF uses integers"). `x.y` is WYLBUR's
 form, because WYLBUR's numbers are fractional and 12.345 is an ordinary one

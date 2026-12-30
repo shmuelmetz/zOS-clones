@@ -97,6 +97,9 @@ begin
          Check ("so a line's number is none, and not zero",
                 Sources.Image (Sources.Sequence_Number_Of (Which, 1)),
                 "none");
+         Check ("which the type says outright, and not by a value",
+                Sources.Has_Number (Sources.Sequence_Number_Of (Which, 1)),
+                False);
       end;
    end;
 
@@ -127,11 +130,15 @@ begin
          --  the scheme shows it: whole, because an ISPF sequence number is
          --  digits in columns of the record and cannot have a fraction.
          Check ("read from the field, whole lines in thousandths",
-                Natural (Sources.Sequence_Number_Of (Which, 1)), 100_000);
+                Natural (Sources.In_Thousandths
+                           (Sources.Sequence_Number_Of (Which, 1))),
+                100_000);
          Check ("and shown whole, as ISPF writes it",
                 Sources.Shown (Which, 1), "100");
-         Check ("its numbers are not fractional",
-                Sources.Fractional_Numbers (Which), False);
+         Check ("its numbers are whole, as the field holds them",
+                Sources.Scheme'Image
+                  (Sources.Sequence_Number_Of (Which, 1).Of_Scheme),
+                Sources.Scheme'Image (Sources.Whole_Lines));
          Check ("and the second line's own number",
                 Sources.Shown (Which, 2), "200");
 
@@ -151,7 +158,7 @@ begin
                 Natural (Sources.Physical_Line (Which, 2)), 2);
          Check ("whatever its stored number says",
                 Sources.Image (Sources.Sequence_Number_Of (Which, 2)),
-                "200.000");
+                "200");
       end;
    end;
 
@@ -202,7 +209,7 @@ begin
          --  (SC19-3621-70).
          Check ("its number is read from the six digits the field gives it",
                 Sources.Image (Sources.Sequence_Number_Of (S.all, 1)),
-                "100.000");
+                "100");
          Check ("and the member's statistics came with it",
                 Sources.Attributes (S.all).Has_Stats, True);
          Check ("and the member's record format came with it",
@@ -255,8 +262,6 @@ begin
    begin
       Check ("the null device reads as a stream, not as a refusal",
              Sources.Kind (Which), "unsequenced stream");
-      Check ("a stream with no numbers has no fractional ones either",
-             Sources.Fractional_Numbers (Which), False);
       Check ("and it is empty", Sources.Line_Count (Which), 0);
       Check ("with nothing in its content", Sources.Content (Which), "");
    exception

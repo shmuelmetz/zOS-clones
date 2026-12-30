@@ -52,11 +52,10 @@ package body Sources.Sequenced is
      ("fractional line numbers, statistics" &
       (if Code_Page_Unknown (S) then ", code pages" else ""));
 
-   --  an ISPF sequence number is WHOLE: it is digits in columns of the
-   --  record, and 100.000 would put a fraction on a number that cannot have
-   --  one (Shmuel, 30 December 2026: "x,y is Wylbur; IPF uses integers").
-   overriding function Fractional_Numbers (S : Handle) return Boolean
-     is (False);
+   --  six digits of whole number, which is what ISPF's standard field holds
+   --  beside its two of modification level (numbering.ads).
+   overriding function Number_Width (S : Handle) return Positive
+     is (6);
 
    overriding function Has_Sequence_Numbers (S : Handle) return Boolean is (True);
 

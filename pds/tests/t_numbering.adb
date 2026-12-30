@@ -69,6 +69,29 @@ procedure T_Numbering is
       raise Program_Error with "a numbering was answered";
    end Try_Numbering;
 
+   --  A refusal raised in a declaration escapes the block's own handler, so
+   --  each one is reached through a call, as this suite does elsewhere.
+   procedure Try_In_Thousandths (N : Sources.Line_Number) is
+      T : constant Sources.Thousandths := Sources.In_Thousandths (N);
+      pragma Unreferenced (T);
+   begin
+      raise Program_Error with "a line with no number answered thousandths";
+   end Try_In_Thousandths;
+
+   procedure Try_Compare (A, B : Sources.Line_Number) is
+      Less : constant Boolean := A < B;
+      pragma Unreferenced (Less);
+   begin
+      raise Program_Error with "a line with no number was ordered";
+   end Try_Compare;
+
+   procedure Try_Whole (Lines : Natural) is
+      N : constant Sources.Line_Number := Sources.Whole (Lines);
+      pragma Unreferenced (N);
+   begin
+      raise Program_Error with "a number past the largest was answered";
+   end Try_Whole;
+
    procedure Try_Number (Text : String) is
       N : constant Sources.Line_Number := Sources.Value (Text);
       pragma Unreferenced (N);
@@ -188,11 +211,16 @@ begin
          Check ("its numbers are read",
                 Sources.Image
                   (Sources.Sequence_Number_Of (Sources.Source'Class (S), 1)),
-                "100.000");
+                "100");
          Check ("the second as well",
                 Sources.Image
                   (Sources.Sequence_Number_Of (Sources.Source'Class (S), 2)),
-                "200.000");
+                "200");
+         Check ("and they are whole numbers, which is what the field holds",
+                Sources.Scheme'Image
+                  (Sources.Sequence_Number_Of
+                     (Sources.Source'Class (S), 1).Of_Scheme),
+                Sources.Scheme'Image (Sources.Whole_Lines));
 
          --  The number is not part of the line: a caller that formatted
          --  Line_Text would otherwise print 00100000 as data.
@@ -219,7 +247,7 @@ begin
          Check ("a variable-length member's numbers are read",
                 Sources.Image
                   (Sources.Sequence_Number_Of (Sources.Source'Class (S), 1)),
-                "100.000");
+                "100");
          Check ("and the leading field is out of the text",
                 Sources.Line_Text (Sources.Source'Class (S), 1),
                 "THE FIRST LINE");
@@ -273,11 +301,11 @@ begin
          Check ("a statistics-bearing field is read as six digits",
                 Sources.Image
                   (Sources.Sequence_Number_Of (Sources.Source'Class (S), 1)),
-                "400.000");
+                "400");
          Check ("and not as the whole eight, which would be another line",
                 Sources.Image
                   (Sources.Sequence_Number_Of (Sources.Source'Class (S), 1))
-                  = "40002.000", False);
+                  = "40002", False);
       end;
    end;
 
@@ -287,26 +315,81 @@ begin
    ------------------------------------------------------------------
    begin
       Check ("a number with no fraction is whole thousandths",
-             Natural (Sources.Value ("100")), 100_000);
+             Natural (Sources.In_Thousandths (Sources.Value ("100"))),
+             100_000);
       Check ("and a fraction is thousandths of a line",
-             Natural (Sources.Value ("100.500")), 100_500);
+             Natural (Sources.In_Thousandths (Sources.Value ("100.500"))),
+             100_500);
       Check ("which is how a line goes between two others",
              Sources.Value ("100.500") > Sources.Value ("100")
                and then Sources.Value ("100.500") < Sources.Value ("101"),
              True);
-      Check ("no number at all is not the number zero",
+
+      --  The TEXT says which scheme a typed number is in.
+      Check ("digits alone are a whole number",
+             Sources.Scheme'Image (Sources.Value ("100").Of_Scheme),
+             Sources.Scheme'Image (Sources.Whole_Lines));
+      Check ("and a dot makes it WYLBUR's",
+             Sources.Scheme'Image (Sources.Value ("100.500").Of_Scheme),
+             Sources.Scheme'Image (Sources.Fractional));
+
+      ---------------------------------------------------------------
+      --  The three states are distinct in the TYPE, not by
+      --  convention. Until 30 December 2026 a number was one scalar
+      --  and no number was zero, so this suite had to assert that a
+      --  line numbered zero could not be told from none and that no
+      --  caller might print one for the other. It can be told now.
+      ---------------------------------------------------------------
+      Check ("no number at all shows as none",
              Sources.Image (Sources.No_Number), "none");
-      Check ("and a line numbered zero cannot be told from none, which is"
-             & " why no caller may print one for the other",
-             Sources.Image (Sources.Line_Number'(0)), "none");
+      Check ("a line numbered zero shows as zero",
+             Sources.Image (Sources.Whole (0)), "0");
+      Check ("and the two are not equal",
+             Sources.No_Number = Sources.Whole (0), False);
+      Check ("no number equals no number",
+             Sources.No_Number = Sources.No_Number, True);
+      begin
+         Try_In_Thousandths (Sources.No_Number);
+         Failed_To_Raise ("a line with no number holds no value to read");
+      exception
+         when E : Sources.No_Number_Held =>
+            Check_Said ("a line with no number holds no value to read",
+                        Diagnostics.Text_Of (E), "is not line zero");
+      end;
+
+      begin
+         Try_Compare (Sources.No_Number, Sources.Whole (1));
+         Failed_To_Raise ("and cannot be ordered against one that has");
+      exception
+         when E : Sources.No_Number_Held =>
+            Check_Said ("and cannot be ordered against one that has",
+                        Diagnostics.Text_Of (E), "nothing to order it by");
+      end;
+
+      --  A whole 100 and a fractional 100.000 are the same line written two
+      --  ways, which is what one type in thousandths buys.
+      Check ("the schemes compare with each other",
+             Sources.Whole (100) = Sources.Fraction (100_000), True);
+      Check ("and show themselves differently",
+             Sources.Image (Sources.Whole (100)) & " " &
+             Sources.Image (Sources.Fraction (100_000)), "100 100.000");
 
       --  The one type holds both numbering schemes (framework.md section
       --  4.1): WYLBUR's fractional numbers up to its own largest, and an
       --  ISPF field of eight whole digits.
       Check ("WYLBUR's largest number is held",
-             Sources.Image (Sources.Line_Number'(99_999_999)), "99999.999");
+             Sources.Image (Sources.Fraction (99_999_999)), "99999.999");
       Check ("and so is the largest an eight-digit ISPF field can hold",
-             Sources.Image (Sources.Line_Number'Last), "99999999.000");
+             Sources.Image (Sources.Whole (Sources.Largest_Whole_Lines)),
+             "99999999");
+      begin
+         Try_Whole (Sources.Largest_Whole_Lines + 1);
+         Failed_To_Raise ("past which a whole number is refused");
+      exception
+         when E : Sources.Not_A_Number =>
+            Check_Said ("past which a whole number is refused, naming it",
+                        Diagnostics.Text_Of (E), "100000000");
+      end;
    end;
 
    declare
@@ -324,7 +407,7 @@ begin
          Check ("a member numbered above 99,999 is read, not refused",
                 Sources.Image
                   (Sources.Sequence_Number_Of (Sources.Source'Class (S), 1)),
-                "100000.000");
+                "100000");
       end;
    end;
 
@@ -364,7 +447,7 @@ begin
       begin
          Check ("the number is the six digits",
                 Sources.Image (Sources.Sequence_Number_Of (Which, 1)),
-                "400.000");
+                "400");
          Check ("and the level is the two beside it",
                 Sources.Image (Sources.Modification_Level_Of (Which, 1)),
                 "02");
@@ -407,7 +490,7 @@ begin
       begin
          Check ("a field at the front gives its number",
                 Sources.Image (Sources.Sequence_Number_Of (Which, 1)),
-                "400.000");
+                "400");
          Check ("and its level",
                 Sources.Image (Sources.Modification_Level_Of (Which, 1)),
                 "02");
@@ -460,7 +543,7 @@ begin
       begin
          Check ("a field of digits alone gives the whole number",
                 Sources.Image (Sources.Sequence_Number_Of (Which, 1)),
-                "400.000");
+                "400");
          Check ("and no level at all",
                 Sources.Image (Sources.Modification_Level_Of (Which, 1)),
                 "none");
@@ -473,18 +556,13 @@ begin
    --  integers"). One type holds both, in thousandths, so the number
    --  cannot say which it is and the source is asked.
    ------------------------------------------------------------------
-   Check ("a whole-line scheme shows a whole number",
-          Sources.Integer_Image (100_000), "100");
-   Check ("with no fraction on it",
-          Sources.Integer_Image (1_000), "1");
-   Check ("and no number is still none",
-          Sources.Integer_Image (Sources.No_Number), "none");
-
-   --  A number that does carry thousandths under a whole-line scheme is
-   --  shown with them: the scheme says it should not have any, and dropping
-   --  them would hide a datum rather than report it.
-   Check ("thousandths are not swallowed to fit the form",
-          Sources.Integer_Image (100_500), "100.500");
+   Check ("a whole number shows whole", Sources.Image (Sources.Whole (100)),
+          "100");
+   Check ("with no fraction on it", Sources.Image (Sources.Whole (1)), "1");
+   Check ("a fractional one shows its thousandths",
+          Sources.Image (Sources.Fraction (100_500)), "100.500");
+   Check ("zeroes and all", Sources.Image (Sources.Fraction (1_000)),
+          "1.000");
 
    declare
       Path : constant String := Compose (Work, "form.txt");
@@ -497,8 +575,10 @@ begin
            Sources.Sequenced.Open (Path, 73, 80);
          Which : Sources.Source'Class renames Sources.Source'Class (S);
       begin
-         Check ("a sequenced stream's numbers are not fractional",
-                Sources.Fractional_Numbers (Which), False);
+         Check ("a sequenced stream's numbers are whole",
+                Sources.Scheme'Image
+                  (Sources.Sequence_Number_Of (Which, 1).Of_Scheme),
+                Sources.Scheme'Image (Sources.Whole_Lines));
          Check ("so it shows them whole", Sources.Shown (Which, 1), "100");
          Check ("and a line with none as dots of that width",
                 Sources.Shown (Which, 2), "......");
