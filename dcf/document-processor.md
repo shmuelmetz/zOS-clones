@@ -629,11 +629,10 @@ None are open.
   so it is worth reading for what a formatted page consists of. Reading it is
   not writing it, and no part of the design waits on it.
 
-- *DLM and STAIRS are out of scope* (Shmuel, 30 December 2026). The document
-  library companion (the manuals on disk call it the **Document Library
-  Facility**, DLF) and **STAIRS/VS**, IBM's text-retrieval program, were the
-  two other halves of the original's world, and neither is implemented here.
-  What falls away with them:
+- *DLF and STAIRS are out of scope* (Shmuel, 30 December 2026). The
+  **Document Library Facility**, DCF's library companion, and **STAIRS/VS**,
+  IBM's text-retrieval program, were the two other halves of the original's
+  world, and neither is implemented here. What falls away with them:
 
   | What | Where it was |
   |---|---|
