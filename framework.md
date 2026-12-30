@@ -1449,6 +1449,59 @@ platform are separate, in section 5.1.
     piece where it belongs the first time. Rule 9 is the same rule applied to
     shared packages, and "plan ahead" in section 4.1 is its short form.
 
+13. **A test calls the thing it tests. It does not run a command and read
+    the output back** (Shmuel, 30 December 2026: "corollary to Rube Goldberg:
+    test harnesses should use methods and routines, not host commands"). The
+    rule is not about a language: an ooRexx suite calls the routines of the
+    package it tests, an Ada suite is an Ada program calling the packages it
+    tests, and a suite for either is written in the language of the thing
+    rather than in whatever the harness happens to be. A process belongs in a
+    test in exactly one case -- where the command's own interface is the
+    subject, its arguments, its exit status, what it writes to a user -- and
+    then the process is what is being tested rather than scaffolding around
+    it.
+
+    Everything between a test and the routine it is checking can fail, or
+    pass, for reasons that have nothing to do with the code. These are the
+    failures this project actually had, every one of them from a test that
+    went through a command:
+
+      * **A code page conversion ate the test's data.** `t-metrics.rex`
+        asserted that a pointed Hebrew word occupies four cells and the
+        shipped `fontcheck` answered **14**; an ideograph pair, which is four
+        cells, came back **6**. Nothing was wrong with the counting rule or
+        its implementation: a command line on Windows is converted to the
+        console code page between the shell and the program, so the UTF-8 the
+        test meant was not the UTF-8 the program read. The first repair made
+        it worse by adding machine -- a `--cells-utf8` option taking hex
+        octets, so that the test could spell `d7a9d6b8...` and mean "shin,
+        qamats". The test now calls `Cells ("שָׁלוֹם")` and gets 4.
+      * **A line end turned a passing computation into a failure.** The same
+        suite compared the command's printed `" 3\n"` with the number 3
+        through `~strip`, which removes blanks and not a line end, and
+        reported `got 3<newline>, wanted 3`. The assertion was right, the
+        code was right, and the test failed.
+      * **A test failed for a change in prose it had no business reading.**
+        `t-settings.rex` held the phrase "was not formatted" from a message
+        the command prints. Improving that message to "nothing was formatted"
+        failed the settings suite, which tests the four channels a setting
+        may come from and nothing about wording.
+      * **A whole command existed as scaffolding.** `msgcheck` was written
+        for no purpose but to make a sequence of reports for a test to read
+        back -- a hundred lines of command, a build entry and an argument
+        language, around three calls to `Report`. It is deleted with this
+        rule, and the test makes the sequence itself.
+      * **The harness's own language got in the way twice more.** A test
+        routine named `lines` was shadowed by ooRexx's built-in `LINES` and
+        ended the program with Error 40.4; and parsing a count out of a
+        command's output with `count~strip~strip('L','0')` turned "0" into ""
+        and raised "Bad arithmetic conversion". Both are artifacts of reading
+        text a program printed instead of being handed a value.
+
+    What the rule costs is a test program per language in the build, which is
+    why `dcf/tests.gpr` is its own project and `tests/ada/checks.ads` is
+    shared. What it buys is that a failing test means the code is wrong.
+
 ### 8.1 Coordination among volunteers
 
 The clean room makes coordination part of the work: two people on one part,

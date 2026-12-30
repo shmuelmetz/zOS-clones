@@ -1,0 +1,36 @@
+--  tests.gpr -- the DCF test programs, which call the packages they test
+--  rather than running a command and reading its output (Shmuel, 30 December
+--  2026: "test harnesses should use methods and routines, not host
+--  commands").
+--
+--  Its own project rather than more mains in devices.gpr, so that what is
+--  built for a user and what is built to test it are separate: a test program
+--  in bin/ is a thing somebody ships by accident.
+project Tests is
+   type OS_Kind is ("posix", "windows");
+   TARGET_OS : OS_Kind := external ("TARGET_OS", "posix");
+
+   for Source_Dirs use ("tests", "src", "src/" & TARGET_OS,
+                        "../diagnostics/src", "../tests/ada");
+   for Main use ("t_metrics.adb", "t_messages.adb");
+   for Object_Dir use "../build/dcf/tests/obj";
+   for Exec_Dir use "../build/dcf/tests";
+
+   package Naming is
+      for Body ("Device_Default") use "device_default_" & TARGET_OS & ".adb";
+   end Naming;
+
+   --  The same switches devices.gpr compiles the sources with. A test
+   --  project imposing a stricter style on shared sources would report a
+   --  hundred complaints about code it is not changing, every build.
+   package Compiler is
+      for Default_Switches ("Ada") use
+        ("-g", "-O2", "-gnat2022", "-gnatwa", "-gnatVa", "-gnata");
+   end Compiler;
+
+   --  The commands' own mains are in this source directory and are not built
+   --  here: a test program is built here, and the commands are built by
+   --  devices.gpr.
+   for Excluded_Source_Files use
+     ("devcheck.adb", "pscript.adb", "fontcheck.adb");
+end Tests;

@@ -19,8 +19,7 @@ project Devices is
    --  diagnostics.ads in the repository and every project compiles it, so no
    --  two can drift.
    for Source_Dirs use ("src", "src/" & TARGET_OS, "../diagnostics/src");
-   for Main use ("devcheck.adb", "pscript.adb", "msgcheck.adb",
-                 "fontcheck.adb");
+   for Main use ("devcheck.adb", "pscript.adb", "fontcheck.adb");
    for Object_Dir use "../build/dcf/obj";
    for Exec_Dir use "../build/dcf";
 

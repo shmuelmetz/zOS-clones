@@ -7,8 +7,19 @@
        rexx <repo>\tests\run-tests.rex [project ...] [-v]
 
    With no project named it runs every suite it finds. A suite is a
-   directory tests\<project>\ holding files named t-*.rex; each is run as a
-   separate program and reports through the routines in testlib.cls.
+   directory tests\<project>\ holding files named t-*.rex, and, for a project
+   whose code is Ada, the test programs built from <project>\tests into
+   build\<project>\tests and named t_*. Each is run as a separate program
+   and reports in one protocol -- a line "ok <what>", a line
+   "FAIL <what> -- got <x>, wanted <y>" -- which the ooRexx routines in
+   testlib.cls and the Ada package tests\ada\checks.ads both write.
+
+   A test program is in the language of the thing it tests, and calls it:
+   Shmuel, 30 December 2026, "corollary to Rube Goldberg: test harnesses
+   should use methods and routines, not host commands". The one host command
+   left is this runner starting each test program, and a suite that tests a
+   command's own interface -- its arguments, its exit status -- where the
+   process is the subject rather than the scaffolding.
 
    Exit code: 0 when every test passed, 1 when any failed, 2 when the
    harness itself could not run (no suite found, interpreter missing).
@@ -48,6 +59,44 @@ end
 
 total = 0; failed = 0; files = 0
 do suite over suites
+    name = filespec('Name', strip(suite, 'T', sep))
+
+    /* The Ada test programs of this project, which call the packages they
+       test. They are run from the repository root, since a test naming a
+       shipped library names it as the repository holds it. */
+    built = repo'build'sep || name || sep'tests'sep't_*'
+    if sep == '\' then built = built'.exe'
+    call SysFileTree built, 'ada.', 'FO'
+    do i = 1 to ada.0
+        files = files + 1
+        if verbose then say '--' ada.i
+        out = .array~new
+        err = .array~new
+        here = directory()
+        call directory strip(repo, 'T', sep)
+        address command '"'ada.i'"' with output using (out) error using (err)
+        rc_i = rc
+        call directory here
+        do line over err
+            out~append(line)
+        end
+        do line over out
+            parse var line tag rest
+            select
+                when tag == 'ok' then total = total + 1
+                when tag == 'FAIL' then do
+                    total = total + 1; failed = failed + 1
+                    say 'FAIL' filespec('Name', ada.i)':' rest
+                end
+                otherwise if verbose then say '   ' line
+            end
+        end
+        if rc_i \= 0 then do
+            failed = failed + 1
+            say 'FAIL' filespec('Name', ada.i)': the test program ended with rc' rc_i
+        end
+    end
+
     call SysFileTree suite || sep || 't-*.rex', 'f.', 'FO'
     do i = 1 to f.0
         files = files + 1
@@ -84,7 +133,7 @@ do suite over suites
 end
 
 if files = 0 then do
-    say 'run-tests: the suites hold no t-*.rex program yet'
+    say 'run-tests: the suites hold no test program yet'
     return 2
 end
 say total 'assertions in' files 'programs,' failed 'failed'

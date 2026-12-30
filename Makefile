@@ -78,6 +78,7 @@ diagnostics:
 # package, which is why it is Ada and not the ooRexx the first version was.
 dcf:
 	$(WITH_GNAT) $(GPRBUILD) -P dcf/devices.gpr -XTARGET_OS=$(TARGET_OS)
+	$(WITH_GNAT) $(GPRBUILD) -P dcf/tests.gpr -XTARGET_OS=$(TARGET_OS)
 
 # The simulated partitioned data set: the library, the directory entry and
 # the pdsutil command the tests drive (framework.md section 4.1).

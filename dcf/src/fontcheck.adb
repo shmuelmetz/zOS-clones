@@ -15,9 +15,6 @@ procedure Fontcheck is
    begin
       Put_Line ("fontcheck <directory> [font ...]"
                 & "  |  fontcheck --cells <text>"
-                & "  |  fontcheck --cells-utf8 <octets in hex>"
-                & "  |  fontcheck --advance-utf8 <directory> <font> <points>"
-                & " <octets in hex>"
                 & "  |  fontcheck --advance <directory> <font> <points> <text>");
    end Usage;
 
@@ -47,56 +44,6 @@ begin
    --  page between the shell and the program, so UTF-8 passed as an argument
    --  does not arrive as UTF-8, and a test of the cell rule must be able to
    --  say exactly which octets it means.
-   --  One decoder for both hex forms.
-   if Argument (1) in "--cells-utf8" | "--advance-utf8" then
-      if (Argument (1) = "--cells-utf8" and then Argument_Count /= 2)
-        or else (Argument (1) = "--advance-utf8" and then Argument_Count /= 5)
-      then
-         Usage;
-         Set_Exit_Status (2);
-         return;
-      end if;
-      declare
-         Hex  : constant String := Argument (Argument_Count);
-         Text : String (1 .. Hex'Length / 2);
-      begin
-         if Hex'Length mod 2 /= 0 then
-            Put_Line ("fontcheck: " & Hex & " is not a whole number of"
-                      & " octets");
-            Set_Exit_Status (2);
-            return;
-         end if;
-         for I in Text'Range loop
-            Text (I) := Character'Val
-              (Natural'Value
-                 ("16#" & Hex (Hex'First + (I - 1) * 2
-                               .. Hex'First + (I - 1) * 2 + 1) & "#"));
-         end loop;
-         if Argument (1) = "--cells-utf8" then
-            Put_Line (Cells (Text)'Image);
-         else
-            begin
-               Open (These, [1 => Devices.Dir (Argument (2))]);
-               declare
-                  Size : constant Measurement :=
-                    (Size => Amount'Value (Argument (4)),
-                     Unit => Devices.Point);
-                  Wide : constant Measurement :=
-                    Advance (These, Argument (3), Size, Text);
-               begin
-                  Put_Line ("advance" & Wide.Size'Image & " "
-                            & Wide.Unit'Image);
-               end;
-            exception
-               when E : Metrics_Error =>
-                  Put_Line (Diagnostics.Text_Of (E));
-                  Set_Exit_Status (1);
-            end;
-         end if;
-      end;
-      return;
-   end if;
-
    if Argument (1) = "--advance" then
       if Argument_Count /= 5 then
          Usage;

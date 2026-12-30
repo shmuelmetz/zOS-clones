@@ -67,6 +67,19 @@ package body Dcf_Messages is
       This.Opened := True;
    end Open;
 
+   function Join (These : String_Vectors.Vector) return String;
+   function Rendered
+     (Number         : Positive;
+      Of_Severity    : Severity;
+      Text           : String;
+      Source         : String;
+      Line           : Natural;
+      Column         : Natural;
+      Imbedded_By    : Sources;
+      Open_Construct : String;
+      As_Written     : String) return String;
+   procedure Put_Somewhere (This : in out Log; Text : String);
+
    --  The imbed chain in the words section 6 gives it: innermost first, each
    --  imbedded by the next, back to the primary input.
    function Join (These : String_Vectors.Vector) return String is
