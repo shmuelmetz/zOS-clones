@@ -98,6 +98,8 @@ field, because there a cell is not a unit of anything.
 | `fonts` | page | the fonts available, in the order the document's font numbers take |
 | `reorder` | all | whether the device may be given text out of order, which decides whether a renderer may stream and which Waterloo SCRIPT's output-direction control word overrides |
 | `code-page` | all | the page the output is written in, where the renderer writes octets |
+| `nl` | line | how a line ends: `cr`, `crlf`, `lf`, `nel` or `nl`. `nl` is the EBCDIC X'15' newline and is refused with a code page that is not EBCDIC; `nel` is U+0085 |
+| `bs` | line | what a backspace does at the destination: `destructive`, where it erases, or `nondestructive`, where it moves back a position and the next character overstrikes |
 | `resolution` | page | dots per inch, where a renderer needs it |
 | `intended` | all | prose: the physical device this stands for. Documentation, never read by the program |
 
@@ -157,6 +159,7 @@ is discovered after printing.
 | a required field missing | refused: the field, the class, the file, and if it came through `like`, the chain searched |
 | a bare number where a measurement is wanted | refused: the field and the units it may take |
 | a field the class does not take | refused: the field and the class |
+| `nl = nl` where the code page is not EBCDIC | refused: the field, the value and the code page. X'15' is a newline in EBCDIC and something else everywhere else |
 | an unknown field | refused: the field and the file. An unknown field is a typing mistake or a description from a later version of this program; ignoring it would make both silent |
 | a `like` cycle, or one deeper than the bound | refused: every description in the cycle, or the chain and the bound |
 | a renderer that cannot serve the device | refused by the renderer, naming the renderer, the device and the field it could not honour -- a PDF renderer has no use for `line-length` in characters, and a text renderer cannot place fonts |

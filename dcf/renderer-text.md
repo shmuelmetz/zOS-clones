@@ -129,30 +129,50 @@ A text rendering is the text.
 - **A blank line is a blank line**: a line the formatter composed as empty is
   written as an empty line, not omitted.
 - **The last line ends.** The output's final line carries a line ending like
-  every other, so that a file is a whole number of lines.
+  every other, in the form section 7 gives, so that a file is a whole number
+  of lines.
 - **The same input gives the same output.** Nothing in the text output depends
   on the clock, the locale of the machine, or the order of a hash table.
 
-## 7. Requirement questions (his)
+## 7. Line endings, overstrike, and what is still open
 
-These are observable, so they belong in a specification, and they are not
-mine to settle.
+**A line ends as the device says.** The `nl` field (device-description.md
+section 2.1) takes `cr`, `crlf`, `lf`, `nel` or `nl`, and there is no default,
+as there is no default for any field. `nel` is U+0085; `nl` is the EBCDIC
+X'15' newline, and it means nothing in a code page that is not EBCDIC, so a
+description that asks for it with an ASCII-family page is refused, naming the
+field, the value and the code page. A document moved between the four
+platforms is formatted for the device it is going to, which is what makes the
+choice the device's rather than the build's.
 
-*Answered, 29 December 2026: how a page ends. It is a form feed, and section
-4 states it.*
+**Overstrike is what the destination's backspace does.** The `bs` field takes
+`destructive` or `nondestructive`:
 
-1. **Underscoring and overstrike.** The original can underscore on a line
-   device by writing a backspace and an underscore, and that is how its text
-   output looks on paper. A text file holding backspaces is hostile to every
-   modern reader of it. The recommendation is to write no overstrike and to
-   report once that the document asked for underscoring the output cannot
-   carry, with an option for the user who wants the original's octets.
-2. **Revision codes.** The original prints a revision character in the margin
-   of a changed line. The margin is available in a text file, so this one can
-   be carried faithfully; the question is whether it is on by default.
-3. **Line endings.** The platform's own, or stated by the user, or always one
-   form. A document moved between the four platforms is the case that decides
-   it.
+| `bs` | What the renderer writes |
+|---|---|
+| `nondestructive` | backspace sequences, as the original does: the character, a backspace, and the character that overstrikes it. This is how underscoring reaches paper |
+| `destructive` | no backspaces at all. There a backspace erases, so an overstrike would delete the character it was meant to mark, and the document's underscoring is reported once as something this destination cannot carry |
+
+The report names the destination and the construct, and the text is written
+without it. Nothing is invented in its place: no run of underscores on the
+next line, no underscore characters around the word.
+
+**Revision codes are not a question here.** The revision character a changed
+line carries stands in the margin the formatter placed it in; it is an
+ordinary character in an ordinary column of the composed line, and the
+renderer writes it as it writes the rest. Whether a document is formatted with
+revision codes at all is the document's business and the command's, and it
+does not depend on the device or on the output format.
+
+## 7.1 Still open
+
+1. Nothing of the text renderer's own. The questions this section opened --
+   how a page ends, overstrike, line endings -- are answered above, and
+   revision codes were not its question to ask.
+2. What remains is shared with the other renderers and is listed where it
+   belongs: whether a page device must state `code-page` at all
+   ([devices/README.md](devices/README.md)), and the font naming and shaping
+   that the PDF renderer needs (design.md section 5).
 
 ## 8. Testing
 
