@@ -142,10 +142,27 @@ package Sources is
    --  line's own datum and not the member's -- the member's level is in its
    --  statistics, and the two are different numbers.
    --
-   --  00 IS a level, so it cannot stand for the absence of one: 100 is not a
-   --  level and means none was recorded, as No_Number means no number.
-   type Modification_Level is range 0 .. 100;
-   No_Level : constant Modification_Level := 100;
+   --  00 IS a level, so it cannot stand for the absence of one. The level is
+   --  a union of the two states for the same reason the line number is one
+   --  (above): until 30 December 2026 it was a range of 0 .. 100 with 100 --
+   --  not a level at all -- kept inside the type as the sentinel for "none
+   --  recorded", which is a convention around the type rather than the type.
+   type Level_Number is range 0 .. 99;
+
+   type Modification_Level (Recorded : Boolean := False) is record
+      case Recorded is
+         when False =>
+            null;
+         when True =>
+            Level : Level_Number;
+      end case;
+   end record;
+
+   No_Level : constant Modification_Level := (Recorded => False);
+
+   --  A level that was recorded: Level_Of (0) is level 00, which is a level.
+   function Level_Of (L : Level_Number) return Modification_Level is
+     ((Recorded => True, Level => L));
 
    --  "01", as ISPF writes it, and "none" where none was recorded.
    function Image (L : Modification_Level) return String;

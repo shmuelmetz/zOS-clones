@@ -452,14 +452,22 @@ begin
                 Sources.Image (Sources.Modification_Level_Of (Which, 1)),
                 "02");
 
-         --  00 IS a level. It must not read as none, which is why No_Level
-         --  is 100 and not zero.
+         --  00 IS a level, and the type says so: a recorded level and none
+         --  recorded are two states of a union, not two values of one range.
+         --  Until 30 December 2026 the absence was 100, a value inside the
+         --  type that is not a level at all.
          Check ("a level of zero is a level",
                 Sources.Image (Sources.Modification_Level_Of (Which, 2)),
                 "00");
          Check ("told apart from none",
                 Sources.Modification_Level_Of (Which, 2) = Sources.No_Level,
                 False);
+         Check ("because the one was recorded",
+                Sources.Modification_Level_Of (Which, 2).Recorded, True);
+         Check ("and it is level zero, which the type holds as a level",
+                Sources.Image (Sources.Level_Of (0)), "00");
+         Check ("while none recorded holds no level to read",
+                Sources.No_Level.Recorded, False);
 
          --  Blanks where the level goes: none was recorded.
          Check ("a blank level field is no level",

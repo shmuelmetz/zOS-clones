@@ -160,7 +160,11 @@ package body Sources.Line_Stores is
                         end if;
                      end loop;
                      if Len /= 0 then
-                        Lvl := Modification_Level'Value (Trimmed (1 .. Len));
+                        --  A level read out of the columns IS a level, 00
+                        --  included, which is why it is made rather than
+                        --  assigned: the type keeps "none recorded" apart.
+                        Lvl := Sources.Level_Of
+                                 (Level_Number'Value (Trimmed (1 .. Len)));
                      end if;
                   end;
                end if;

@@ -395,6 +395,11 @@ comment or a caller's guard instead of by the type. A comparison that mixed
 them was possible too: a line with no number ordered against one that has, by
 reading the absence as zero. Those three are now refused or unsayable.
 
+A line's **modification level** is a union of the same shape, and for the same
+reason: 00 is a level, so the absence of one cannot be a value inside the
+range. It is *recorded* (a level of 0 to 99) or not recorded, and nothing
+inside the type stands for "none".
+
 **How a number is SHOWN belongs to the numbering, not to the type** (Shmuel,
 30 December 2026: "x,y is Wylbur; IPF uses integers"). `x.y` is WYLBUR's
 form, because WYLBUR's numbers are fractional and 12.345 is an ordinary one

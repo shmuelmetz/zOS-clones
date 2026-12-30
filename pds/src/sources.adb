@@ -107,16 +107,19 @@ package body Sources is
    end "=";
 
    function Image (L : Modification_Level) return String is
-      Digits_Of : constant String := Modification_Level'Image (L);
    begin
-      if L = No_Level then
+      if not L.Recorded then
          return "none";
       end if;
-      --  Two digits, as ISPF writes them: 01, not 1.
-      if L < 10 then
-         return "0" & Digits_Of (Digits_Of'Last);
-      end if;
-      return Digits_Of (Digits_Of'First + 1 .. Digits_Of'Last);
+      declare
+         Digits_Of : constant String := Level_Number'Image (L.Level);
+      begin
+         --  Two digits, as ISPF writes them: 01, not 1.
+         if L.Level < 10 then
+            return "0" & Digits_Of (Digits_Of'Last);
+         end if;
+         return Digits_Of (Digits_Of'First + 1 .. Digits_Of'Last);
+      end;
    end Image;
 
    function Value (S : String) return Line_Number is
