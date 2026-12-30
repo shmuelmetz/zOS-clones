@@ -1128,10 +1128,136 @@ specification states: it was invented here, as `--show-workspace` was, and
 naming options is not this document's business.
 
 The formatter asks a `Device` for geometry and never for its name. A
-`Renderer` takes the `Device` and may refuse it. That is the whole coupling,
-and it runs one way.
+`Renderer` takes the `Device` and may refuse it. That coupling runs one way,
+and section 4.2 adds the second edge that runs one way too: the engine and the
+renderer both ask `Font_Metrics`, and the renderer never answers the
+engine.
 
-### 4.2 How the tag record is carried (decided 29 December 2026)
+### 4.2 Font metrics, and what a line is measured in (decided 30 December 2026)
+
+Shmuel, 30 December 2026, on the sentence "everything this implementation
+writes today is monopitch": **"that is a design flaw; fix it."** It was. What
+follows is the fix, and the flaw it fixes is in this document and not only in
+the code.
+
+**What was wrong.** Section 2.4 says the line being filled is a sequence of
+runs and that the break decision needs the font; section 1.2.3 says
+hyphenation needs "the line length and the current font, to know whether the
+word fits". Nothing anywhere could answer how wide anything is. The device
+gives a list of font *names* (section 4.1) and the active environment holds
+which of them is current, and that is the whole of what the engine knows about
+a font. A design in which width cannot be asked for is a design in which
+every line is a count of characters, so the only renderer it can ever carry is
+one whose characters are all one width. That is not a renderer not yet
+written; it is the model refusing to express the thing a document processor
+exists to decide.
+
+It also left two things in this document unanswerable. `&$MAXA` and `&$MAXD`
+(section 1.2.4, Table 22) are the maximum ascender and descender of the
+current font -- metrics, named by the original, readable by a document. And
+the refusal of a no-wrap span "longer than the column" (section 2.4) is a
+comparison between a width and a width.
+
+**The fix, in three parts.**
+
+**1. Composition measures in length.** `Composition` holds the line being
+filled as runs, and what it accumulates is a `Measurement` -- the fixed-point
+size and unit of section 4.1 -- not a count of characters. Every decision that
+asks "does this fit" compares two measurements. A count of characters is not a
+width and never was; it was a width in disguise, correct only where every
+character has the same one.
+
+**2. A cell is a unit, and a measurement in cells converts to a length only
+through a font.** The specification measures a line device's `line-length` in
+character cells and defines what a cell counts -- a combining mark none, East
+Asian `W` or `F` two, every other character one (device-description.md section
+2). That stays, and the first draft of this very section got it wrong by
+saying a cell is "the advance of the font in force": a line device has no
+font. Its renderer writes characters, and how wide a character comes out is
+the *reader's* to decide, in whatever font their terminal or printer uses.
+
+So `Cell` is one of the units a `Measurement` carries, beside the inch, the
+centimetre, the millimetre, the point and the line, and the engine's
+arithmetic is arithmetic within a unit. A cell converts to a length exactly
+where a fixed-pitch font says what one cell is wide, which is a page device
+with such a font and nothing else; everywhere else the conversion does not
+exist and asking for it is refused, naming both units and the device. That is
+also why a width in `c` is refused on a page device: there a cell is not a
+unit of anything, a rule the specification states and this gives the reason
+for.
+
+A line device therefore measures in cells and lines throughout, and a page
+device in length -- neither by a special case in the engine, which compares
+measurements, but by what each device's description says its fields are in.
+
+**3. A metrics service, read through the fonts chain.**
+
+    type Metrics is limited private;                --  Font_Metrics.Metrics
+    procedure Open (M : out Metrics; Chain : Chain_Id);
+
+    function Known       (M : Metrics; Font : Font_Name) return Boolean;
+    function Fixed_Pitch  (M : Metrics; Font : Font_Name) return Boolean;
+    function Advance     (M : Metrics; Font : Font_Name; Size : Measurement;
+                          Of_Text : Run) return Measurement;
+    function Ascent      (M : Metrics; Font : Font_Name; Size : Measurement)
+                          return Measurement;
+    function Descent     (M : Metrics; Font : Font_Name; Size : Measurement)
+                          return Measurement;
+
+`Advance` takes a run and not a character, because the width of a run is not
+always the sum of its characters' widths: a combining mark advances nothing,
+a cluster is one advance however many characters it holds, and where a font
+kerns, a pair is narrower than its two members. A per-character interface
+would have had every caller rebuilding that, each slightly differently, which
+is the shape of bug nobody finds until a document is a page longer than it
+should be.
+
+`Fixed_Pitch` is a property and not a second interface. Monopitch is common --
+every terminal, every program listing, `Courier` in the shipped page
+descriptions -- and it is tempting to give it a path of its own. That would
+put a hole in the grid, which is the thing we do not do (framework.md section
+8, rule 0c, orthogonality): a fixed-pitch font on a page device, a
+proportional one where a document asked for cell alignment, a line of both --
+each would need its own square and one would be missing. So every caller asks
+`Advance`, and `Fixed_Pitch` earns its place twice: as an arithmetic shortcut
+inside the service, where a run's advance is its cluster count times one
+number, and as the fact a diagnostic needs when a document aligns columns at
+character positions in a font that has no character positions. The original
+only warns that "Mixing different fonts in a document may cause problems"; we
+can say which font, which control word and which column.
+
+**Where the numbers come from** is the `fonts` library role
+(script-command.md section 2), whose chain the command already builds and
+whose contents are ours: "these two roles hold this implementation's own
+resources, the images and fonts its renderers can use". A font the chain does
+not carry metrics for is not a font this program can set: `Known` answers
+false and the run is refused, naming the font, the chain searched and each
+part of it -- never defaulted to some other font's numbers, which would lay
+out a document that cannot be printed.
+
+**What this does to the coupling of section 4.1.** That section says the
+formatter asks a `Device` for geometry and never for its name, a `Renderer`
+takes the `Device` and may refuse it, "and that is the whole coupling". It is
+no longer the whole of it, and the addition runs one way too: the engine asks
+`Font_Metrics`, and a renderer reads the same `Font_Metrics`, so that what
+was composed and what is drawn agree by construction rather than by two
+tables kept in step by hand. A renderer never answers the engine.
+
+**What each renderer composes in, therefore.** The text renderer's output
+carries no widths, so its device's fields are in cells and lines and it asks
+the metrics service for nothing at all -- the cell count is the
+specification's own rule over the characters, which needs the Unicode
+character database and no font. A page renderer's output carries widths, so
+the engine asks for every advance in it. Both are the same engine composing
+the same way, and the difference is in what their devices describe, which is
+where a difference between devices belongs.
+
+**What is still open** is not the interface but the data behind it: where the
+metrics of the PDF base families are read from, and what a font name may be,
+which is the shaping question (section 5, item 3). Those decide what `Open`
+reads, not what anybody asks it.
+
+### 4.3 How the tag record is carried (decided 29 December 2026)
 
 One tree of tag occurrences, and each unit holds an index into it. Not a stack
 copied into every unit.
@@ -1202,7 +1328,9 @@ takes the silence for a ruling. Settled since this list was written: which
 Unicode library implements the algorithms, decided 29 December 2026 in
 framework.md section 3.1 (ICU4C), which also fixes the Unicode version
 `version` reports; and how the tag record is carried, decided the same day in
-section 4.2 (one tree of tag occurrences, an index per unit).
+section 4.3 (one tree of tag occurrences, an index per unit); and font
+metrics, decided 30 December 2026 in section 4.2, which also settled what a
+line is measured in.
 
 1. `Composition`'s own structure -- what a keep, a footnote awaiting placement
    and a running head are as types, and how many of them may be open at once.
@@ -1217,7 +1345,10 @@ section 4.2 (one tree of tag occurrences, an index per unit).
 3. Shaping -- the glyph forms a script needs, and the fonts that carry them.
    It is a renderer's question, not the model's, since the model holds
    characters; it has to be answered before the PDF renderer is written, and
-   it decides nothing above it.
+   it decides nothing above it. Since 30 December 2026 it is the data behind
+   section 4.2's metrics service and not the interface: what `Open` reads for
+   the PDF base families, and what a font name may be. What anybody asks the
+   service is settled.
 4. Which of Waterloo SCRIPT's four direction control words earn a place, and
    what each means in a program whose reordering is the Unicode algorithm
    (section 2.2). `.ID` has a job no Unicode mechanism does; the other three

@@ -1,0 +1,8 @@
+# Helvetica -- proportional, and here to be refused rather than guessed at.
+# A proportional font's advances are per glyph, and what file they are read
+# from is open (design.md section 5, item 3). Until that is settled this
+# description says what the font is and Advance refuses it, naming the open
+# question; Ascent and Descent are answerable and are answered.
+pitch   = proportional
+ascent  = 0.718
+descent = 0.207

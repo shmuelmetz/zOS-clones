@@ -1,0 +1,10 @@
+# Courier -- the fixed-pitch base family, as a PDF renderer will have it.
+# Fractions of the size, so one file serves every size a document sets:
+# a 10-point Courier advances 6 points, a 12-point 7.2, from the one 0.6.
+#
+# These three numbers are Courier's own, and they are the ones every PDF
+# reader already has: the base-14 families need no embedded font program.
+pitch   = fixed
+advance = 0.6
+ascent  = 0.629
+descent = 0.157

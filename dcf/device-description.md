@@ -80,7 +80,11 @@ characters would break the line early by the number of points. The count is over
 characters after any normalization the command asked for, which is none by
 default. `c` is accepted only where the device's text is in cells at all -- a
 `line` device -- and on a `page` device a width in `c` is refused, naming the
-field, because there a cell is not a unit of anything.
+field, because there a cell is not a unit of anything. A cell is a unit like
+the others and not a count of characters standing in for a width: it becomes a
+length only where a fixed-pitch font says what one cell is wide, which is why
+a line device, which has no font, measures in cells and lines throughout and
+converts to nothing.
 
 ### 2.1 The fields
 
@@ -246,7 +250,11 @@ section 3 is for.
    families differ in it, but a document that sets columns and a device that
    declares them can disagree, and which wins is a ruling not yet made.
 2. The font list's form, which waits on how fonts are named at all -- a
-   question for the PDF renderer, not for this file.
+   question for the PDF renderer, not for this file. What is asked *about* a
+   font is no longer open: a font's metrics are read through the `fonts`
+   library role, and a device naming a font the chain has no metrics for is
+   refused, naming the font and each part of the chain searched
+   (design.md section 4.2).
 3. Whether `terminal` may read the width from the environment at run time,
    which would make one field of one description not data. It probably may,
    but then `--show-device` must say "from the environment" and not a number

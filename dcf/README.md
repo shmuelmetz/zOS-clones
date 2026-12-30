@@ -25,6 +25,12 @@ the others are compared against.
     from, each setting carrying the channel that set it
     ([script-command.md](script-command.md) sections 4 and 5), and the
     library chain per role (section 2).
+  * `font_metrics.ads` and its body are how wide a run of text is and how far
+    a font reaches above and below the line (design.md section 4.2) --
+    without which composition could only count characters, and the only
+    renderer the design could carry was a monopitch one. `fontcheck` reports
+    what the `fonts` chain holds; [fonts/](fonts/README.md) is what is
+    shipped.
   * `dcf_messages.ads` and its body are what a message carries, where
     messages go, and the exit status a run ends with (section 6 and section
     7). `msgcheck` drives it for the tests, since the rules are about a
