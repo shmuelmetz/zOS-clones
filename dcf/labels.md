@@ -157,9 +157,9 @@ Named so that nobody takes the silence for a ruling.
    character rule. This document refuses a blank, which the syntax requires,
    and nothing else -- the same refusal, and for the same reason, as a macro
    name in macros.md section 7.
-3. What `.EF CLOSE` has to do with it. Both control words carry the same
-   change-barred remark: looping with labels inside an imbed file "may require
-   an .EF CLOSE [End of File] control word at the end of the imbed file in
-   order to explicitly close it". Which cases require it, and what is left
-   open without it, belongs to `.EF` and to the input stack, and is specified
-   with them.
+3. Settled since: what `.EF CLOSE` has to do with it is specified in
+   [input-stack.md](input-stack.md) section 5, 30 December 2026. The short of
+   it is that repetition requires `CLOSE`, not branching: a file ended by a
+   plain `.EF` keeps its position, so imbedding it a second time resumes after
+   the `.EF` and reads nothing. A file imbedded once may end with a plain
+   `.EF`.
