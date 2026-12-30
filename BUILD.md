@@ -49,8 +49,9 @@ command.
 
 `make codepage`, `make recordio`, `make pds` build the three shared services
 in the order the specifications call for, and `make dcf` builds the device
-description reader and the `devcheck` command the DCF tests drive
-(`dcf/devices.gpr`, output in `build/dcf`); `make all` is the four.
+description reader, the settings, and the two commands the DCF tests drive --
+`devcheck` and `pscript` (`dcf/devices.gpr`, output in `build/dcf`);
+`make all` is the four.
 `dcf/devices.gpr` takes `TARGET_OS` as `pds.gpr` does, for the one thing in
 DCF that follows the platform -- which device description is used when the
 command names none -- and defaults it to `posix`; `build/dcf/devcheck

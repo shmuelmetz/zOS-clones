@@ -14,10 +14,25 @@ formats for, with the descriptions themselves in
 specifies the text output, which is the first of the four formats and the one
 the others are compared against.
 
-[src/](src/devices.ads) holds the code there is: `devices.ads` and its body
-read a device description and hold it to section 4 of the specification, and
-`devcheck` is the command that reports what it finds (`make dcf`). Everything
-else here is still specification.
+[src/](src/devices.ads) holds the code there is (`make dcf`):
+
+  * `devices.ads` and its body read a device description and hold it to
+    section 4 of the specification, through a chain of libraries, and answer
+    the formatter's questions typed -- a size and a unit, a count, a boolean,
+    a list of fonts (design.md section 4.1). `devcheck` is the command that
+    reports what it finds.
+  * `dcf_settings.ads` and its body are the four channels a setting may come
+    from, each setting carrying the channel that set it
+    ([script-command.md](script-command.md) sections 4 and 5), and the
+    library chain per role (section 2).
+  * `pscript.adb` is the command. It reads the channels in their order and
+    settles every setting; `--show-settings` reports what was settled and
+    from where, and `--options` the documented defaults. The formatter it
+    would call is not written, so naming a document is told so plainly and
+    the exit status is 3 -- rule 0e: a command that cannot do what it was
+    asked changes nothing and says so.
+
+Everything else here is still specification.
 
 [design.md](design.md) is how this implementation meets them: the workspace
 that holds a run, how text and direction are held, and what the parts are.
