@@ -346,9 +346,11 @@ and what `OFF` deletes.
    (script-command.md section 2.4). The Reference says only that `LIB` works
    "independently of the setting of the .LY [Library] control word", which
    settles that they are two mechanisms and not what either is here.
-4. `.GO [Goto]` and `[Set Label]`, which the Reference defines at pages 179 and
-   following. They are read, not specified: a macro that branches needs them,
-   and they belong to the control-word work rather than to this document.
+4. Settled since: `.GO [Goto]` and `... [Set Label]` are specified in
+   [labels.md](labels.md), 30 December 2026. What matters to a macro is there:
+   a macro's labels are its own, two labels of one name are allowed in a macro
+   and the first is the one found, and the eight-character limit on a label is
+   not inherited.
 5. What `trace=macro` prints, beyond the subscript order of section 6. It wants
    the first real library to be worth reading the trace of.
 6. Which count the second recursion limit is: nested calls, as message 584
