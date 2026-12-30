@@ -132,8 +132,12 @@ design.md section 2.5 is not where it belongs, but it is the same obligation
 the case for it.
 
 A document that wants the original's answer can have it by comparing within
-one class, which is what the Reference's own examples do throughout: they
-compare a symbol with a number, or a symbol with a word.
+one class, which is what the Reference's own examples do: the manual makes
+four ordering comparisons in all -- `.if &H ge 12`, `.if &i le 1`,
+`.if &*i gt &*...` and `.if &*i le &SYSMONTH` -- and every one of them
+compares a symbol holding a number against a number or against another such
+symbol. Its `eq` and `ne` examples compare anything at all, and the order
+does not reach them.
 
 ### 3.2 `SYSPAGE` and `SYSOUT`
 
