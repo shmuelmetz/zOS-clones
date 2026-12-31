@@ -189,7 +189,7 @@ every document that has a table of contents. The part is gone and nothing
 replaces it.
 
 The system symbols are not part of this, and not a uniform exception to it
-either: section 1.2.4 takes them case by case.
+either: section 1.2.5 takes them case by case.
 
 `Definitions` carries over with the symbols: the original keeps definitions in
 the symbol table, which is also why a definition found in a library is "moved
@@ -385,8 +385,8 @@ observable, so it is in the specification and not only here.
 | `Active` | the active environment of Table 25, one record, copied on save |
 | `Page_Environment` | the page environment of Table 26 |
 | `Translations` | the `.TI` and `.TR` tables, saved with both |
-| `Saves` | the stack of unnamed saves and the named ones, each holding what the saving event saves **and the kind of construct that opened it**, since a document can read both the kind and the whole stack (section 1.2.4) |
-| `Composition` | the line being filled, the vertical position, the column, and each open keep, float, footnote or named area with its own; it answers how many lines are left in the column, on the original's own terms (section 1.2.4) |
+| `Saves` | the stack of unnamed saves and the named ones, each holding what the saving event saves **and the kind of construct that opened it**, since a document can read both the kind and the whole stack (section 1.2.5) |
+| `Composition` | the line being filled, the vertical position, the column, and each open keep, float, footnote or named area with its own; it answers how many lines are left in the column, on the original's own terms (section 1.2.5) |
 
 "Environment" names one thing here and keeps the original's meaning, which is
 user-visible in `.SA` and `.RE`: the **formatting** environment, this section.
@@ -395,7 +395,36 @@ the message sink, the devices -- is invocation state (section 1.2.1), and
 calling it an environment was half of why the settings looked as though they
 belonged outside the workspace.
 
-#### 1.2.4 The system symbols, case by case
+#### 1.2.4 How a symbol name is cased
+
+A document's own symbols are **case-sensitive**, and the `$` symbols are not.
+The original states both in the `.SE` remarks: "In symbol names, uppercase and
+lowercase letters are considered to be different; thus the symbols symbol1,
+Symbol1, and SYMBOL1 are three distinct symbols. Symbols whose names start
+with the dollar sign ($) are system symbols, and they exist only in an
+uppercase form. These symbols can be entered in lowercase, but they are folded
+to uppercase before being resolved" (SH35-0070-07, `.SE [Set Symbol]`).
+
+So the symbol table is keyed by the name as written, with one rule over it:
+**a name beginning with `$` is folded to uppercase before it is looked up, and
+no other name is folded.** `&foo` and `&FOO` are two symbols; `&$pass` and
+`&$PASS` are one. The fold is at resolution, not at definition, because the
+`$` names are the formatter's and a document never defines one.
+
+Two neighbouring rules are not this rule, and this implementation keeps them
+where the original put them:
+
+| What | Folded? |
+|---|---|
+| macro names | **yes**, always: "Because macro names are only in uppercase, names are folded to uppercase before the library is accessed" (`.DM`) |
+| a symbol named by `.GS ATTVAL` or `OPTVAL` | **yes**, "unless the AS parameter and a specific symbol name are given. In that case, the symbol name is used exactly as given" (`.GS`) -- which is how a tag sets a macro-local symbol such as `&*xyz` |
+| a shading or link name | not a symbol at all, and "not case sensitive" (`.SD`, `.BX`, the link names) |
+
+Nothing here is relaxed in the name of tidiness. A document that uses `&Fig`
+and `&fig` for two things is using two things, and folding them together would
+silently merge them; that is the kind of helpfulness that loses text.
+
+#### 1.2.5 The system symbols, case by case
 
 Taken one at a time rather than as a class (Shmuel, 29 December 2026: "look at
 system symbols case by case"), because they do not all belong to the same
@@ -729,7 +758,7 @@ running head or foot, a footnote, a table and a named area pass `Active_Only`
 and `.SA` passes `Active_And_Page`, so the difference between them is an
 argument at one call and not a second code path. `Kind` is the other argument
 the original obliges us to carry, since a document can read it back
-(section 1.2.4); `Kind_Now`, `Depth` and `Kind_At` are how `&$ENV` and
+(section 1.2.5); `Kind_Now`, `Depth` and `Kind_At` are how `&$ENV` and
 `&$ENVARRAY` are answered, and `Lines_Left_In_Column` is `&$LC`. Those four
 are in the interface because a document can ask them, not because the
 formatter needs them. `Named` empty means the
@@ -1189,7 +1218,7 @@ written; it is the model refusing to express the thing a document processor
 exists to decide.
 
 It also left two things in this document unanswerable. `&$MAXA` and `&$MAXD`
-(section 1.2.4, Table 22) are the maximum ascender and descender of the
+(section 1.2.5, Table 22) are the maximum ascender and descender of the
 current font -- metrics, named by the original, readable by a document. And
 the refusal of a no-wrap span "longer than the column" (section 2.4) is a
 comparison between a width and a width.
@@ -1412,3 +1441,18 @@ line is measured in.
    nothing yet behaves differently by class and `Class_Of` answers what every
    caller asks. It wants the first renderer: a renderer refusing a device it
    cannot serve is the first behaviour that might dispatch.
+
+9. **What a pass does when a macro ends the primary input.** A macro set in
+   real use ran DCF as a two-pass job and stopped it "just as pass 2 started",
+   with `.EF` issued under macro control, so that pass one's macros could
+   collect figures from the document and write them to temporary files; a
+   second two-pass run, with different macro definitions, then read those
+   files alongside the document (reported to the project by a correspondent
+   who wrote such a set, 30 December 2026). The design has `.EF` ending a
+   sequence on the input stack ([input-stack.md](input-stack.md) section 4)
+   and the passes of [script-command.md](script-command.md) section 3, but it
+   does not say what happens when the sequence `.EF` ends is the primary input
+   itself and a further pass was asked for. Three readings are open -- the run
+   ends, the pass ends and the next begins, or the control word is refused --
+   and a macro set of this shape is the case that decides it. Related: what
+   `.WF IMBED` reads within one pass, item 6.

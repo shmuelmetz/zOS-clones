@@ -154,7 +154,7 @@ answer, not a table of IBM model numbers**
 ([device-description.md](device-description.md)): a description says what kind
 of device it describes, and `SYSOUT` reports that. The Reference itself points
 a document wanting more detail at `&$LDEV` and `&$PDEV`, which are system
-symbols and belong to their components (design.md section 1.2.4).
+symbols and belong to their components (design.md section 1.2.5).
 
 ## 4. `.CS`: a conditional section
 
